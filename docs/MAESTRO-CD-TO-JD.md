@@ -80,20 +80,30 @@ flowchart TD
 - `20 JD/RHJD/BASECASD Changelog`：五張 0 列的紀錄表（JD／RHJD／BASECASD Changelog、JD to RHJD Rationale、SoCP Rationale）。
 - `tsmc_Partial CD Load Cleanup`：`INS: Category CD_Wrong`（30）→ `SRC: CD_Current to CD_Wrong` → `DEL`。
 
-## 4. 對照 DbSim：已有、沒有、建議
+## 4. 對照 DbSim：每一段怎麼對應、怎麼實作、怎麼驗證（2026-10-21 已實作，v20-db.4）
 
-| Maestro 工作簿做的事 | DbSim 現況 | 差距／建議 |
-|---|---|---|
-| Die ⇄ Wafer（GDPW × 有效良率，依生效日） | `engine/conversion.py` 有 EA/MEA/WF 換算、GDPW × 政策 yield_items 當月值 | 良率來源不同：Maestro 用 PartSource.Yield 依 `Effective In Date`；我們用 YieldValue 時相表。可加一個開關選來源 |
-| CPN → JDP → SNP 對照與比率 | `conversion.py` 走 ProductToEDPart ＋ SNPtoJDPtoCASDP ＋ Planning BOM OptionRatio | 相同結構；Maestro 另有 `CPN & JDP`（10,449）直接對照表，我們靠 ReferencePart 回退 |
-| 客戶 In/Out 篩選 | 無 | 加 Customer.InOut 欄或 ForecastCategory 規則，一天 |
-| CoWoS-in 前置位移（JD 日期 = CD 日期 − JDP FixedLT） | 無（引擎是在規劃時用前置時間推投放日，不改需求日） | 這是「需求轉換時就把日期前推」的業務規則；加進 conversion.py 一個 `lead_shift` 政策，半天到一天 |
-| 月量按天拆（DailyWFSplit）＋ cycle time 推日 | 無（我們以月為單位、月底到期） | 看是否真的啟用（sandbox 這幾張 0 列）；要做是 conversion.py 的 bucket 選項 |
-| Push MaxJD 到缺月、依 SNP MaxLT 推月 | 無 | 需求轉換後的「尾端延伸」規則；加 ConversionPolicy 兩個開關（延伸到最後有量月＋N、延伸到 SNP 最長 LT 月），一到兩天 |
-| Actualization（cutoff 前用實績取代預測） | 部分：`engine/demand.py` 的預測消耗（訂單吃天花板）、§62.1 消耗窗、DTF | 概念相同但形式不同：Maestro 是「把 FD 改寫成實績」寫回資料；我們在規劃時做。要一模一樣可加「actualize」命令把 cutoff 前的 ForecastDetail 替換成 IndependentDemand 彙總，一天 |
-| RHJD／BASECASD 類別與 Changelog | ForecastCategory 可以定義類別；Changelog 有 events／audit | RHJD 的業務定義要問人 |
-| Simulate Delta（baseline ＋ delta 寫成列再跑） | 情境 overlay 天生就是這個，而且不用複製列 | 我們的作法更簡單；可提供「匯入 delta 檔」端點對接他們的格式 |
-| Archive CD & JD（版本化歸檔） | DbSim 的 `loads` 世代、`events`、`plan_run` 歷史 | 已有等價物；要照他們的 Historical Demand 欄位出報表可做成衍生表 |
+實作在 `engine/cdjd.py`（CONTRACTS §56.4），掛在 §56.1 轉換之後（`conversion.convert_demands` 尾端）與 §56.2 發布之前（`app._publish_core`）。全部是 `ConversionPolicy` 的開關，**預設 Off，§56.1 的結果一個數字都不變**（`tests/test_cdjd.py::test_defaults_reproduce_section_56_1`，加上黃金摘要 `test_pipeline_golden.py`）。
+
+| Maestro 區段 | 他們的做法 | 我們的做法 | 開關 | 驗證（tests/test_cdjd.py） |
+|---|---|---|---|---|
+| ① Die ⇄ Wafer | `Wf = Die ÷ (GDPW × Eff Yield)`，Eff Yield 依 PartSource.Effective In Date 取 | 本來就有：`conversion.yield_factor`（YieldValue 依月份生效）× GDPW（`GdpwField`） | `UseYield`、`YieldItems`、`GdpwField`、`Rounding`（既有） | `test_api_v12.py::test_conversion_splits_rounds_and_units`（6000 ÷ (500 × 0.855) = 14.04 → 15） |
+| ② CD → JD：CPN→JDP→SNP 與比例 | `CPN & JDP` 對照表、`FlatBillDown`、Planning BOM | 本來就有：`ProductToEDPart` ＋ `SNPtoJDPtoCASDP` ＋ Planning BOM OptionRatio | `SplitRule`（既有） | 同上（60／40 → 6000／4000） |
+| ② 客戶 In/Out（`0.4 LKP:Customer`） | 4,129 筆客戶旗標篩掉 Out | **新**：`Customer.InOut` 欄；`InOut == "Out"` 的客戶整筆不轉換，warning `customer_out` | `CustomerFilter = InOnly` | `test_customer_filter_drops_out_customers`：Out → 0 列；In → 2 列 |
+| ② CoWoS-in 前置位移（`0.5 ForecastDetail_CD to JD`：Date = Original Date − FixedLT） | 用 JDP 的 PartSource Fixed LT 把需求日往前推 | **新**：`AllocMonth` = (Month 的 1 日 − JDP 最長 FixedLeadTime 天) 所在月；`Month` 保留客戶原月；Note `lead_shift -45d`；AM 改過的列不動 | `LeadShiftRule = FixedLT` | `test_lead_shift_…`：FixedLT 45 → 2026-11 變 2026-09；AM 改過的列保持 2026-12 |
+| ② 月量按天拆（`0.9`–`0.12`，Numbers 1..31） | cross join 1..31 拆成每日量、依 cycle time 推日 | **新**：發布時每月一列拆成當月每天一列，Quantity 平均、最後一天吸收餘數，wafers 整數平均 | `DaySplitRule = Daily` | `test_publish_expansions_…`：3000／31 片 → 30 列，加總仍 3000／31，最後一天 2 片 |
+| ③ Push MaxJD 到缺月（Numbers 1..12） | 最後一個有量的月往後複製 | **新**：每個 (客戶, SNP, JDP) 最後一月的列複製到後 N 個沒有分配的月，id `…|+k`，Note `tail_extend +k` | `TailExtendRule = LastMonth`、`TailExtendMonths = N` | `test_tail_extend_…`：N=2 → 2026-12、2027-01 各一列，量相同 |
+| ④ Push MaxJD 依 SNP MaxLT | SNP 最長前置換成月數再推 | **新**：N = ceil(max(SNP, JDP 的 FixedLeadTime) ÷ 30) | `TailExtendRule = SNPLeadTime` | 同上：S1 前置 70 天 → ceil(2.33) = 3 個月，推到 2027-02；S2 沒有前置 → 不推 |
+| ⑤ 寫回 ForecastDetail ＋ HDH 表頭 | UPD／INS | 本來就有：§56.2 publish 寫 ForecastDetail（Category／Customer／PartName／Site 就是 HDH 的欄位） | `PublishCategory`、`PublishSite`、`MonthAnchor`（既有） | `test_api_v12.py::test_convert_summary_publish_round_trip` |
+| ⑥ JD → RHJD | 複製一份到 RHJD 類別 | **新**：發布時同一批列再寫一份到指定類別；哪個類別進規劃由 `ProductGroup.forecast_categories` 決定（種子 `RHJD_Current` 已存在） | `RhjdCategory = RHJD_Current` | `test_publish_expansions_…`：多一列、類別與 id 前綴換掉、數量相同 |
+| ⑦ Actualization（cutoff 前用實績取代預測） | `FD Quantity` → `ID Quantity`（IndependentDemand 依 Actual Cutoff Date） | **新**：月底早於截止日的月份，同 (SNP, 月) 的 AllocatedQty 依原比例縮放成該 SNP 該月的訂單總量；沒有訂單 → 0；RequestedQty 不動（畫面還看得到原需求與 cut %）；Note `actualized a -> b` | `ActualizeRule = Cutoff`、`ActualizeCutoff`（空白＝今天） | `test_actualization_…`：訂單 900＋600 → S1 6000 變 1500（wafers 15 → 4）、S2 變 0；截止日落在月中不動；空白＝今天、未來月不動 |
+| ⑧ Actualized 後再換算 | 再跑一次 Die⇄Wafer | 不用：wafers 在同一步依原 die/wafer 比例重算（`AllocatedWafers = after × RequestedWafers ÷ RequestedQty`） | — | 同上（15 × 1500/6000 = 3.75 → Up 4） |
+| ⑨ CASD 同一套 | FlatBillDown(CASDP) | 本來就有：`resolve_snps` 從 CASDP 走 JDP 再到 SNP，比率鏈相乘 | — | `test_api_v12.py`（CASDP-1 → JDP-1 → S1/S2） |
+| ⑩ Simulate Delta（baseline ＋ delta 寫成列再跑） | 複製需求／在途列加 delta | 不做：情境 overlay 就是 delta，不用複製列；要對接他們的 delta 檔可以用 `POST /api/scenario/{sid}/changes` 批次改格 | — | `test_api_v7.py`（批次改格與情境） |
+| ⑪ Archive CD & JD／Changelog／CD_Wrong | 歸檔表、紀錄表、錯誤類別搬移 | 不做：`loads`（世代）、`events`／`audit`（每一次改動）、`plan_run`（規劃歷史）、轉換的 `errors`（`no_jdp_mapping`、`no_snp_mapping`）已等價 | — | `test_dbplan.py`、`test_api_v9.py` |
+
+執行順序與 Maestro 相同：客戶篩選 → 前置位移 → 推月 → Actualization（轉換時）；按天拆 → RHJD 複寫（發布時）。`convert` 回傳 `stats.rules`、`publish` 回傳 `expand`，重播（§46）走同一條路徑，所以重啟後結果一致。
+
+**要問業務的兩件事**：RHJD 的定義（我們先當作「同內容的另一個類別」）；CoWoS-in 的範圍（我們先對所有有 FixedLeadTime 的 JDP 生效；要只對 CoWoS 料生效，可以把非 CoWoS 的 JDP 的 FixedLeadTime 留 0，或之後加一個 Part 欄位當旗標）。
 
 ## 5. 規模（sandbox 現況）
 

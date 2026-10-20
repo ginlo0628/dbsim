@@ -205,6 +205,15 @@ flowchart LR
   R --> U["單位：EA 為工作單位；MEA ×1e6；WF = EA ÷ (GDPW × 良率)\n良率 = 政策 yield_items 當月生效值；沒有 GDPW → wafers None ＋ no_gdpw"]
   U --> DA["DemandAllocation 一列／(需求, SNP)\nid = CustomerDemandId|SNP；AM 改過的列保留 AllocatedQty/AllocMonth/Note"]
   </pre></div>
+  <h3>§56.4 CD → JD 轉換規則（<code>engine/cdjd.py</code>，對應 Maestro 的 Calculator and Converter 工作簿，預設全部 Off）</h3>
+  <ul>
+    <li><b>客戶 In/Out</b>（CustomerFilter=InOnly）：<code>Customer.InOut == "Out"</code> 的客戶整筆不轉換。</li>
+    <li><b>前置位移</b>（LeadShiftRule=FixedLT）：AllocMonth = (Month 的 1 日 − JDP 最長 FixedLeadTime 天) 所在月。例：2026-11、45 天 → 2026-09。</li>
+    <li><b>尾端推月</b>（TailExtendRule=LastMonth／SNPLeadTime）：最後一個月的分配往後複製 N 個月，N 固定或 ceil(SNP 鏈最長前置 ÷ 30)。例：前置 70 天 → 3 個月。</li>
+    <li><b>Actualization</b>（ActualizeRule=Cutoff）：月底早於截止日的月份，分配依比例縮放成該 SNP 該月的訂單總量。例：訂單 900＋600 → 分配 6000 變 1500。</li>
+    <li><b>按天拆</b>（DaySplitRule=Daily）與 <b>RHJD 複寫</b>（RhjdCategory）：發布時每月一列拆成每天一列；同一批列再寫一份到另一個類別。</li>
+  </ul>
+  <p class="muted">驗證：<code>tests/test_cdjd.py</code> 7 個測試，手算數字；逐段對照表在 <code>docs/MAESTRO-CD-TO-JD.md</code> 第 4 節。</p>
   <div class="ex"><div class="tag">示意（非引擎輸出）</div><h4>單位換算</h4><p>一筆 2 MEA 的需求 = 2,000,000 EA；若 SNP 的 TM6 GDPW = 500、當月良率 0.9，則 wafers = 2,000,000 ÷ (500 × 0.9) = 4,444.44，再依政策的取整規則。CASDP 對 JDP 60/40、JDP 對 SNP 50/50 時，每個 SNP 拿到 2,000,000 × 0.6 × 0.5 = 600,000 EA。</p></div>
 
   <!-- ============================================================ 6 -->

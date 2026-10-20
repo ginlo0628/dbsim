@@ -397,6 +397,35 @@ _k("ConversionPolicy.MonthAnchor", None, "forecasting", "global", "enum", ("firs
    "first", "ConversionPolicy", "month_anchor", "conversion", I, 0,
    "Day of the month the published forecast is dated on", "發布的預測落在當月哪一天")
 
+# ---- §56.4: the Maestro CD -> JD converter rules (engine/cdjd.py); all Off by default
+_k("ConversionPolicy.CustomerFilter", None, "forecasting", "global", "enum", ("All", "InOnly"), "All",
+   "ConversionPolicy", "customer_filter", "conversion", I, 0,
+   "InOnly drops the demand of customers whose Customer.InOut is Out", "InOnly：Customer.InOut 為 Out 的客戶需求不轉換")
+_k("ConversionPolicy.LeadShiftRule", None, "forecasting", "global", "enum", ("Off", "FixedLT"), "Off",
+   "ConversionPolicy", "lead_shift_rule", "conversion", I, 0,
+   "FixedLT moves the allocation month earlier by the JDP's PartSource FixedLeadTime (CoWoS-in logic)",
+   "FixedLT：分配月份依 JDP 的 PartSource FixedLeadTime 往前推（CoWoS-in 邏輯）")
+_k("ConversionPolicy.TailExtendRule", None, "forecasting", "global", "enum", ("Off", "LastMonth", "SNPLeadTime"), "Off",
+   "ConversionPolicy", "tail_extend_rule", "conversion", I, 0,
+   "Repeat the last month's allocation for the following months: a fixed count or the SNP chain's longest lead time",
+   "把最後一個月的分配往後複製：固定月數或 SNP 鏈最長前置時間")
+_k("ConversionPolicy.TailExtendMonths", None, "forecasting", "global", "int", (0, 24), 0,
+   "ConversionPolicy", "tail_extend_months", "conversion", I, 0,
+   "Months appended when TailExtendRule = LastMonth", "TailExtendRule = LastMonth 時往後補的月數")
+_k("ConversionPolicy.ActualizeRule", None, "forecasting", "global", "enum", ("Off", "Cutoff"), "Off",
+   "ConversionPolicy", "actualize_rule", "conversion", I, 0,
+   "Cutoff replaces the allocation of months before the cutoff with the orders booked on the SNP",
+   "Cutoff：截止日之前的月份改用 SNP 已訂的訂單量取代分配")
+_k("ConversionPolicy.ActualizeCutoff", None, "forecasting", "global", "date", None, None,
+   "ConversionPolicy", "actualize_cutoff", "conversion", I, 0,
+   "Cutoff date for ActualizeRule (blank = today)", "ActualizeRule 的截止日（空白＝今天）")
+_k("ConversionPolicy.DaySplitRule", None, "forecasting", "global", "enum", ("Off", "Daily"), "Off",
+   "ConversionPolicy", "day_split_rule", "conversion", I, 0,
+   "Daily publishes one forecast row per calendar day instead of one per month", "Daily：發布時把每月一列拆成每天一列")
+_k("ConversionPolicy.RhjdCategory", None, "forecasting", "global", "text", None, "",
+   "ConversionPolicy", "rhjd_category", "conversion", I, 0,
+   "Also publish the forecast rows under this category (blank = off)", "發布時同時寫一份到這個類別（空白＝不寫）")
+
 # ============================================================================
 # wave 1 (CONTRACTS.md section 62, v15): node-local rules the AM and BUOD
 # views use at once. Every default reproduces the v14 plan (the golden digests

@@ -33,6 +33,9 @@ POLICY_DEFAULTS = {
     "rounding": "Up", "use_yield": "Y", "yield_items": "AS_Test,SortM",
     "gdpw_field": "AdjustedGrossDiePerWafer", "split_rule": "PlanningBOM",
     "publish_category": "JD_Current", "publish_site": "DummyDC", "month_anchor": "first",
+    # §56.4 converter rules, all Off
+    "customer_filter": "All", "lead_shift_rule": "Off", "tail_extend_rule": "Off", "tail_extend_months": 0,
+    "actualize_rule": "Off", "actualize_cutoff": None, "day_split_rule": "Off", "rhjd_category": "",
 }
 
 
@@ -68,6 +71,8 @@ def load_policy(sc):
     from engine.policy import PolicyContext, resolve
 
     pol = dict(POLICY_DEFAULTS)
+    for spec in knobs_for_table("ConversionPolicy"):
+        pol.setdefault(spec.column, spec.default)      # knobs newer than the §55 literal (§56.4)
     if sc.has_table("ConversionPolicy"):
         pctx = PolicyContext(sc)
         for spec in knobs_for_table("ConversionPolicy"):
@@ -327,6 +332,12 @@ def convert_demands(sc, policy=None, force=False, version=None, user=""):
                 "UpdatedBy": updated_by,
             })
 
+    # §56.4: the converter rules (all Off unless the policy says otherwise)
+    from engine.cdjd import apply_rules
+    from engine.mrp import TODAY
+    rows, rule_stats = apply_rules(sc, policy, rows, warnings, TODAY, existing=existing, rounding=rounding)
+
     return {"rows": rows, "warnings": warnings, "errors": errors,
             "stats": {"demands": demands, "allocations": len(rows),
-                      "wafers_total": wafers_total, "kept_edits": kept, "skipped": skipped}}
+                      "wafers_total": wafers_total, "kept_edits": kept, "skipped": skipped,
+                      "rules": rule_stats}}

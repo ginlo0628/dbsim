@@ -1246,6 +1246,28 @@ POST /api/scenario/{sid}/demand/publish   {"version"?: str}
 - 既有 `engine/demand.py` 的天花板來源改為「`ForecastDetail` 中 Category 在 `ForecastCategory.role=ceiling`」；`role=demand` 的列進需求（獨立需求化：
   在 mrp 索引裡視同 IndependentDemand 事件，DueDate＝Date），`ignore` 不進引擎。查不到 Category 的列維持舊行為（全部當天花板）——相容規則。
 
+### 56.4 CD → JD 轉換規則（v20-db.4，2026-10-21；`engine/cdjd.py`）
+Maestro sandbox 的 `90 Non-C651 Calculator and Converter` 在 §56.1 之上做的業務規則，全部做成 `ConversionPolicy` 開關，預設 Off（§56.1 結果不變）。
+轉換時依序套在 DemandAllocation 列上（AM 改過的列 UpdatedBy 非空者，規則 2、4 不動）：
+
+| # | 開關 | 規則 | Maestro 工作表 |
+|---|---|---|---|
+| 1 | `CustomerFilter = InOnly` | `Customer.InOut == "Out"` 的客戶整筆不轉換，warning `customer_out` | `0.4 LKP:Customer` |
+| 2 | `LeadShiftRule = FixedLT` | `AllocMonth` = （Month 的 1 日 − JDP 的 PartSource 最長 FixedLeadTime 天）所在月；Note `lead_shift -Nd` | `0.5 ForecastDetail_CD to JD`（Date = Original Date − FixedLT） |
+| 3 | `TailExtendRule = LastMonth`（`TailExtendMonths` N）／`SNPLeadTime`（N = ceil(max(SNP, JDP) FixedLeadTime ÷ 30)） | 每個 (客戶, SNP, JDP) 最後一個月的列往後複製到還沒有分配的 N 個月；id `<原 id>|+k`，Note `tail_extend +k` | `Push MaxJD to Absent Months`、`Push MaxJD as per SNP MaxLT` |
+| 4 | `ActualizeRule = Cutoff`（`ActualizeCutoff`，空白＝今天） | 月底早於截止日的月份：同 (SNP, 月) 的 AllocatedQty 依原比例縮放成該 SNP 該月的 IndependentDemand 總量（沒有訂單 → 0）；RequestedQty 不動；Note `actualized a -> b` | `JDCurrent Actualization`（FD Quantity → ID Quantity） |
+
+發布時（§56.2 之後、寫 ForecastDetail 之前）：
+
+| # | 開關 | 規則 | Maestro 工作表 |
+|---|---|---|---|
+| 5 | `DaySplitRule = Daily` | 每月一列拆成當月每天一列：Quantity 平均（最後一天吸收餘數）、UoMQuantity 整數平均；id `-D<dd>`、Date 當天 | `0.9 FD: Date Split` … `0.12 CMP:DailyWFSplit` |
+| 6 | `RhjdCategory`（非空） | 同一批列再寫一份到該類別（id 前綴換類別）；該類別要在 `ForecastCategory` 有列（種子 `RHJD_Current` 是 demand 角色），由 ProductGroup.forecast_categories 決定哪個類別進規劃，避免重複計算 | `JD to RHJD` |
+
+沒有對應物（已有等價機制）：Simulate Delta（情境 overlay）、Archive CD & JD（`loads`／`events`／`plan_run`）、Changelog（`events`／`audit`）、CD_Wrong 清理（轉換錯誤列表 `errors`）。
+`convert` 的回傳多 `stats.rules = {customer_out, lead_shifted, tail_rows, actualized}`；`publish` 的回傳多 `expand = {day_rows, rhjd_rows}`。
+測試 `tests/test_cdjd.py`。研讀紀錄 `docs/MAESTRO-CD-TO-JD.md`。
+
 ### 56.3 前端 `/demand`（AM 工作區；nav「Demand」，角色 am／planner／admin 可見）
 - 頁首：Demand Conversion；KPI：Requested／Allocated／Cut %／Wafers；動作：**Convert**（跑 56.2 convert）、**Publish to plan**、Refresh。
 - 頁籤 **Inbox**：CustomerDemand 表（客戶、產品、類別、月份、單位、數量、版本、狀態）；**Allocation**：DemandAllocation AG-Grid，

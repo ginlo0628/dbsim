@@ -175,3 +175,4 @@
 - v20-db.1：路線 A 規劃結果落地（§72.3）：`dbplan.py`、`_record_plan` 鉤子、`/api/admin/plan/*`、`tests/test_dbplan.py` 3 tests。
 - v20-db.2：private repo（github.com/ginlo0628/dbsim）：docs/GUIDE.md 完整指南、docs/ARCHITECTURE-C4.md（C4／ER／流程）、.env.example；真實資料集的 what-if 種子移到 git-ignored 的 data/scenario_seeds_local.py，文件中的真實料號改成占位。
 - v20-db.3：AGENTS.md（給 AI 助理的專案說明：硬規則、檔案地圖、常見任務做法、讀取順序、名詞對照）、CLAUDE.md、.github/copilot-instructions.md；docs/ALGORITHMS.html；8030 載 sample0723；8020 退役。
+- v20-db.4：§56.4 CD→JD 轉換規則（engine/cdjd.py）：客戶 In/Out、前置位移、尾端推月（固定／SNP LT）、Actualization、發布按天拆、RHJD 複寫；8 個 ConversionPolicy 開關預設 Off；Customer.InOut 欄；tests/test_cdjd.py。

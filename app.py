@@ -2284,6 +2284,9 @@ def _publish_core(sc, ip, sid, version=None):
                          "CustomerId": cust, "CustomerSite": want_site, "PartName": jdp,
                          "PartSite": site, "Date": f"{m}-{anchor}", "Quantity": round(qty, 6),
                          "DemandType": "Forecast", "InputUoM": "EA", "UoMQuantity": waf})
+    # §56.4: day split and the RHJD copy
+    from engine.cdjd import expand_publish_rows
+    rows_out, expand_stats = expand_publish_rows(rows_out, policy, sid)
     keys = {(r["Category"], r["CustomerId"], r["PartName"], r["PartSite"], r["Date"]) for r in rows_out}
     new_ids = {r["id"] for r in rows_out}
     deleted = [sc.get("ForecastDetail", i, "id") for i in sc.rows("ForecastDetail")
@@ -2293,7 +2296,8 @@ def _publish_core(sc, ip, sid, version=None):
     demand_ids = sorted({r["CustomerDemandId"] for r in drafts})
     _mark_published(sc, alloc_ids, demand_ids)
     return {"rows": rows_out, "deleted": deleted, "allocation_ids": alloc_ids,
-            "demand_ids": demand_ids, "stats": stats, "site_fallback": fallbacks, "category": cat}
+            "demand_ids": demand_ids, "stats": stats, "site_fallback": fallbacks, "category": cat,
+            "expand": expand_stats}
 
 
 class PublishIn(BaseModel):

@@ -87,7 +87,8 @@ SCHEMA = {
                        "Scrap", "Type", "OptionRatio", "Alternate",
                        "EffectiveInDate", "EffectiveOutDate",
                        "SubstituteGroup", "SubstitutionSequence", "Target"],
-    "Customer": ["id", "Id", "Name", "Site", "Region", "Group"],
+    # InOut (section 56.4): "Out" keeps the customer's demand out of the conversion
+    "Customer": ["id", "Id", "Name", "Site", "Region", "Group", "InOut"],
     # ---- capacity (section 63.1) ----
     "Constraint": ["id", "Name", "Site", "Type", "Calendar"],
     # Rate = capacity per calendar day, effective from Date until the next row
