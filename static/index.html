@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DbSim</title>
+<style>
+  :root { --bg:#f5f6f8; --card:#fff; --line:#e3e6eb; --ink:#1f2328; --muted:#6b7280; --accent:#1d5fd1; --red:#c62828; --redbg:#fde8e8; --green:#2e7d32; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.45 -apple-system, "Segoe UI", "Noto Sans TC", "Microsoft JhengHei", sans-serif; color:var(--ink); background:var(--bg); }
+  header { background:#15213b; color:#fff; padding:10px 20px; display:flex; align-items:center; gap:18px; }
+  header h1 { font-size:16px; margin:0; letter-spacing:.3px; }
+  header .sub { color:#b7c2d8; font-size:12px; font-weight:normal; margin-left:10px; }
+  nav { display:flex; gap:4px; margin-left:auto; }
+  nav button { background:transparent; border:0; color:#cfd8ea; padding:6px 12px; border-radius:6px; cursor:pointer; font-size:14px; }
+  nav button.on { background:#2b3b61; color:#fff; }
+  main { padding:16px 20px; max-width:1500px; margin:0 auto; }
+  .bar { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:12px; }
+  .bar label { color:var(--muted); font-size:12px; }
+  select, input, button.btn { font:inherit; padding:5px 8px; border:1px solid var(--line); border-radius:6px; background:#fff; }
+  button.btn { cursor:pointer; } button.btn.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+  button.btn.danger { color:var(--red); }
+  .spacer { flex:1; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:12px 14px; margin-bottom:14px; }
+  .card h2 { font-size:14px; margin:0 0 8px; }
+  .kpis { display:grid; grid-template-columns:repeat(auto-fit, minmax(160px,1fr)); gap:10px; margin-bottom:14px; }
+  .kpi { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:10px 12px; }
+  .kpi .l { color:var(--muted); font-size:12px; } .kpi .v { font-size:20px; font-weight:600; margin-top:2px; } .kpi .h { color:var(--muted); font-size:11px; }
+  table { border-collapse:collapse; width:100%; font-size:13px; }
+  th, td { border-bottom:1px solid var(--line); padding:5px 8px; text-align:right; white-space:nowrap; }
+  th { background:#f0f2f5; position:sticky; top:0; font-weight:600; color:#333; }
+  th:first-child, td:first-child, td.l, th.l { text-align:left; }
+  td.short { background:var(--redbg); color:var(--red); font-weight:600; }
+  td.edit { cursor:pointer; } td.edit:hover { outline:2px solid var(--accent); outline-offset:-2px; }
+  td.changed { background:#fff5d6; }
+  .muted { color:var(--muted); } .mono { font-family:Consolas, monospace; font-size:12px; }
+  .wrap { overflow:auto; max-height:70vh; }
+  pre { background:#0f172a; color:#e2e8f0; padding:10px; border-radius:8px; overflow:auto; font-size:12px; max-height:60vh; }
+  .pill { display:inline-block; padding:1px 8px; border-radius:999px; font-size:11px; background:#eef2ff; color:#3949ab; margin-left:6px; }
+  .pill.base { background:#e8f5e9; color:var(--green); }
+  .legend { display:flex; gap:14px; font-size:12px; color:var(--muted); margin:6px 0; flex-wrap:wrap; }
+  .toast { position:fixed; right:16px; bottom:16px; background:#15213b; color:#fff; padding:8px 14px; border-radius:8px; font-size:13px; opacity:0; transition:opacity .2s; }
+  .toast.on { opacity:1; }
+  .barrow { display:flex; height:22px; border-radius:6px; overflow:hidden; border:1px solid var(--line); margin:6px 0; }
+  .barrow span { display:block; height:100%; }
+  .delta-row td { font-size:12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>DbSim <span class="sub">MariaDB 版 Balance check：資料、情境、delta 全在資料庫，Python 不留任何快取</span></h1>
+  <nav>
+    <button data-tab="balance" class="on">Balance</button>
+    <button data-tab="data">資料</button>
+    <button data-tab="delta">情境／Delta</button>
+    <button data-tab="storage">儲存</button>
+    <button data-tab="bench">與 DeltaSim 差距</button>
+  </nav>
+</header>
+<main>
+  <div class="bar">
+    <label>情境</label>
+    <select id="sid"></select>
+    <button class="btn" id="newBranch">＋ 分支</button>
+    <button class="btn danger" id="delBranch">刪除情境</button>
+    <span class="spacer"></span>
+    <span class="muted" id="status">…</span>
+  </div>
+  <section id="tab-balance">
+    <div class="bar">
+      <label>層級</label>
+      <select id="level"><option>CASDP</option><option>JDP</option><option>SNP</option></select>
+      <label>起月</label><input id="start" type="month" style="width:140px">
+      <label>月數</label><input id="months" type="number" min="1" max="36" value="12" style="width:70px">
+      <label>量測</label>
+      <select id="measure"><option value="balance">balance</option><option value="demand">demand</option><option value="orders">orders</option><option value="forecast">forecast</option><option value="supply">supply</option></select>
+      <input id="q" placeholder="搜尋節點／TM6" style="width:160px">
+      <label><input type="checkbox" id="onlyShort"> 只看短缺</label>
+      <button class="btn primary" id="runBal">重算</button>
+      <button class="btn" id="showSql">看 SQL</button>
+      <span class="muted" id="balMeta"></span>
+    </div>
+    <div class="kpis" id="balKpis"></div>
+    <div class="card"><div class="wrap"><table id="balTable"></table></div>
+      <div class="legend"><span>每格 = 該月期末累計平衡；紅底 = 低於 0。</span><span>demand = 訂單 + 預測；supply = 在途收料；期初 = OnHand 合計。沒有 MRP 計畫單（還沒做）。</span></div>
+    </div>
+    <div class="card" id="sqlCard" style="display:none"><h2>這次查詢用的 SQL（整段在 MariaDB 裡算；情境是 CTE 疊 delta）</h2><pre id="sqlPre"></pre></div>
+  </section>
+  <section id="tab-data" style="display:none">
+    <div class="bar">
+      <label>表</label><select id="tbl"></select>
+      <input id="tq" placeholder="搜尋 id／名稱" style="width:200px">
+      <button class="btn primary" id="loadTbl">查詢</button>
+      <span class="muted" id="tblMeta"></span>
+      <span class="spacer"></span>
+      <span class="muted">點一格即可改值（分支只會多存那一列；黃底 = 這條情境改過）</span>
+    </div>
+    <div class="card"><div class="wrap"><table id="dataTable"></table></div></div>
+  </section>
+  <section id="tab-delta" style="display:none">
+    <div class="kpis" id="deltaKpis"></div>
+    <div class="card"><h2>情境清單</h2><div class="wrap"><table id="scenTable"></table></div></div>
+    <div class="card"><h2>這條情境存了什麼（delta 列）</h2><div class="wrap"><table id="deltaTable"></table></div></div>
+  </section>
+  <section id="tab-storage" style="display:none">
+    <div class="kpis" id="stKpis"></div>
+    <div class="card"><h2>基準資料 vs 情境 delta（InnoDB 資料＋索引位元組）</h2><div id="stBar"></div><div class="legend" id="stLegend"></div></div>
+    <div class="card"><h2>每個情境</h2><div class="wrap"><table id="stScen"></table></div></div>
+    <div class="card"><h2>資料表</h2><div class="wrap"><table id="stTables"></table></div></div>
+  </section>
+  <section id="tab-bench" style="display:none">
+    <div class="card"><h2>同一組資料：DeltaSim（in-memory + delta）vs DbSim（MariaDB）</h2>
+      <div id="benchBody" class="muted">尚未跑過 tools/bench.py</div></div>
+  </section>
+</main>
+<div class="toast" id="toast"></div>
+<script>
+const $ = (s) => document.querySelector(s);
+const api = async (path, opt) => {
+  const r = await fetch(path, opt ? {headers:{'Content-Type':'application/json'}, ...opt, body: opt.body ? JSON.stringify(opt.body) : undefined} : undefined);
+  if (!r.ok) { const t = await r.text(); throw new Error(t); }
+  return r.json();
+};
+const fmt = (v) => (v == null ? '' : typeof v === 'number' ? v.toLocaleString('en-US', {maximumFractionDigits: 2}) : String(v));
+const fmtB = (b) => b == null ? '–' : b >= 1048576 ? (b/1048576).toFixed(1)+' MB' : b >= 1024 ? (b/1024).toFixed(1)+' KB' : b+' B';
+let toastT; const toast = (m) => { const t=$('#toast'); t.textContent=m; t.classList.add('on'); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove('on'), 2500); };
+let scen = [], sid = localStorage.getItem('dbsim.sid') || 's0', tab = 'balance';
+
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => showTab(b.dataset.tab));
+function showTab(t) { tab = t; document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.tab===t));
+  ['balance','data','delta','storage','bench'].forEach(x => $('#tab-'+x).style.display = x===t ? '' : 'none'); refresh(); }
+
+async function loadScenarios() {
+  scen = await api('/api/scenarios');
+  if (!scen.some(s => s.sid === sid)) sid = 's0';
+  $('#sid').innerHTML = scen.map(s => `<option value="${s.sid}" ${s.sid===sid?'selected':''}>${s.sid} · ${s.name}${s.parent_sid ? ' ← '+s.parent_sid : ''}${s.delta_rows ? ' · Δ'+s.delta_rows+'列／'+s.delta_cells+'格' : ''}</option>`).join('');
+}
+$('#sid').onchange = () => { sid = $('#sid').value; localStorage.setItem('dbsim.sid', sid); refresh(); };
+$('#newBranch').onclick = async () => { const name = prompt('分支名稱', '假設 ' + new Date().toLocaleTimeString()); if (!name) return;
+  const s = await api('/api/scenarios', {method:'POST', body:{name, parent: sid}}); sid = s.sid; localStorage.setItem('dbsim.sid', sid); toast('已建立 ' + sid + '（0 列 delta）'); await loadScenarios(); refresh(); };
+$('#delBranch').onclick = async () => { if (sid === 's0') return toast('基準不能刪'); if (!confirm('刪除 ' + sid + ' 與其子情境？')) return;
+  await api('/api/scenarios/' + sid, {method:'DELETE'}); sid = 's0'; await loadScenarios(); refresh(); };
+
+async function health() { const h = await api('/api/health'); $('#status').textContent = h.loaded ? `MariaDB ${h.db.version} · 資料集 ${h.preset} · 今天 ${h.today}` : '尚未載入資料（python tools/load_synth.py small）'; if (!$('#start').value) $('#start').value = (h.today || '2026-10-08').slice(0,7); }
+
+// ---------------------------------------------------------------- balance
+async function runBalance() {
+  const p = new URLSearchParams({level: $('#level').value, months: $('#months').value, start: $('#start').value, q: $('#q').value, only_short: $('#onlyShort').checked});
+  const t0 = performance.now();
+  const b = await api(`/api/scenario/${sid}/balance?` + p);
+  const rt = Math.round(performance.now() - t0);
+  $('#balMeta').textContent = `SQL ${b.ms_sql} ms · 伺服器 ${b.ms} ms · 來回 ${rt} ms · 鏈 ${b.chain.join(' → ')}`;
+  const m0 = b.months[0], mL = b.months[b.months.length-1];
+  $('#balKpis').innerHTML = [
+    ['節點', b.nodes, b.level], ['有短缺的節點', b.short_nodes, '任一月 < 0'],
+    ['需求 '+m0, fmt(b.totals[m0].demand), '訂單＋預測'], ['供給 '+m0, fmt(b.totals[m0].supply), '在途收料'],
+    ['期末平衡 '+mL, fmt(b.totals[mL].balance), '所有節點合計'], ['SQL 時間', b.ms_sql + ' ms', 'MariaDB 執行'],
+  ].map(([l,v,h]) => `<div class="kpi"><div class="l">${l}</div><div class="v">${v}</div><div class="h">${h}</div></div>`).join('');
+  const meas = $('#measure').value;
+  const head = `<tr><th class="l">節點</th><th class="l">廠區</th><th class="l">群組</th><th>期初</th>${b.months.map(m=>`<th>${m}</th>`).join('')}<th>最大短缺</th></tr>`;
+  const body = b.rows.map(r => `<tr><td class="l"><b>${r.node}</b>${r.tm6 ? ' <span class="muted">'+r.tm6+'</span>' : ''}</td><td class="l">${r.site||''}</td><td class="l">${r.group||''}</td><td>${fmt(r.cells[m0].onhand)}</td>` +
+    b.months.map(m => { const c = r.cells[m]; return `<td class="${meas==='balance' && c.short ? 'short' : ''}">${fmt(c[meas])}</td>`; }).join('') + `<td class="${r.shortage_total>0?'short':''}">${fmt(r.shortage_total)}</td></tr>`).join('');
+  const tot = `<tr><th class="l">合計</th><th></th><th></th><th></th>${b.months.map(m=>`<th>${fmt(b.totals[m][meas==='orders'||meas==='forecast'?'demand':meas] ?? '')}</th>`).join('')}<th></th></tr>`;
+  $('#balTable').innerHTML = head + body + tot;
+}
+$('#runBal').onclick = runBalance;
+$('#showSql').onclick = async () => { const ex = await api(`/api/scenario/${sid}/balance?explain=true&level=` + $('#level').value); $('#sqlPre').textContent = ex.sql; $('#sqlCard').style.display = ''; };
+
+// ------------------------------------------------------------------- data
+let tables = [];
+async function initTables() { tables = await api('/api/tables'); $('#tbl').innerHTML = tables.map(t => `<option value="${t.name}">${t.name} (${t.rows})</option>`).join(''); }
+async function loadTable() {
+  const t = $('#tbl').value;
+  const [d, dl] = await Promise.all([api(`/api/scenario/${sid}/table/${t}?limit=200&q=` + encodeURIComponent($('#tq').value)), sid === 's0' ? {rows_detail: []} : api(`/api/scenario/${sid}/delta?limit=2000`)]);
+  const mine = {}; dl.rows_detail.filter(r => r.table === t).forEach(r => mine[r.id] = r.cols);
+  $('#tblMeta').textContent = `${d.total} 列（顯示 ${d.rows.length}）· ${d.ms} ms`;
+  $('#dataTable').innerHTML = `<tr>${d.columns.map(c=>`<th class="l">${c}</th>`).join('')}</tr>` +
+    d.rows.map(r => `<tr>${d.columns.map(c => `<td class="l ${c!=='id'?'edit':''} ${mine[r.id] && mine[r.id].includes(c) ? 'changed' : ''}" data-id="${r.id}" data-col="${c}">${fmt(r[c])}</td>`).join('')}</tr>`).join('');
+  $('#dataTable').querySelectorAll('td.edit').forEach(td => td.onclick = async () => {
+    const v = prompt(`${t} · ${td.dataset.id} · ${td.dataset.col}`, td.textContent.replace(/,/g,'')); if (v === null) return;
+    const out = await api(`/api/scenario/${sid}/edit`, {method:'POST', body:{table: t, id: td.dataset.id, col: td.dataset.col, val: v}});
+    toast(out.delta ? `寫進 ${sid} 的 delta：${out.delta_summary.rows} 列／${out.delta_summary.cells} 格` : '基準資料已改'); await loadScenarios(); loadTable(); });
+}
+$('#loadTbl').onclick = loadTable; $('#tbl').onchange = loadTable;
+
+// ------------------------------------------------------------------ delta
+async function loadDelta() {
+  const d = await api(`/api/scenario/${sid}/delta?limit=500`);
+  const st = await api('/api/storage');
+  const me = st.scenarios.find(s => s.sid === sid) || {};
+  $('#deltaKpis').innerHTML = [
+    ['情境', sid, (scen.find(s=>s.sid===sid)||{}).name || ''], ['delta 列', d.rows, '分支只存改過的列'], ['改過的格', d.cells, 'cols 欄記錄哪些欄不同'],
+    ['刪除標記', d.deleted, 'op = delete'], ['估算佔用', fmtB(me.est_bytes), me.is_base ? '基準本身' : `基準的 ${me.pct_of_base ?? 0}%`],
+  ].map(([l,v,h]) => `<div class="kpi"><div class="l">${l}</div><div class="v">${v}</div><div class="h">${h}</div></div>`).join('');
+  $('#scenTable').innerHTML = `<tr><th class="l">sid</th><th class="l">名稱</th><th class="l">父情境</th><th>delta 列</th><th>格</th><th>變更次數</th><th class="l">建立</th></tr>` +
+    scen.map(s => `<tr><td class="l">${s.sid}${s.parent_sid ? '' : '<span class="pill base">base</span>'}</td><td class="l">${s.name}</td><td class="l">${s.parent_sid||''}</td><td>${s.delta_rows}</td><td>${s.delta_cells}</td><td>${s.changes}</td><td class="l muted">${s.created_at}</td></tr>`).join('');
+  $('#deltaTable').innerHTML = d.rows_detail.length ? `<tr><th class="l">表</th><th class="l">id</th><th class="l">op</th><th class="l">改過的欄</th><th class="l">值</th></tr>` +
+    d.rows_detail.map(r => `<tr class="delta-row"><td class="l">${r.table}</td><td class="l mono">${r.id}</td><td class="l">${r.op}</td><td class="l">${(r.cols||[]).join(', ')}</td><td class="l mono">${(r.cols||[]).map(c => c + '=' + fmt(r[c])).join(' · ')}</td></tr>`).join('')
+    : `<tr><td class="l muted">這條情境沒有 delta（${sid==='s0' ? '基準資料直接寫在資料表' : '還沒改任何格'}）</td></tr>`;
+}
+
+// ---------------------------------------------------------------- storage
+async function loadStorage() {
+  const s = await api('/api/storage');
+  const t = s.totals;
+  $('#stKpis').innerHTML = [
+    ['Python 程序 RSS', fmtB(s.process.rss_bytes), '只有 web server，無資料'], ['MariaDB buffer pool 已用', fmtB(+s.server.Innodb_buffer_pool_bytes_data), `上限 ${fmtB(+s.server.innodb_buffer_pool_size)}`],
+    ['基準資料', fmtB(t.base_bytes), `${s.base.rows.toLocaleString()} 列`], ['分支', t.branches, `delta 共 ${s.delta.rows} 列`],
+    ['delta 表', fmtB(t.delta_bytes), '含索引；每表最少 1 頁 16 KB'], ['整份複製 vs 實際', `${fmtB(t.full_copy_bytes)} → ${fmtB(t.actual_bytes)}`, t.saving_x ? t.saving_x + ' 倍' : ''],
+  ].map(([l,v,h]) => `<div class="kpi"><div class="l">${l}</div><div class="v">${v}</div><div class="h">${h}</div></div>`).join('');
+  const tot = t.base_bytes + t.delta_bytes || 1;
+  $('#stBar').innerHTML = `<div class="barrow"><span style="width:${100*t.base_bytes/tot}%;background:#1d5fd1" title="base"></span><span style="width:${100*t.delta_bytes/tot}%;background:#f59e0b" title="delta"></span></div>`;
+  $('#stLegend').innerHTML = `<span>■ 藍 = 基準 ${fmtB(t.base_bytes)}</span><span style="color:#b45309">■ 橙 = 全部情境的 delta ${fmtB(t.delta_bytes)}</span><span>統計 ${s.ms} ms</span>`;
+  $('#stScen').innerHTML = `<tr><th class="l">sid</th><th class="l">名稱</th><th>delta 列</th><th>格</th><th>估算位元組</th><th>占基準 %</th></tr>` +
+    s.scenarios.map(r => `<tr><td class="l">${r.sid}${r.is_base?'<span class="pill base">base</span>':''}</td><td class="l">${r.name}</td><td>${r.delta_rows}</td><td>${r.delta_cells}</td><td>${fmtB(r.est_bytes)}</td><td>${r.pct_of_base ?? ''}</td></tr>`).join('');
+  $('#stTables').innerHTML = `<tr><th class="l">表</th><th>列</th><th>資料</th><th>索引</th><th>合計</th></tr>` +
+    [...s.base.tables, ...s.delta.tables].map(r => `<tr><td class="l">${r.name}</td><td>${r.rows.toLocaleString()}</td><td>${fmtB(r.data_bytes)}</td><td>${fmtB(r.index_bytes)}</td><td>${fmtB(r.bytes)}</td></tr>`).join('');
+}
+
+// ------------------------------------------------------------------ bench
+async function loadBench() {
+  const b = await api('/api/bench');
+  if (!b || !b.rows) { $('#benchBody').textContent = '尚未跑過 tools/bench.py'; return; }
+  $('#benchBody').innerHTML = `<div class="muted">資料集 ${b.preset} · ${b.when} · 數字是毫秒（取 ${b.repeat} 次的中位數）</div>
+    <table><tr><th class="l">動作</th><th>DeltaSim in-memory</th><th>DbSim MariaDB</th><th>倍數（DB ÷ 記憶體）</th><th class="l">備註</th></tr>` +
+    b.rows.map(r => `<tr><td class="l">${r.step}</td><td>${fmt(r.deltasim)}</td><td>${fmt(r.dbsim)}</td><td>${r.ratio != null ? fmt(r.ratio)+'×' : ''}</td><td class="l muted">${r.note||''}</td></tr>`).join('') + '</table>' +
+    (b.memory ? `<p class="muted">記憶體：DeltaSim 載入後程序多了 ${fmtB(b.memory.deltasim_bytes)}（資料＋索引＋規劃結果）；DbSim 的 Python 程序 ${fmtB(b.memory.dbsim_python_bytes)}，MariaDB 資料＋索引 ${fmtB(b.memory.dbsim_db_bytes)}。</p>` : '') +
+    (b.note ? `<p class="muted">${b.note}</p>` : '');
+}
+
+async function refresh() {
+  try {
+    if (tab === 'balance') await runBalance();
+    else if (tab === 'data') { if (!tables.length) await initTables(); await loadTable(); }
+    else if (tab === 'delta') await loadDelta();
+    else if (tab === 'storage') await loadStorage();
+    else if (tab === 'bench') await loadBench();
+  } catch (e) { toast('錯誤：' + e.message.slice(0, 200)); }
+}
+(async () => { await health(); await loadScenarios(); refresh(); })();
+</script>
+</body>
+</html>
