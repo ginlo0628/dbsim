@@ -173,3 +173,4 @@
 - `dbfs.py`：users／.secret／workbooks／control／derived 文件改存 `files` 表，模組程式碼只換常數。
 - `tools/smoke_db.py`、`tools/init_db.py`、`run_db.ps1`（可攜式 MariaDB 11.8.9，port 3307）、`run.ps1`（port 8030）。
 - v20-db.1：路線 A 規劃結果落地（§72.3）：`dbplan.py`、`_record_plan` 鉤子、`/api/admin/plan/*`、`tests/test_dbplan.py` 3 tests。
+- v20-db.2：private repo（github.com/ginlo0628/dbsim）：docs/GUIDE.md 完整指南、docs/ARCHITECTURE-C4.md（C4／ER／流程）、.env.example；真實資料集的 what-if 種子移到 git-ignored 的 data/scenario_seeds_local.py，文件中的真實料號改成占位。

@@ -277,7 +277,7 @@ tests/            約 830 個測試；golden/v13_plan_digests.json 是「預設�
 
 ### 14.4 階層供需報表（v19.4）
 - 使用者的三個決定：樹從 CASDP／JDP／SNP 開始（TM32 之後再加、先不給數字）、各層用各層單位並標示、桶先用月。
-- 現況事實（dim_probe 2026-10-20）：需求與供給全在 SNP 類；FE／BE 在途有一半掛在不在 SNPtoJDPtoCASDP 對照表的料號（C651 的 SoC／CD／PnP 產品碼、帶空格的 SNP 名），往上彙總接不上。
+- 現況事實（dim_probe 2026-10-20）：需求與供給全在 SNP 類；FE／BE 在途有一半掛在不在 SNPtoJDPtoCASDP 對照表的料號（另一產品線的 SoC／CD／PnP 產品碼、帶空格的 SNP 名），往上彙總接不上。
 - 要把 TM32 接進來：§69.9（SNP → TM32 分攤）先定。
 
 ### 14.5 三個模擬情境（§70，v19.5）

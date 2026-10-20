@@ -60,30 +60,13 @@ SEEDS = {
           ("SupplyStatus", "SuperHot", "lead_time_factor", 0.5),
           ("ScheduledReceipt", "SR:WIP-L06", "Status", "Hot")]),
     ],
-    "sample0723": [
-        ("產能 what-if：CoW 貼合機降載 → 受限規劃",
-         "示範以 TM32 ＋ BOP 段節點維護 key tool 產能：CoW／RW 段批量上限 5 片（OrderPolicy Lot5 → Use），CoW-Bonder-01 每日可用機時 20 → 8，ConstraintType LoadOnly → Constrained，計畫單依產能順延（ConstraintDeferral 9 筆，遲交 12 → 21）。",
-         [("OrderPolicy", "Lot5", "maximum_usage", "Use"),
-          ("ConstraintAvailable", "CAV:CoW-Bonder-01:2026-01-01", "Rate", 8.0),
-          ("ConstraintType", "LoadOnly", "processing_rule", "Constrained")]),
-        ("產能 what-if：CoW 受限 ＋ 加班（8 → 12 機時／日）",
-         "同樣受限規劃，但 CoW-Bonder-01 每日可用機時 8 → 12（週 84 機時）：11 月高峰週 70.5 機時放得下，9 筆順延歸零、遲交回到基準的 12 張。拿它跟上一個情境比，就是「加班值不值得」。",
-         [("OrderPolicy", "Lot5", "maximum_usage", "Use"),
-          ("ConstraintAvailable", "CAV:CoW-Bonder-01:2026-01-01", "Rate", 12.0),
-          ("ConstraintType", "LoadOnly", "processing_rule", "Constrained")]),
-        ("前置 what-if：TMTH31-AS-00558 封測前置 0 → 14 天",
-         "基準的 PartSource 沒有前置（FixedLeadTime 0），所以什麼都不會遲。把量最大的成品 TMTH31-AS-00558 在三個封測廠（AP5_AS／ASE_AS／SPIL_AS）的 Make 來源前置改 14 天：7/28 到期的 51,662 顆得在 7/23 以前開工，遲 9 天；遲交訂單 12 → 18、遲交節點 1 → 4。",
-         [("PartSource", "PS:TMTH31-AS-00558@AP5_AS:Make", "FixedLeadTime", 14),
-          ("PartSource", "PS:TMTH31-AS-00558@ASE_AS:Make", "FixedLeadTime", 14),
-          ("PartSource", "PS:TMTH31-AS-00558@SPIL_AS:Make", "FixedLeadTime", 14)]),
-        ("良率 what-if：TMTH31-BP-RW/RDL-00002 重佈線段良率 1.0 → 0.9",
-         "RW/RDL 段良率降一成：下游需求不變，往上游（CoW、wafer）的計畫單量全部放大 1／0.9。沒有前置所以 KPI 不動，差異要在「情境比對」的計畫單分頁看（200＋ 張計畫單量不同）。",
-         [("PartSource", "PS:TMTH31-BP-RW/RDL-00002@DummyMFG:Make", "Yield", 0.9)]),
-        ("需求 what-if：TMTH31-AS-00558 7/28 最大四張 booking ＋20%",
-         "7/28 到期、量最大的四張 booking（各 208 顆）上修到 250：整條鏈 114 張計畫單跟著改，遲交不變（沒有前置就不會遲）。",
-         [("IndependentDemand", "D:Booking-SO-BE_U33726061990_1186_TMTH31F-589L8D3FNAAL", "Quantity", 250),
-          ("IndependentDemand", "D:Booking-SO-BE_U33726061990_1485_TMTH31F-589L5D3FNAAL", "Quantity", 250),
-          ("IndependentDemand", "D:Booking-SO-BE_U33726061990_1528_TMTH31F-589L8D3FNAAL", "Quantity", 250),
-          ("IndependentDemand", "D:Booking-SO-BE_U33726061990_1530_TMTH31F-589L8D3FNAAL", "Quantity", 250)]),
-    ],
 }
+
+# Seeds for registered real data sets (order ids, part ids) live outside the
+# repository: data/scenario_seeds_local.py (git-ignored) defines SEEDS the same
+# way and is merged here when present.
+try:
+    from data.scenario_seeds_local import SEEDS as _LOCAL_SEEDS
+    SEEDS.update(_LOCAL_SEEDS)
+except ImportError:
+    pass

@@ -1,8 +1,32 @@
 # DbSim — DeltaSim 的資料庫版（MariaDB）
 
-> 這個 repo 是 **DeltaSim（`C:\Users\ginlo\simengine`，v19.10.1）的完整搬遷**：前端、API、引擎、文件一字不改地搬過來，
-> 只把「資料落在哪裡」從檔案＋SQLite 換成 **MariaDB**。畫面與操作與原本一模一樣；下面第 0 節之後的內容是 DeltaSim 原文。
-> 老闆的決定（2026-10-20）：模擬不是重點，要的是有資料庫的版本。
+**Supply-chain simulation engine with an in-memory incremental planner and MariaDB as the system of record.**
+DbSim is the database edition of DeltaSim: same React UI, same API, same planning engine (columnar in-memory store,
+scenario deltas, incremental replan); the base data, every change event, each scenario's delta, every plan run
+(with history) and all settings live in MariaDB and come back after a restart. Traditional-Chinese docs below;
+start with `docs/GUIDE.md`.
+
+> **2026-10-20 起以這個 repo 為主。** 它是 DeltaSim v19.10.1（`simengine`）的完整搬遷：前端、API、引擎、文件一字不改，
+> 只把「資料落在哪裡」從檔案＋SQLite 換成 **MariaDB**，並把每次重算的結果（含歷史）也落地。第 0 節之後的內容是 DeltaSim 原文，仍然有效。
+
+| 讀什麼 | 在哪裡 |
+|---|---|
+| 從零安裝到上線的完整指南 | [`docs/GUIDE.md`](docs/GUIDE.md) |
+| C4 架構圖、資料表關聯圖、流程圖 | [`docs/ARCHITECTURE-C4.md`](docs/ARCHITECTURE-C4.md) |
+| 怎麼查 MariaDB（Adminer、SQL 範例） | [`docs/SQL.md`](docs/SQL.md) |
+| 規格（§1–§71 DeltaSim，§72 資料庫版） | [`CONTRACTS.md`](CONTRACTS.md) |
+| 交接 | [`HANDOFF.md`](HANDOFF.md) |
+| 版本紀錄 | [`docs/CHANGELOG.md`](docs/CHANGELOG.md) |
+
+```powershell
+git clone https://github.com/ginlo0628/dbsim.git && cd dbsim
+python -m venv .venv && .venv\Scripts\python -m pip install -r requirements.txt
+copy .env.example .env                         # 填 DB 密碼
+.\run_db.ps1 start                             # 可攜式 MariaDB（docs/GUIDE.md §2.2）
+.venv\Scripts\python tools\init_db.py          # 建 database／帳號／固定表
+cd web && npm ci && npx vite build && cd ..    # 第一次：前端 build 產物不進 git
+.\run.ps1                                      # http://127.0.0.1:8030/app  admin / admin123
+```
 
 ## 0. DB 版多了什麼、改了什麼
 

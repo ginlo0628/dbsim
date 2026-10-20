@@ -2086,7 +2086,7 @@ SNP 主幹是 `CASDP → SNP`、`JDP → SNP` 的 Planning 邊加 `SNP → SNP` 
 
 資料集登錄的 `"demand"`：`open`（預設；開放量 = Quantity，否則 TotalBookedQty − ShippedQty，零者跳過）或 `booked_future`
 （Sample 0723 的 ShippedQty 永遠等於 TotalBookedQty：到期日 ≥ 資料日的訂單以 TotalBookedQty 載入，更早的計 `shipped_history`；
-資料日之前的 ForecastDetail 計 `forecast_history`）。sample0723 用 `booked_future`：5,622 張單、2026-07／08 到期、全部 TMTH31 SNP。
+資料日之前的 ForecastDetail 計 `forecast_history`）。sample0723 用 `booked_future`：5,622 張單、2026-07／08 到期、全部同一 TM6 的 SNP。
 
 ### 69.12 網路／BOM 種子自我修復（v19.3）
 
@@ -2099,7 +2099,7 @@ SNP 主幹是 `CASDP → SNP`、`JDP → SNP` 的 Planning 邊加 `SNP → SNP` 
 TM32 資料夾裡含工作表 `Constraint` 的 xlsx 視為產能／主資料樣本，欄名直接用 schema 欄名；`Site` 空白 ＝ 料號所在廠區：
 `Constraint`（Name／Site／Type）、`ConstraintAvailable`（ConstraintName／Date／Rate）、`SourceConstraint`（PartName／ConstraintName／ConstraintFactor／FixedConstraintFactor）、
 `IndependentDemand`（Id／PartName／Customer／OrderType／OrderPriority／DueDate／Quantity）、`PartSource`（只更新 BOM 匯入建的 Make 來源：FixedLeadTime／Yield／Min／Multiple／MaximumQty／OrderPolicy）。
-樣本：TMTH31D-007C1D3DB2P4NAAL 這條鏈上三個 key tool（CoW-Bonder-01 20 機時／日、RW-Litho-01 40、AS-Mold-01 30），16 週需求（400／560 高峰／320），
+樣本：<一條成品鏈> 這條鏈上三個 key tool（CoW-Bonder-01 20 機時／日、RW-Litho-01 40、AS-Mold-01 30），16 週需求（400／560 高峰／320），
 RW／CoW 來源 OrderPolicy=Lot5、MaximumQty=5。產能 what-if 情境（事件重播）：Lot5.maximum_usage=Use、CoW-Bonder-01 Rate 20→8、ConstraintType LoadOnly→Constrained → 9 筆順延。
 
 ### 69.14 階層供需報表（hierarchical balance，v19.4）
@@ -2203,13 +2203,13 @@ RW／CoW 來源 OrderPolicy=Lot5、MaximumQty=5。產能 what-if 情境（事件
 - `SEEDS["sample0723"]` 五個情境（數字來自 8021 驗證副本，基準 late 12／planned 63,301）：
   1. 產能：CoW-Bonder-01 20 → 8 機時／日 ＋ Lot5 ＋ Constrained → 9 筆順延、late 21。
   2. 產能＋加班：同上但 8 → 12 → 順延 0、late 12（週 84 機時 ≥ 11 月高峰 70.5）。
-  3. 前置：TMTH31-AS-00558 三個封測廠 Make 來源 FixedLeadTime 0 → 14 → 7/28 的 51,662 顆遲 9 天，late 18、遲交節點 4。
-  4. 良率：TMTH31-BP-RW/RDL-00002@DummyMFG Yield 1.0 → 0.9 → KPI 不動，200＋ 張上游計畫單量變。
-  5. 需求：TMTH31-AS-00558 7/28 四張 208 顆的 booking → 250 → 114 張計畫單變，late 不動。
+  3. 前置：<AS 成品料號> 三個封測廠 Make 來源 FixedLeadTime 0 → 14 → 7/28 的 51,662 顆遲 9 天，late 18、遲交節點 4。
+  4. 良率：<RW/RDL 段料號>@DummyMFG Yield 1.0 → 0.9 → KPI 不動，200＋ 張上游計畫單量變。
+  5. 需求：<AS 成品料號> 7/28 四張 208 顆的 booking → 250 → 114 張計畫單變，late 不動。
 - sample0723 做不出來的兩個主題（資料欄位不夠，不是機制不夠）：共用料分配——5,638 張單只有一個客戶（U337）、一種優先序（High），
   且 horizon 內沒有供給短缺（前置全為 0、計畫單無限制），分配不會發生；WIP cycle time——在途單沒有 Type=WIP、沒有 StartDate。
   要在真實資料上看這兩個，訂單要帶客戶／優先序，WIP 要帶 StartDate 與急件等級（§70.4）。
-- 基準資料的已知粗糙處（不改資料）：所有 PartSource FixedLeadTime 0；TMTH31@DummyMFG 的 12 張遲交計畫單是 2024 年的過期需求（late 907 天）；
+- 基準資料的已知粗糙處（不改資料）：所有 PartSource FixedLeadTime 0；<TM6>@DummyMFG 的 12 張遲交計畫單是 2024 年的過期需求（late 907 天）；
   AS 段以下的 QuantityPer 連乘讓 AP5_AS 的用料需求到十億級——情境都挑在數字可讀的層（CoW／wafer／成品）。
 
 ## 71. 記憶體分布儀表板（v19.10，2026-10-20）
