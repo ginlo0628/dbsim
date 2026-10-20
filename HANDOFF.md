@@ -18,11 +18,32 @@
 
 - **2026-10-21 DeltaSim 8020 下線**：使用者決定以 DbSim 架構為主。8020 的 uvicorn 已停、開機不再啟動；`deltasim.haruannu-lab.com` 的 DNS 改指 dbsim tunnel（`dbsim.yml` 第二條 ingress → 8030），舊網址繼續可用，看到的是 DB 版。`C:/Users/ginlo/simengine` 只留作歷史（最後 commit v19.10.1），之後的開發都在這個 repo。
 
-## 0.1 DB 版還沒做
+## 0.1 待辦清單（2026-10-21 盤點，取代原「DB 版還沒做」）
 
-- `scenario_delta` 是鏡像不是真相；一個情境 overlay 超過 5 萬格就不鏡像（事件照寫）。
-- 舊世代的快照表在新世代開啟時被丟掉（事件、情境、稽核留著）；要保留歷史快照得改 `dbstore.drop_others`。
-- 記憶體儀表板（§71）的數字還是 Python 程序的；DB 這邊的位元組可從 `dbstore.storage_report(load_id)` 取，還沒接到畫面（畫面要一模一樣，所以沒加）。
+**A. 營運／安全（先做）**
+1. 種子帳號密碼仍是預設（admin123 等），網址已對外：改 `.env` 的 `DELTASIM_*_PASSWORD` 或登入後改密碼；考慮 Cloudflare Access 再加一層。
+2. 備份：還沒有排程。`mariadb-dump --single-transaction dbsim > dbsim-YYYYMMDD.sql` 排進工作排程器（每天一次），並把 `C:/Users/ginlo/mariadb/data` 整目錄週備份。
+3. `plan_*` 歷史無限成長：sample0723 一次整網 run ≈ 1,078,623 筆事件、約 380 MB；每次新世代或第一次 restore 都會再寫一份。要訂保留規則（例如只留當前世代＋最近 N 個 run）並做成工具。
+4. `kinaxis.yml` 裡 `deltasim.haruannu-lab.com → 8020` 那條 ingress 已無效（DNS 改指 dbsim tunnel），下次重啟 kinaxis tunnel 時順手拿掉。
+5. Adminer 只在本機 8081，沒有密碼以外的保護；不要掛到 tunnel。
+6. 部署去向未定：公司 IT 的 VM（64 GB 足夠）或 GCP 彰化；資料是公司內部 BOM／訂單，先問合規。
+
+**B. DB 版本身**
+7. `scenario_delta` 是鏡像不是真相（真相是 `events` 重播）；overlay 超過 5 萬格的情境不鏡像。要讓鏡像成為真相得改 restore 走鏡像，並補 commit／discard 的交易語意。
+8. 舊世代的快照表在新世代開啟時被覆寫（表名共用）；要保留歷史快照得讓表名帶 load_id（`dbstore.save_store`／`drop_others`）。
+9. 管理後台「記憶體」頁（§71）只算 Python 程序；MariaDB 這邊的位元組（`dbstore.storage_report`、`dbplan.stats`）還沒接到畫面（畫面要一模一樣所以沒加，要加就是新的管理頁籤）。
+10. 整套 pytest 沒有在一次執行裡跑完過（16 GB 機器分三批跑過，共 904 ＋ 3 個全綠）；在 32 GB 以上的機器跑一次全套。
+11. MySQL 8 相容性未測（`JSON_VALUE`、`ON DUPLICATE KEY UPDATE … VALUES()`）；只驗過 MariaDB 11.8。
+12. `web/dist` 不進 git；clone 後要 `npm ci && npx vite build`。要改成附 build 產物就拿掉 `.gitignore` 的 `web/dist/`。
+13. docs/ALGORITHMS.html 的第 5、10、13 節（需求轉換、MLS、BOP 拆細）只有示意，沒有引擎實跑的範例；補進 `tools/algo_examples.py`。
+14. 從 DeltaSim 帶過來的種子檔 `data/control.json`、`users.json`、`workbooks.json` 只在 DB 沒有同名文件時種入一次；之後改了檔案不會再進 DB（真相在 `files` 表）。
+
+**C. 引擎與資料（DeltaSim 時期就排著的，見下方 §13）**
+15. §71.2 量到的弱點：`_mrp_index`／`_fc_cache`／`_rows_cache` 每情境各一份（56–77 MB／情境）；優化方向是和父情境共用沒被改到的索引段。
+16. §69.9 SNP→TM32 發布、SiteMap 真實對照、BopPolicy AltRule=Ratio。
+17. 產能儀表板、OrderPriority 層級的前置時間因子、ConstraintAllocationRule=FairShare、分配日曆。
+18. sample0723 做不出共用料／WIP what-if 的兩個主題（資料欄位不夠，不是機制不夠）：要新的匯出欄位。
+19. 真實資料的 PartSource FixedLeadTime 全 0、12 張 2024 年過期需求（late 907 天）：資料面議題，不改資料。
 
 ---
 
