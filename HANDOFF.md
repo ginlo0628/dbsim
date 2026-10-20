@@ -11,6 +11,8 @@
 - **環境**：MariaDB 11.8.9 可攜式在 `C:\Users\ginlo\mariadb`（`run_db.ps1 start/stop`，root 密碼在該目錄 `.rootpw`）；應用憑證在 `.env`；database `dbsim`（正式）、`dbsim_test`（pytest）。Windows 的 MariaDB 表名不分大小寫（information_schema 回小寫），欄名也不分（spec 的 `Id` 與主鍵 `id` 同表時 dbstore 存成 `Id_`，`store_tables` 記對應）。
 - **硬規則延續**：8020 是使用者的線上系統，這個 repo 的任何東西都不碰它；`data/` 裡的 `users.json`、`workbooks.json`、`control*.json` 只是種子（第一次讀時進 DB），之後真相在 MariaDB 的 `files` 表。
 
+- **路線 A 已做（§72.3）**：`dbplan.py` 把每次重算寫成 `plan_run / plan_node / plan_order / plan_event`，有歷史、可 as-of 查；讀取走 `/api/admin/plan/*`，畫面沒加（要一模一樣）。
+
 ## 0.1 DB 版還沒做
 
 - 對外網址（cloudflared）仍指 8020；8030 只在本機。

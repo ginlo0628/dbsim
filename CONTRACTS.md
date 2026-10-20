@@ -2277,3 +2277,20 @@ epoch、各快取 id）為簽章快取，沒變就不重走；估算與精確各
 - 新世代：先 `archive_load` 舊世代、`new_load`、`save_store`、`drop_others`（只留當前世代的快照表），再登記 s0、種子情境，順序與 §70.6 相同。
 - 快照寫入失敗會讓 `/api/load` 失敗（不會留下沒有快照的世代）；鏡像寫入失敗只記 warning，不影響操作。
 - 測試：整套 suite 跑在 `dbsim_test`，每個測試模組開始時 DROP 全部表；檔案常數仍可被 monkeypatch 成真實路徑。
+
+### 72.3 規劃結果落地（路線 A，有歷史）
+
+引擎仍在記憶體裡算；每次重算之後，被算到的節點結果寫成一個 **run**，從不覆寫，所以是歷史。
+
+| 表 | 一列是 | 欄 |
+|---|---|---|
+| `plan_run` | 一次重算 | load_id、sid、parent_sid、ts、mode（full／incremental／resettle／branch／restore）、trigger（例：`change IndependentDemand.Quantity @ D0000001`）、event_id（對應 events.id）、recomputed、total_nodes、ms、planned／late／max_late_days／shortage_nodes（當時的摘要）、status（writing→done） |
+| `plan_node` | (run, node) | part、site、late_days、n_events、n_planned、planned_qty、scrap、unmet、fence、exceptions(JSON) |
+| `plan_order` | (run, node, seq) | NodeResult.planned 的一列：receipt_date、release_date、need_date、qty、late_days、exception、其餘欄位放 extra(JSON) |
+| `plan_event` | (run, node, seq) | NodeResult.events 的一列：date、kind（demand／receipt／planned／scrap／unmet…）、qty、ref、其餘放 extra |
+
+- 寫入時機（`app._record_plan`，掛在 `_event` 之後）：每個事件寫它引起的那次重算（`ip.last_recomputed` 的節點）；`branch` 事件寫一個 0 節點的標記 run；`commit` 另外寫父情境的重算；`discard` 不寫。新世代的全網規劃寫一個 `full` run（`load_dataset`）；restore 只在該世代還沒有任何 run 時寫 `restore` run（重播不改變計畫）。
+- 超過 3,000 節點的整批寫入在背景執行緒進行，`status = writing` 直到寫完；寫入失敗只記 warning，不影響操作。
+- 「某情境此刻（或某個 run 當下）的計畫」= 每個節點取鏈上最新的一列：自己的 run，然後父情境**在分支標記 run 之前**的 run，再往上。這和 `clone_planner` 在記憶體裡的繼承規則一致（分支只帶走分支當時父情境的結果）。`dbplan.current_nodes(load_id, sid, at_run)` 回 {node: run_id}。
+- 讀取 API（admin，不進畫面）：`GET /api/admin/plan/runs?sid=`、`GET /api/admin/plan/{sid}/orders?at_run=&late_only=`、`GET /api/admin/plan/{sid}/node/{node}?at_run=`。
+- 測試：`tests/test_dbplan.py`（載入寫 full、改格只寫被算到的節點、分支鏈解析、as-of 歷史、DB 列等於規劃器）。

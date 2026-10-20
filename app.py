@@ -23,6 +23,7 @@ from pydantic import BaseModel
 
 import auth
 import dbfs
+import dbplan
 import dbstore
 import i18n
 import persist
@@ -151,7 +152,33 @@ def _event(sid, user, kind, payload):
         return None
     eid = persist.add_event(ST.load_id, user or "", sid, kind, payload)
     _mirror_delta(sid, kind)
+    _record_plan(sid, kind, eid, payload)
     return eid
+
+
+def _record_plan(sid, kind, eid=None, payload=None):
+    """Route A (§72.3): the recompute this event caused becomes a plan_run
+    (the touched nodes' results); a branch writes its marker run; a commit
+    also records the parent's recompute."""
+    try:
+        sc, ip = ST.scenarios.get(sid), ST.planners.get(sid)
+        if sc is None or ip is None or ip.res is None:
+            return
+        trig = kind
+        if payload and payload.get("table"):
+            trig = f"{kind} {payload.get('table')}.{payload.get('col')} @ {payload.get('key')}"
+        if kind == "branch":
+            dbplan.record(ST.load_id, sc, ip, mode="branch", trigger=trig, event_id=eid)
+        elif kind == "discard":
+            return
+        else:
+            dbplan.record(ST.load_id, sc, ip, trigger=trig, event_id=eid)
+            if kind == "commit" and sc.parent is not None:
+                pip = ST.planners.get(sc.parent.sid)
+                if pip is not None and pip.res is not None:
+                    dbplan.record(ST.load_id, sc.parent, pip, trigger=f"commit from {sid}", event_id=eid)
+    except Exception as e:                          # noqa: BLE001 - history must never break a change
+        _log.warning("plan run of %s skipped: %s", sid, e)
 
 
 def _mirror_delta(sid, kind=None):
@@ -646,6 +673,35 @@ def state():
     }
 
 
+@app.get("/api/admin/plan/runs")
+def plan_runs(sid: str = "", limit: int = 200):
+    """§72.3: the plan history of the generation (newest first)."""
+    need_loaded()
+    return {"load_id": ST.load_id, "runs": dbplan.runs(ST.load_id, sid or None, limit),
+            "stats": dbplan.stats(ST.load_id)}
+
+
+@app.get("/api/admin/plan/{sid}/orders")
+def plan_orders(sid: str, at_run: int = 0, limit: int = 500, late_only: bool = False):
+    """§72.3: the scenario's planned receipts as the database has them
+    (current, or as of a run id)."""
+    need_loaded()
+    ST.sc(sid)
+    return {"sid": sid, "at_run": at_run or None,
+            "orders": dbplan.orders(ST.load_id, sid, at_run or None, limit, late_only)}
+
+
+@app.get("/api/admin/plan/{sid}/node/{node}")
+def plan_node(sid: str, node: str, at_run: int = 0):
+    """§72.3: one node's planned receipts and events from the database."""
+    need_loaded()
+    ST.sc(sid)
+    out = dbplan.node(ST.load_id, sid, node, at_run or None)
+    if out is None:
+        raise HTTPException(404, f"no plan rows for {node}")
+    return out
+
+
 @app.get("/api/admin/memory")
 def memory_report():
     """Section 71: where the RAM goes -- one base data set, then only what each
@@ -781,6 +837,13 @@ def _replay(load_id):
         dbstore.sync_all(load_id, ST.scenarios)
     except Exception as e:                          # noqa: BLE001
         _log.warning("delta mirror after restore skipped: %s", e)
+    try:
+        if not dbplan.has_runs(load_id):
+            for sid, ip in list(ST.planners.items()):
+                if ip.res is not None:
+                    dbplan.record(load_id, ST.sc(sid), ip, mode="restore", trigger="restore")
+    except Exception as e:                          # noqa: BLE001
+        _log.warning("plan runs after restore skipped: %s", e)
     return {"scenarios": n_sc, "events": n_ev, "failed": n_fail,
             "ms": round((perf_counter() - t0) * 1000, 2)}
 
@@ -889,6 +952,10 @@ def load_dataset(preset, restore=None, by=""):
         _register_scenario_row(ST.base, SCEN_META[ST.base.sid])
         restored = None
         ip = ST.planner(ST.base.sid)
+        try:
+            gen["plan_run"] = dbplan.record(ST.load_id, ST.base, ip, mode="full", trigger=f"load {preset}")
+        except Exception as e:                      # noqa: BLE001
+            _log.warning("plan run of the load skipped: %s", e)
         _audit(by, "load", msg("audit.load", _lang="en", preset=preset, nodes=ip.last.get("total_nodes", 0)))
     # §67.4: derived tables with a publish target are written into their input
     # tables now, in dependency order, followed by ONE full replan

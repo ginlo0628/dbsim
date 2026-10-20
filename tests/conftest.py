@@ -627,6 +627,8 @@ def _dbsim_fresh_module_db(_dbsim_test_database):
         dbconn.execute(c, "SET FOREIGN_KEY_CHECKS=1")
     persist._ready.clear()
     dbstore._ready.clear()
+    import dbplan
+    dbplan._ready.clear()
     import dbfs
     dbfs._ready.clear()
     yield

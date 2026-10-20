@@ -172,3 +172,4 @@
 - `dbstore.py`：載入時把 Store 每張表寫成 MariaDB 表（`idx`、`_types` 保證逐格還原），重啟只從 DB 讀；`scenario_delta` 鏡像情境 overlay。
 - `dbfs.py`：users／.secret／workbooks／control／derived 文件改存 `files` 表，模組程式碼只換常數。
 - `tools/smoke_db.py`、`tools/init_db.py`、`run_db.ps1`（可攜式 MariaDB 11.8.9，port 3307）、`run.ps1`（port 8030）。
+- v20-db.1：路線 A 規劃結果落地（§72.3）：`dbplan.py`、`_record_plan` 鉤子、`/api/admin/plan/*`、`tests/test_dbplan.py` 3 tests。

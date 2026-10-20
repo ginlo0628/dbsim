@@ -14,6 +14,8 @@
 | `data/users.json`、`.secret`、`workbooks.json`、`control*.json`、`derived.json`、`derived/*.json` | MariaDB 表 `files(name, body)`；模組程式碼照舊用 `read_text / write_text / exists / with_name`，只是常數換成 `dbfs.DbPath`；第一次讀到不存在的文件時從 `data/` 的同名檔種進去 | `dbfs.py`（新）、`auth.py`／`data/derived.py`／`app.py` 的常數 |
 | `pytest` 用暫存目錄隔離 | 同樣的 fixture，另外 `tests/conftest.py` 讓整個 suite 跑在 `dbsim_test` 資料庫，每個模組開始時清空 | `tests/conftest.py` 尾段 |
 
+| 規劃結果只在記憶體，重啟重算 | **路線 A**：每次重算把被算到的節點寫成 `plan_run / plan_node / plan_order / plan_event`（不覆寫，有歷史；分支沿鏈解析；超過 3,000 節點的整批在背景寫） | `dbplan.py`（新）、`app.py` `_record_plan`、`/api/admin/plan/*` |
+
 **沒有改**：`web/`（React 前端、build 產物）、`engine/`、`core/`、`data/` 的匯入器與合成器、`i18n.py`、所有 API 路徑與回傳、`CONTRACTS.md` §1–§71。
 引擎還是在記憶體裡算（它是規劃引擎，不是查詢），但程式一重啟，資料、情境、delta、使用者、工作簿、控制表全部從 MariaDB 回來。
 
