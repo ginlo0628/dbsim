@@ -9,12 +9,14 @@
 - **驗證**：`tools/smoke_db.py small` 逐格比對通過（4,361 列 48 表，型別含）；DeltaSim 測試 `test_api_v7/v8/v9/v10/v11/v12/v13`、`test_v7_hardening`、`test_derived`、`test_knobs`、`test_control`、`test_memory_api` 在 MariaDB 上全綠（`test_api_v9` 原本斷言 SQLite 的 `journal_mode == "wal"`，改成也接受 InnoDB）。整套 suite 沒有一次跑完：機器只有 16 GB，8020 在跑時剩不到 1 GB，請分批跑。
 - **線上**：8030 自 2026-10-21 起跑 **sample0723 ＋ TM32×BOP**（`run.ps1 -bg -today 2026-07-23`，`start_all.ps1` 已改）：15,790 節點、BOM 91,951、TM32Bom 1,979、BopRule 18／BopSegment 53、YieldValue 416,801；載入 124 秒（匯入 64 秒、全網規劃 5.4 秒、快照 48+ 張表），程序約 1.05 GB。8020 同時還在跑 1.4 GB，靠 Windows 記憶體壓縮撐著；記憶體不夠時先停 8020。
 - **環境**：MariaDB 11.8.9 可攜式在 `C:\Users\ginlo\mariadb`（`run_db.ps1 start/stop`，root 密碼在該目錄 `.rootpw`）；應用憑證在 `.env`；database `dbsim`（正式）、`dbsim_test`（pytest）。Windows 的 MariaDB 表名不分大小寫（information_schema 回小寫），欄名也不分（spec 的 `Id` 與主鍵 `id` 同表時 dbstore 存成 `Id_`，`store_tables` 記對應）。
-- **硬規則延續**：8020 是使用者的線上系統，這個 repo 的任何東西都不碰它；`data/` 裡的 `users.json`、`workbooks.json`、`control*.json` 只是種子（第一次讀時進 DB），之後真相在 MariaDB 的 `files` 表。
+- **硬規則延續**：（8020 已於 2026-10-21 下線）`data/` 裡的 `users.json`、`workbooks.json`、`control*.json` 只是種子（第一次讀時進 DB），之後真相在 MariaDB 的 `files` 表。
 
 - **路線 A 已做（§72.3）**：`dbplan.py` 把每次重算寫成 `plan_run / plan_node / plan_order / plan_event`，有歷史、可 as-of 查；讀取走 `/api/admin/plan/*`，畫面沒加（要一模一樣）。
 
 - **上線（2026-10-20 晚）**：專屬 named tunnel `dbsim`（`C:/Users/ginlo/.cloudflared/dbsim.yml`，UUID 7b1ab419…）→ https://dbsim.haruannu-lab.com/app ；和 8020 的 kinaxis tunnel 分開，重啟互不影響。開機自啟動：Startup 資料夾的 `ai-agents-startup.cmd` 多一行呼叫 `start_all.ps1`（MariaDB → 8030 → tunnel → Adminer）。
 - **查 DB**：Adminer 6.1.2 單檔在 `C:/Users/ginlo/adminer`，PHP 8.4.26 可攜式在 `C:/Users/ginlo/php`，`run_adminer.ps1` 起在 http://127.0.0.1:8081（只本機）。查詢範例在 `docs/SQL.md`。
+
+- **2026-10-21 DeltaSim 8020 下線**：使用者決定以 DbSim 架構為主。8020 的 uvicorn 已停、開機不再啟動；`deltasim.haruannu-lab.com` 的 DNS 改指 dbsim tunnel（`dbsim.yml` 第二條 ingress → 8030），舊網址繼續可用，看到的是 DB 版。`C:/Users/ginlo/simengine` 只留作歷史（最後 commit v19.10.1），之後的開發都在這個 repo。
 
 ## 0.1 DB 版還沒做
 
