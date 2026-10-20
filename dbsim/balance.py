@@ -33,6 +33,15 @@ def _months(start: str, n: int) -> list[str]:
 
 def sql_for(level: str, chain: list[str]) -> str:
     target = {"SNP": "m.SNP", "JDP": "m.JDP", "CASDP": "m.CASDP"}[level]
+    # which part names feed a node of this level: the node itself plus the
+    # names below it in SNPtoJDPtoCASDP (there is no BOM explosion here, so an
+    # order booked on the CASDP part has to count at the CASDP row directly)
+    members = [f"SELECT m.SNP AS member, {target} AS target FROM M m"]
+    if level in ("JDP", "CASDP"):
+        members.append(f"SELECT m.JDP, {target} FROM M m")
+    if level == "CASDP":
+        members.append("SELECT m.CASDP, m.CASDP FROM M m")
+    member_sql = " UNION ".join(members)
     return f"""
 WITH
   M AS ({view_sql('SNPtoJDPtoCASDP', chain)}),
@@ -41,8 +50,9 @@ WITH
   S AS ({view_sql('ScheduledReceipt', chain)}),
   O AS ({view_sql('OnHand', chain)}),
   P AS ({view_sql('Part', chain)}),
-  map AS (SELECT DISTINCT m.SNP AS member, {target} AS target, m.TM6 AS tm6 FROM M m
-          WHERE m.SNP IS NOT NULL AND {target} IS NOT NULL),
+  map AS (SELECT DISTINCT member, target FROM (
+          {member_sql}
+        ) x WHERE member IS NOT NULL AND target IS NOT NULL),
   u AS (
     SELECT PartName AS member, DATE_FORMAT(DueDate, '%%Y-%%m') AS month,
            Quantity AS orders, 0 AS forecast, 0 AS sr FROM D WHERE DueDate IS NOT NULL

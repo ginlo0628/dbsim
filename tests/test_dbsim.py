@@ -127,3 +127,22 @@ def test_api_roundtrip(client):
     assert client.get("/api/scenario/nope/balance").status_code == 404
     assert client.delete(f"/api/scenarios/{sid}").json()["ok"]
     assert client.delete("/api/scenarios/s0").status_code == 400
+
+
+def test_demand_on_the_casdp_part_counts_at_its_row(conn):
+    """No BOM explosion here: an order booked on the CASDP part itself must
+    show up in the CASDP row (and not in any SNP row)."""
+    dem = db.one(conn, "SELECT d.id, d.PartName, d.Quantity, d.DueDate FROM IndependentDemand d "
+                       "JOIN SNPtoJDPtoCASDP m ON m.CASDP = d.PartName LIMIT 1")
+    month = dem["DueDate"].isoformat()[:7]
+    s = scenario.create_scenario(conn, "casdp demand", BASE_SID)
+    chain = scenario.chain_of(conn, s["sid"])
+    before = balance.compute(conn, [BASE_SID], "CASDP", start=month, months=1)
+    scenario.set_cell(conn, s["sid"], chain, "IndependentDemand", dem["id"], "Quantity", dem["Quantity"] + 500)
+    after = balance.compute(conn, chain, "CASDP", start=month, months=1)
+    b = {r["node"]: r["cells"][month]["demand"] for r in before["rows"]}
+    a = {r["node"]: r["cells"][month]["demand"] for r in after["rows"]}
+    assert a[dem["PartName"]] == b[dem["PartName"]] + 500
+    snp = balance.compute(conn, chain, "SNP", start=month, months=1)
+    assert all(r["node"] != dem["PartName"] for r in snp["rows"])
+    scenario.delete_scenario(conn, s["sid"])
