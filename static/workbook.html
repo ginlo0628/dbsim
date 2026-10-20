@@ -1,0 +1,2286 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DeltaSim · 儀表板</title>
+<style>
+:root{
+  --bg:#eef2f7; --card:#fff; --line:#dfe6ef; --text:#1f2d3d; --muted:#7a8ca0;
+  --accent:#04699F; --accent2:#03567f; --soft:#e6f1f8; --blue:#4D96C1; --green:#55A4A1;
+  --grid:#e9e9e5; --ghost:#b9b9b2; --ink:#1f2d3d; --ink2:#3a3a37;
+  --railw:214px; --panelw:0px; --r:6px;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Courier New",monospace;
+}
+*{box-sizing:border-box}
+/* el.hidden must beat the flex/grid display rules below */
+[hidden]{display:none!important}
+/* <u> marks a unit next to a number — never an underline */
+u{text-decoration:none;color:inherit;margin-left:2px}
+html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--text);
+  font-family:"Noto Sans TC","Microsoft JhengHei",sans-serif;font-size:13px;line-height:1.45;
+  -webkit-font-smoothing:antialiased;overflow:hidden;
+  display:flex;flex-direction:column;height:100vh;height:100dvh}
+h1,h2,h3{margin:0;font-weight:700;letter-spacing:.2px}
+a{color:var(--blue);text-decoration:none}
+button{font-family:inherit;cursor:pointer}
+button:disabled{opacity:.45;cursor:default}
+code{font-family:var(--mono);font-size:11.5px;background:#f0efed;border-radius:4px;padding:0 4px;
+  overflow-wrap:anywhere;word-break:break-word}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.mut{color:var(--muted)}
+.spin{display:inline-block;width:10px;height:10px;border:2px solid currentColor;border-top-color:transparent;
+  border-radius:99px;animation:sp .7s linear infinite;vertical-align:-1px;opacity:.85}
+@keyframes sp{to{transform:rotate(360deg)}}
+
+/* ============================ top bar ============================ */
+#top{flex:0 0 auto;z-index:40}
+.tl{display:flex;align-items:center;gap:9px;background:var(--ink);color:#edece7;height:37px;padding:0 10px}
+.brand{font-weight:800;font-size:14.5px;color:#fff;white-space:nowrap;flex:0 0 auto}
+.brand b{color:#e8a39b}
+.brand span{margin-left:8px;padding-left:8px;border-left:1px solid #4e4e49;
+  font-weight:600;font-size:11.5px;color:#b9b9b2}
+.navstrip{flex:1 1 auto;min-width:0;display:flex;gap:2px;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin}
+.navstrip::-webkit-scrollbar{height:3px}
+.navstrip::-webkit-scrollbar-thumb{background:#4e4e49;border-radius:9px}
+.navstrip a{flex:0 0 auto;color:#b9b9b2;font-size:12px;padding:3px 8px;border-radius:4px;white-space:nowrap}
+.navstrip a:hover{background:var(--ink2);color:#fff}
+.navstrip a.on{background:#fff;color:var(--ink);font-weight:600}
+
+.tb{display:flex;align-items:center;gap:6px;flex-wrap:wrap;background:#fff;
+  border-bottom:1px solid var(--line);padding:5px 10px;min-height:38px}
+.tb .lb{font-size:10.5px;letter-spacing:.7px;text-transform:uppercase;color:var(--muted);flex:0 0 auto}
+.tb select,.tb input{height:26px;font:inherit;font-size:12.5px;padding:0 6px;border:1px solid var(--line);
+  border-radius:5px;background:#fff;color:var(--text);min-width:0;max-width:100%}
+.tb select:focus,.tb input:focus,.fl select:focus,.fl input:focus,.whr select:focus,.whr input:focus{
+  outline:2px solid #e8c3bd;outline-offset:-1px;border-color:var(--accent)}
+.vr{width:1px;height:19px;background:var(--line);flex:0 0 auto}
+.rd{margin-left:auto;flex:1 1 auto;min-width:0;display:flex;gap:9px;align-items:center;
+  justify-content:flex-end;flex-wrap:wrap;font-size:11px;color:var(--muted)}
+.rd>span{white-space:nowrap}
+.rd i{font-style:normal;color:var(--text);font-weight:600;font-family:var(--mono);font-variant-numeric:tabular-nums}
+.dot{display:inline-flex;align-items:center;gap:4px;font-size:11px;color:var(--accent2);
+  background:var(--soft);border:1px solid #ecd2cd;border-radius:99px;padding:1px 8px;font-weight:600}
+.dot::before{content:"";width:5px;height:5px;border-radius:99px;background:var(--accent)}
+
+/* ============================ buttons ============================ */
+.b{height:26px;display:inline-flex;align-items:center;gap:5px;padding:0 9px;font:inherit;font-size:12.5px;
+  border:1px solid var(--line);background:#fff;color:var(--text);border-radius:5px;white-space:nowrap;flex:0 0 auto}
+.b:hover:not(:disabled){background:#f3f2ef}
+.b.pri{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.b.pri:hover:not(:disabled){background:var(--accent2);border-color:var(--accent2)}
+.b.xs{height:22px;padding:0 7px;font-size:11.5px}
+.b.dgr{color:var(--accent2);border-color:#ecd2cd}
+.b.dgr:hover:not(:disabled){background:var(--soft)}
+.ic{width:21px;height:21px;display:inline-flex;align-items:center;justify-content:center;padding:0;
+  border:1px solid transparent;background:none;border-radius:4px;color:var(--muted);font:inherit;font-size:12px;flex:0 0 auto}
+.ic:hover:not(:disabled){background:#efeeeb;color:var(--text);border-color:var(--line)}
+.ic.on{background:var(--soft);border-color:#ecd2cd;color:var(--accent2)}
+
+/* ============================ shell ============================ */
+#shell{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:var(--railw) minmax(0,1fr) var(--panelw)}
+/* explicit tracks: a fixed-position or hidden rail must not let #main fall into column 1 */
+#rail{grid-column:1;grid-row:1}
+#main{grid-column:2;grid-row:1}
+#panel{grid-column:3;grid-row:1}
+#rail-bd{grid-column:1;grid-row:1}
+body:not(.rail){--railw:0px}
+body:not(.rail) #rail{display:none}
+body:not(.panel-open){--panelw:0px}
+body:not(.panel-open) #panel{display:none}
+body.panel-open{--panelw:352px}
+
+#rail{background:#fbfbfa;border-right:1px solid var(--line);overflow:auto;min-width:0;
+  display:flex;flex-direction:column}
+.rl-h{font-size:10.5px;letter-spacing:1.1px;text-transform:uppercase;color:var(--muted);
+  padding:9px 10px 4px;display:flex;align-items:center;justify-content:space-between;gap:6px}
+.rl-h i{font-style:normal;font-family:var(--mono);letter-spacing:0}
+.rl-i{display:flex;align-items:center;gap:6px;width:100%;text-align:left;background:none;border:0;
+  border-left:2px solid transparent;padding:4px 9px;font:inherit;font-size:12.5px;color:var(--text);min-width:0}
+.rl-i:hover{background:#f1f0ec}
+.rl-i.on{background:var(--soft);border-left-color:var(--accent);color:var(--accent2);font-weight:600}
+.rl-i .nm{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rl-i .ct{flex:0 0 auto;font-family:var(--mono);font-size:10.5px;color:var(--muted)}
+.rl-i .vz{flex:0 0 auto;font-size:10px;color:var(--muted);border:1px solid var(--line);background:#fff;
+  border-radius:3px;padding:0 3px}
+.sub .rl-i{padding-left:17px;font-size:12px}
+.rl-e{padding:3px 10px 9px;font-size:11.5px;color:var(--muted)}
+.rl-f{padding:6px 9px 10px;display:flex;gap:5px;flex-wrap:wrap}
+.rl-new{padding:0 9px 9px;display:grid;gap:5px}
+.rl-new input{height:25px;font:inherit;font-size:12px;padding:0 6px;border:1px solid var(--line);border-radius:5px;width:100%;min-width:0}
+.rl-sp{flex:1 1 auto}
+.rl-ft{border-top:1px solid var(--line);padding:8px 10px;font-size:10.5px;color:var(--muted)}
+#rail-bd{display:none;position:fixed;inset:0;background:#1f2d3d4d;z-index:61}
+
+#main{overflow:auto;min-width:0;position:relative}
+#canvas{position:relative;padding:9px;min-height:60px}
+#guides{position:absolute;left:9px;right:9px;top:9px;bottom:0;pointer-events:none;opacity:0;transition:opacity .12s}
+#canvas.guides #guides{opacity:1}
+#ghost{position:absolute;border:1.5px dashed var(--accent);background:#04699F14;border-radius:var(--r);
+  pointer-events:none;z-index:6}
+
+/* ============================ tiles ============================ */
+.tile{position:absolute;background:var(--card);border:1px solid var(--line);border-radius:var(--r);
+  display:flex;flex-direction:column;overflow:hidden;min-width:0}
+.tile.sel{border-color:var(--accent);box-shadow:inset 0 0 0 1px #ecd2cd}
+.tile.dragging{z-index:8;box-shadow:0 7px 20px #1f2d3d2e;opacity:.94}
+.tt{flex:0 0 auto;height:27px;display:flex;align-items:center;gap:6px;padding:0 3px 0 7px;
+  background:#fbfbfa;border-bottom:1px solid var(--line);cursor:grab;touch-action:none;user-select:none}
+.tt:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.tt.grab{cursor:grabbing}
+.tt .nm{font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.tt .src{flex:0 0 auto;font-family:var(--mono);font-size:10px;color:var(--muted);background:#f0efed;
+  border:1px solid var(--line);border-radius:3px;padding:0 4px;white-space:nowrap}
+.tt .sp{flex:1 1 auto;min-width:0}
+.tbody{flex:1 1 auto;min-height:0;position:relative;overflow:hidden}
+.tfoot{flex:0 0 auto;height:19px;display:flex;align-items:center;gap:8px;padding:0 7px;
+  border-top:1px solid #f0efed;font-size:10.5px;color:var(--muted);white-space:nowrap;overflow:hidden}
+.tfoot .l{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.tfoot .r{margin-left:auto;flex:0 0 auto;font-family:var(--mono);font-variant-numeric:tabular-nums}
+.rsz{position:absolute;right:0;bottom:0;width:15px;height:15px;cursor:nwse-resize;touch-action:none;z-index:4}
+.rsz::after{content:"";position:absolute;right:3px;bottom:3px;width:7px;height:7px;
+  border-right:2px solid var(--ghost);border-bottom:2px solid var(--ghost)}
+body.stack .rsz{display:none}
+body.stack .tt{cursor:default}
+/* a narrow tile needs the room the source chip takes for its title */
+body.stack .tt .src,.tile.narrow .tt .src{display:none}
+
+.tmsg{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:5px;padding:10px;text-align:center;font-size:11.5px;color:var(--muted)}
+.tmsg b{font-size:12.5px;font-weight:700;color:var(--text)}
+.tmsg.err b{color:var(--accent2)}
+.tmsg .m{max-width:48ch;color:#55544f;word-break:break-word}
+
+.gbx{position:absolute;inset:0;overflow:auto;-webkit-overflow-scrolling:touch}
+.gbx table{border-collapse:separate;border-spacing:0;font-size:11.5px;width:auto;min-width:100%}
+.gbx th,.gbx td{padding:3px 8px;white-space:nowrap;text-align:left;border-bottom:1px solid #f1f0ed}
+.gbx th{position:sticky;top:0;z-index:2;background:#fbfbfa;color:var(--muted);font-weight:600;
+  font-size:10.5px;letter-spacing:.3px;border-bottom:1px solid var(--line)}
+.gbx td.num,.gbx th.num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}
+.gbx tbody tr:nth-child(even) td{background:#fcfcfb}
+.gbx tbody tr:hover td{background:var(--soft)}
+.gbx td.nul{color:var(--ghost)}
+.gbx td.k{font-family:var(--mono);font-size:11px}
+
+.stat{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;gap:1px;padding:7px 12px}
+.stat .v{font-weight:700;line-height:1.04;letter-spacing:-.5px;font-variant-numeric:tabular-nums;
+  word-break:break-all;color:var(--text)}
+.stat .l{font-size:12px;color:#55544f}
+.stat .n{font-size:10.5px;color:var(--muted)}
+.stat .n code{font-size:10.5px}
+.chart{position:absolute;inset:0}
+.chart svg{display:block}
+
+/* ============================ settings panel ============================ */
+#panel{background:#fff;border-left:1px solid var(--line);overflow:auto;min-width:0}
+.ph{position:sticky;top:0;z-index:3;background:#fff;border-bottom:1px solid var(--line);
+  padding:7px 10px;display:flex;align-items:center;gap:7px}
+.ph h2{font-size:13px}
+.ph .tag{font-size:10px;color:var(--accent2);background:var(--soft);border:1px solid #ecd2cd;
+  border-radius:99px;padding:0 6px;font-weight:700;white-space:nowrap}
+.pb{padding:9px 10px 16px;display:grid;gap:9px}
+.fl{display:grid;gap:3px;min-width:0}
+.fl>.fn{font-size:10.5px;letter-spacing:.8px;text-transform:uppercase;color:var(--muted)}
+.fl select,.fl input{width:100%;height:27px;font:inherit;font-size:12.5px;padding:0 6px;
+  border:1px solid var(--line);border-radius:5px;background:#fff;color:var(--text);min-width:0}
+.f2{display:grid;gap:7px;grid-template-columns:repeat(auto-fit,minmax(min(132px,100%),1fr))}
+.f3{display:grid;gap:7px;grid-template-columns:repeat(auto-fit,minmax(min(94px,100%),1fr))}
+.seg{display:flex;border:1px solid var(--line);border-radius:5px;overflow:hidden}
+.seg button{flex:1 1 0;min-width:0;height:26px;border:0;border-right:1px solid var(--line);background:#fff;
+  font:inherit;font-size:11.5px;color:var(--muted);padding:0 2px}
+.seg button:last-child{border-right:0}
+.seg button:hover{background:#f3f2ef}
+.seg button[aria-pressed="true"]{background:var(--soft);color:var(--accent2);font-weight:700}
+.cols{border:1px solid var(--line);border-radius:5px;background:#fbfbfa;padding:6px;
+  max-height:126px;overflow:auto;display:flex;flex-wrap:wrap;gap:4px}
+.cc{display:inline-flex;align-items:center;font-size:11px;font-family:var(--mono);background:#fff;
+  border:1px solid var(--line);border-radius:99px;padding:1px 7px;color:var(--text)}
+.cc:hover{border-color:var(--accent)}
+.cc[aria-pressed="true"]{background:var(--soft);border-color:#ecd2cd;color:var(--accent2);font-weight:700}
+.wh{display:grid;gap:4px}
+.whr{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,.85fr) minmax(0,1.1fr) 21px;gap:4px;align-items:center}
+.whr select,.whr input{height:25px;font:inherit;font-size:11.5px;padding:0 4px;border:1px solid var(--line);
+  border-radius:4px;width:100%;min-width:0;background:#fff;color:var(--text)}
+.pv{border:1px solid var(--line);border-radius:5px;background:#fff;height:204px;position:relative;overflow:hidden}
+.pvs{display:flex;gap:8px;flex-wrap:wrap;font-size:10.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.hint{font-size:11px;color:#6d5a57;background:var(--soft);border:1px solid #ecd2cd;border-radius:5px;padding:5px 7px}
+.hint.blue{color:#4d5666;background:#eef1f6;border-color:#d4dae5}
+.pa{display:flex;gap:5px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:9px}
+.sect{font-size:10.5px;letter-spacing:1.1px;text-transform:uppercase;color:var(--muted);
+  border-top:1px solid var(--line);padding-top:8px;margin-top:1px}
+
+/* ============================ states ============================ */
+#banner{margin:9px 9px 0;background:#fff;border:1px solid var(--accent);border-left:4px solid var(--accent);
+  border-radius:var(--r);padding:8px 10px;display:flex;gap:8px;align-items:flex-start;font-size:12px}
+#banner.blue{border-color:var(--blue);border-left-color:var(--blue)}
+#banner .bm{flex:1 1 auto;min-width:0;word-break:break-word}
+#banner b{display:block;font-size:12.5px;color:var(--accent2)}
+#banner.blue b{color:var(--blue)}
+.es{margin:9px;background:#fff;border:1px dashed #c9c9c3;border-radius:8px;padding:24px 16px;text-align:center}
+.es b{display:block;font-size:15.5px;margin-bottom:5px}
+.es p{margin:0 auto 13px;font-size:12.5px;color:var(--muted);max-width:54ch}
+.es .row{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
+#toast{position:fixed;left:10px;bottom:10px;z-index:70;max-width:min(470px,calc(100% - 20px));
+  background:var(--ink);color:#f3f2ee;border-radius:6px;padding:8px 11px;font-size:12px;
+  display:flex;gap:9px;align-items:flex-start;box-shadow:0 6px 18px #1f2d3d3d}
+#toast.bad{background:#8e3d37}
+#toast .tm{flex:1 1 auto;min-width:0;word-break:break-word}
+#toast button{border:0;background:none;color:#cfcec8;font-size:15px;line-height:1;padding:0 2px}
+#tip{position:fixed;z-index:80;pointer-events:none;background:#1f2d3dee;color:#fff;font-size:11.5px;
+  padding:4px 8px;border-radius:5px;line-height:1.5;white-space:nowrap}
+
+@media(max-width:1040px){
+  body.panel-open{--panelw:0px}
+  #panel{position:fixed;top:0;right:0;bottom:0;width:min(358px,100%);z-index:60;box-shadow:-8px 0 24px #1f2d3d24}
+}
+@media(max-width:760px){
+  body{--railw:0px}
+  body.rail #rail{position:fixed;top:0;left:0;bottom:0;width:min(252px,86%);z-index:62;
+    box-shadow:8px 0 24px #1f2d3d24}
+  body.rail #rail-bd{display:block}
+  .tl{height:34px}
+  .brand span{display:none}
+}
+</style>
+
+<link rel="stylesheet" href="/static/_theme.css">
+<script src="/static/_theme.js"></script>
+</head>
+<body>
+
+<header id="top">
+  <div class="tl">
+    <div class="brand">Delta<b>Sim</b><span>Planning Workbench</span></div>
+    <nav class="navstrip" aria-label="模組">
+      <a href="/overview">總覽</a>
+      <a class="on" aria-current="page" href="/workbook">儀表板</a>
+      <a href="/demand">需求轉換</a>
+      <a href="/scenarios">情境模擬</a>
+      <a href="/concurrent">併行規劃</a>
+      <a href="/ctp">接單試算</a>
+      <a href="/bench">效能實測</a>
+      <a href="/network">供應網路</a>
+      <a href="/data">資料瀏覽</a>
+      <a href="/arch">技術架構</a>
+    </nav>
+  </div>
+  <div class="tb">
+    <button class="ic on" id="btn-rail" title="工作簿清單" aria-label="切換工作簿清單">☰</button>
+    <span class="lb">工作簿</span>
+    <select id="wb-sel" style="flex:1 1 168px" aria-label="選擇工作簿"></select>
+    <span class="vr"></span>
+    <span class="lb">情境</span>
+    <select id="sc-sel" style="flex:1 1 150px" aria-label="選擇情境"></select>
+    <span class="vr"></span>
+    <button class="b" id="btn-new-ws">＋ 新增工作表</button>
+    <button class="b pri" id="btn-save">儲存</button>
+    <span class="dot" id="dirty" hidden>未存檔</span>
+    <div class="rd">
+      <span>資料集 <i id="r-preset">—</i></span>
+      <span>節點 <i id="r-nodes">—</i></span>
+      <span>上次重算 <i id="r-ms">—</i></span>
+      <span id="r-tiles">—</span>
+    </div>
+  </div>
+</header>
+
+<div id="shell">
+
+  <aside id="rail" aria-label="工作簿與工作表">
+    <div class="rl-h">工作簿 <i id="wb-n">0</i></div>
+    <div id="wb-list"></div>
+    <div class="rl-new">
+      <input id="wb-name" placeholder="新工作簿名稱" maxlength="40" autocomplete="off">
+      <button class="b" id="btn-new-wb">＋ 建立工作簿</button>
+    </div>
+    <div class="rl-h">版面上的工作表 <i id="ts-n">0</i></div>
+    <div id="ts-list"></div>
+    <div class="rl-h">未使用的工作表 <i id="us-n">0</i></div>
+    <div id="us-list"></div>
+    <div class="rl-sp"></div>
+    <div class="rl-ft">
+      版面與工作表設定存在 <code>data/workbooks.json</code>，按上方「儲存」才寫檔。
+    </div>
+  </aside>
+  <div id="rail-bd"></div>
+
+  <main id="main">
+    <div id="banner" hidden>
+      <div class="bm"><b id="ban-t">—</b><span id="ban-m"></span></div>
+      <button class="b xs" id="ban-retry">重試</button>
+      <button class="ic" id="ban-x" aria-label="關閉">✕</button>
+    </div>
+
+    <div id="es-nodata" class="es" hidden>
+      <b>引擎裡還沒有資料</b>
+      <p>先到<a href="/overview">總覽</a>選一個資料規模並載入，再回來這一頁。</p>
+      <div class="row"><button class="b" id="btn-recheck">重新檢查</button></div>
+    </div>
+
+    <div id="es-nowb" class="es" hidden>
+      <b>還沒有任何工作簿</b>
+      <p>儀表板由 config 組出來：一個工作表＝資料來源＋欄位＋篩選＋呈現方式，一個工作簿＝把工作表排在 12 欄格線上。</p>
+      <div class="row">
+        <button class="b pri" id="btn-starter">建立起始儀表板</button>
+        <button class="b" id="btn-blank">建立空白工作簿</button>
+      </div>
+    </div>
+
+    <div id="canvas">
+      <div id="guides"></div>
+      <div id="ghost" hidden></div>
+    </div>
+  </main>
+
+  <section id="panel" aria-label="工作表設定">
+    <div class="ph">
+      <h2>工作表設定</h2>
+      <span class="tag" id="p-tag" hidden>未儲存</span>
+      <span style="flex:1 1 auto"></span>
+      <button class="ic" id="p-close" aria-label="關閉設定">✕</button>
+    </div>
+    <div class="pb" id="p-body"></div>
+  </section>
+
+</div>
+
+<div id="toast" hidden><span class="tm" id="toast-m"></span><button id="toast-x" aria-label="關閉">✕</button></div>
+<div id="tip" hidden></div>
+
+<script>
+"use strict";
+/* ==================================================================
+   DeltaSim / workbook (儀表板) — composable dashboard.
+   Pure native JS + hand-built inline SVG. No external resources.
+
+   Contract: CONTRACTS.md 「追加契約 v5」 section 29/30.
+     WORKSHEET = source + columns + filter + sort + limit + viz(+group_by/measure/agg)
+     WORKBOOK  = tiles[{worksheet,x,y,w,h}] on a 12-column grid, h unit = 80px
+   Every table name and column name comes from GET /api/tables — the
+   schema is being realigned to the vendor Data Spec, so nothing here
+   may assume a column is called "qty" or a table "BOM".
+
+   Series palette validated with the dataviz skill's checker
+   (node scripts/validate_palette.js ... --mode light, surface #fcfcfb):
+   lightness band PASS / chroma floor PASS / CVD separation WARN 6.5
+   (legal with the secondary encoding this page always ships: direct
+   labels, 2px surface gaps, legend with values) / normal-vision floor
+   PASS / contrast PASS.
+   ================================================================== */
+
+const COLS = 12;      /* grid columns, contract section 29 */
+const ROW  = 80;      /* one grid row = 80px pitch */
+const GAP  = 8;       /* gutter between tiles */
+const STACK_W = 560;  /* below this canvas width tiles stack full-width */
+
+const NS = "http://www.w3.org/2000/svg";
+/* chart ink — recessive grid, text never wears a series colour */
+const INK = { t:"#1f2d3d", s:"#55544f", m:"#7a8ca0", grid:"#e9e9e5", axis:"#c9c9c3", card:"#ffffff" };
+/* categorical slots, assigned in fixed order and never cycled */
+/* 春日 Spring categorical ramp — same hues in both themes so a chart
+   keeps its meaning when the lights go out. */
+const SER = ["#04699F","#4D96C1","#55A4A1","#FE7F82","#6FD0ED",
+             "#73A2E3","#95B3DA","#668A9F"];
+const OTHER = "#7a8ca0";
+
+const VIZ = [["table","表格"],["stat","數值"],["bar","長條"],["line","折線"],["pie","圓餅"]];
+const OPS = [["=","等於"],["!=","不等於"],[">","大於"],[">=","大於等於"],
+             ["<","小於"],["<=","小於等於"],["contains","包含"]];
+const AGGS = [["sum","總和"],["count","筆數"],["avg","平均"],["max","最大"],["min","最小"]];
+const LAYER_ORDER = ["input","control","calculated"];
+const LAYER_ZH = { input:"輸入層", control:"控制層", calculated:"計算層" };
+
+/* ---------------------------------------------------------------- dom utils */
+const $ = s => document.querySelector(s);
+const el = (t,c) => { const e = document.createElement(t); if (c) e.className = c; return e; };
+function clear(n){ while (n.firstChild) n.removeChild(n.firstChild); }
+function esc(s){
+  return String(s == null ? "" : s)
+    .replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+}
+function num(v){ return (v === null || v === undefined || v === "" || isNaN(Number(v))) ? null : Number(v); }
+const nf = n => (n == null || isNaN(n)) ? "—" : Number(n).toLocaleString("en-US");
+function fnum(v, d){
+  const n = num(v);
+  if (n === null) return "—";
+  return n.toLocaleString("en-US", { maximumFractionDigits: d == null ? 2 : d });
+}
+function compact(n){
+  if (n == null || isNaN(n)) return "—";
+  const a = Math.abs(n);
+  if (a >= 1e9) return (n/1e9).toFixed(a >= 1e10 ? 0 : 1) + "B";
+  if (a >= 1e6) return (n/1e6).toFixed(a >= 1e7 ? 0 : 1) + "M";
+  if (a >= 1e3) return (n/1e3).toFixed(a >= 1e4 ? 0 : 1) + "k";
+  if (Number.isInteger(n)) return String(n);
+  return n.toFixed(a < 1 ? 2 : 1);
+}
+function fmtMs(v){
+  const n = num(v);
+  if (n === null) return "—";
+  return n < 1000 ? `${n.toFixed(n < 10 ? 2 : 1)}ms` : `${(n/1000).toFixed(2)}s`;
+}
+function clip(s, n){
+  s = String(s == null ? "" : s);
+  return s.length > n ? s.slice(0, Math.max(1, n-1)) + "…" : s;
+}
+const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
+function deb(fn, ms){
+  let t = null;
+  return function(){ const a = arguments; clearTimeout(t); t = setTimeout(() => fn.apply(null, a), ms); };
+}
+function cellText(v){
+  if (v === null || v === undefined || v === "") return "—";
+  if (typeof v === "number"){
+    return Math.abs(v - Math.round(v)) < 1e-9
+      ? Math.round(v).toLocaleString("en-US")
+      : v.toLocaleString("en-US", { maximumFractionDigits:6 });
+  }
+  return String(v);
+}
+
+/* ---------------------------------------------------------------- store */
+const LS = { sid:"deltasim.wb.sid", wb:"deltasim.wb.id", rail:"deltasim.wb.rail" };
+function lsGet(k){ try { return localStorage.getItem(k) || ""; } catch (_) { return ""; } }
+function lsSet(k,v){ try { localStorage.setItem(k, v); } catch (_) {} }
+
+/* ---------------------------------------------------------------- api */
+async function api(path, opts){
+  let res;
+  try {
+    res = await fetch(path, Object.assign({ headers:{ "Content-Type":"application/json" } }, opts || {}));
+  } catch (e) {
+    const err = new Error(`連線失敗 ${path} — ${e.message || e}`);
+    err.offline = true;
+    throw err;
+  }
+  const txt = await res.text();
+  let body = null;
+  if (txt){ try { body = JSON.parse(txt); } catch (_) { body = null; } }
+  if (!res.ok){
+    const d = (body && (body.detail || body.error || body.message)) || (txt ? txt.slice(0,220) : "");
+    const err = new Error(`${path} 回應 ${res.status} ${res.statusText}`
+      + (d ? " — " + (typeof d === "string" ? d : JSON.stringify(d)) : ""));
+    err.status = res.status;
+    err.path = path;
+    throw err;
+  }
+  if (body === null) throw new Error(`${path} 回傳的不是 JSON`);
+  return body;
+}
+function errText(e, path){
+  if (e && e.status === 404){
+    return `伺服器還沒有 ${path} 這個端點（回應 404）。後端把追加契約 v5 §29 的 workbook API 補上之後，按「重試」就會出現。`;
+  }
+  return (e && e.message) ? e.message : String(e);
+}
+async function busy(btn, label, fn){
+  const old = btn.innerHTML, wasOff = btn.disabled;
+  btn.disabled = true;
+  btn.innerHTML = `<span class="spin"></span>${esc(label)}`;
+  try { return await fn(); }
+  catch (e) { toast(e.message || String(e), true); return undefined; }
+  finally { btn.innerHTML = old; btn.disabled = wasOff; }
+}
+
+/* ---------------------------------------------------------------- toast / banner */
+let toastT = null;
+function toast(msg, bad){
+  $("#toast-m").textContent = msg;
+  $("#toast").classList.toggle("bad", !!bad);
+  $("#toast").hidden = false;
+  clearTimeout(toastT);
+  toastT = setTimeout(() => { $("#toast").hidden = true; }, bad ? 15000 : 6500);
+}
+$("#toast-x").onclick = () => { $("#toast").hidden = true; };
+
+let banRetry = null;
+function banner(title, msg, retry, blue){
+  $("#ban-t").textContent = title;
+  $("#ban-m").textContent = msg;
+  $("#banner").classList.toggle("blue", !!blue);
+  $("#ban-retry").hidden = !retry;
+  banRetry = retry || null;
+  $("#banner").hidden = false;
+}
+function banOff(){ $("#banner").hidden = true; banRetry = null; }
+$("#ban-x").onclick = banOff;
+$("#ban-retry").onclick = ev => { if (banRetry) busy(ev.currentTarget, "重試中", banRetry); };
+
+/* ---------------------------------------------------------------- tooltip */
+const tipEl = $("#tip");
+function moveTip(ev, html){
+  tipEl.innerHTML = html;
+  tipEl.hidden = false;
+  const r = tipEl.getBoundingClientRect();
+  let x = ev.clientX + 13, y = ev.clientY - r.height - 10;
+  if (x + r.width > window.innerWidth - 8) x = window.innerWidth - r.width - 8;
+  if (x < 6) x = 6;
+  if (y < 4) y = ev.clientY + 16;
+  tipEl.style.left = x + "px";
+  tipEl.style.top  = y + "px";
+}
+const hideTip = () => { tipEl.hidden = true; };
+function tipOn(node, html){
+  node.addEventListener("mousemove", ev => moveTip(ev, html));
+  node.addEventListener("mouseleave", hideTip);
+}
+
+/* ---------------------------------------------------------------- svg utils */
+function sv(tag, attrs){
+  const e = document.createElementNS(NS, tag);
+  if (attrs) for (const k in attrs){
+    const v = attrs[k];
+    if (v !== null && v !== undefined) e.setAttribute(k, v);
+  }
+  return e;
+}
+function stext(x, y, s, o){
+  o = o || {};
+  const t = sv("text", { x:x, y:y, fill:o.fill || INK.m, "font-size":o.size || 10.5,
+    "text-anchor":o.anchor || "start", "font-weight":o.weight || 400,
+    "dominant-baseline":o.baseline || "middle" });
+  t.style.fontFamily = "inherit";
+  t.style.fontVariantNumeric = "tabular-nums";
+  t.textContent = s;
+  return t;
+}
+/* rough text width for our CJK/latin mix at a given px size */
+function textW(s, size){
+  let w = 0;
+  for (const ch of String(s)) w += (ch.charCodeAt(0) > 0x2e80 ? 1.0 : 0.56) * size;
+  return w;
+}
+/* horizontal bar with a 4px rounded data-end, square on the baseline */
+function hbarPath(x, y, w, h, r){
+  r = Math.max(0, Math.min(r, w, h/2));
+  if (w <= 0.6) return `M${x},${y}h0.6v${h}h-0.6Z`;
+  return `M${x},${y}H${x+w-r}A${r},${r} 0 0 1 ${x+w},${y+r}V${y+h-r}`
+       + `A${r},${r} 0 0 1 ${x+w-r},${y+h}H${x}Z`;
+}
+function arcPath(cx, cy, r0, r1, a0, a1){
+  const p = (r,a) => [cx + r*Math.cos(a), cy + r*Math.sin(a)];
+  const big = (a1 - a0) > Math.PI ? 1 : 0;
+  const [x0,y0] = p(r1,a0), [x1,y1] = p(r1,a1), [x2,y2] = p(r0,a1), [x3,y3] = p(r0,a0);
+  return `M${x0},${y0}A${r1},${r1} 0 ${big} 1 ${x1},${y1}`
+       + `L${x2},${y2}A${r0},${r0} 0 ${big} 0 ${x3},${y3}Z`;
+}
+function mountSvg(host, s){ clear(host); host.appendChild(s); }
+
+/* ==================================================================
+   state
+   ================================================================== */
+let st     = null;   /* last /api/state */
+let scens  = [];
+let smap   = {};
+let sid    = "";
+let tables = [];     /* /api/tables -> normalised metadata, incl. real columns */
+let tmap   = {};
+let books  = [];     /* WORKBOOK[] */
+let sheets = [];     /* WORKSHEET[] */
+let wsmap  = {};
+let wbId   = "";
+let dirty  = false;  /* something posted to the server but not written to disk */
+let tiles  = [];     /* current workbook tiles, normalised, with a stable _k */
+let tileEls   = {};  /* _k -> tile element */
+let tileCache = {};  /* _k -> {ws, res} for redraw without refetching */
+let tileSeq   = {};  /* _k -> run token, so a slow run never overwrites a fast one */
+let panelWs   = "";  /* worksheet id open in the settings panel ("" = none) */
+let draft     = null;
+let apiMissing = false;
+
+/* ---------------------------------------------------------------- shapes */
+function normWS(w){
+  w = w || {};
+  const f = w.filter || {};
+  const s = w.sort || {};
+  const where = Array.isArray(f.where) ? f.where : [];
+  return {
+    id: String(w.id || ""),
+    name: String(w.name || "未命名工作表"),
+    source: String(w.source || ""),
+    columns: (Array.isArray(w.columns) ? w.columns : []).map(String),
+    filter: {
+      q: String(f.q || ""),
+      where: where.filter(r => r && r.col).map(r => ({
+        col: String(r.col), op: String(r.op || "="),
+        value: r.value === null || r.value === undefined ? "" : r.value
+      }))
+    },
+    sort: { col: String(s.col || ""), desc: !!s.desc },
+    limit: num(w.limit) != null ? Math.max(1, Math.round(Number(w.limit))) : 50,
+    viz: VIZ.some(v => v[0] === w.viz) ? w.viz : "table",
+    group_by: w.group_by ? String(w.group_by) : null,
+    measure: w.measure ? String(w.measure) : null,
+    agg: AGGS.some(a => a[0] === w.agg) ? w.agg : "sum"
+  };
+}
+/* numeric-looking filter values go out as numbers so >,>=,<,<= compare right */
+function coerce(v, op){
+  if (op === "contains") return String(v == null ? "" : v);
+  if (typeof v === "number") return v;
+  const s = String(v == null ? "" : v).trim();
+  if (s === "") return "";
+  const n = Number(s);
+  return (isFinite(n) && /^[-+]?[0-9.eE+]+$/.test(s)) ? n : s;
+}
+function outWS(w){
+  const o = normWS(w);
+  o.filter.where = o.filter.where.map(r => ({ col:r.col, op:r.op, value:coerce(r.value, r.op) }));
+  if (o.viz === "table") o.group_by = null;
+  return o;
+}
+function normTiles(b){
+  const raw = Array.isArray(b && b.tiles) ? b.tiles : [];
+  return raw.map((t, i) => ({
+    _k: "t" + i,
+    worksheet: String((t && (t.worksheet || t.worksheet_id || t.id)) || ""),
+    x: clamp(num(t && t.x) || 0, 0, COLS-1),
+    y: Math.max(0, num(t && t.y) || 0),
+    w: clamp(num(t && t.w) || 4, 1, COLS),
+    h: clamp(num(t && t.h) || 3, 1, 24)
+  })).filter(t => t.worksheet);
+}
+function normWB(b){
+  b = b || {};
+  return {
+    id: String(b.id || ""),
+    name: String(b.name || "未命名工作簿"),
+    owner: String(b.owner || ""),
+    tiles: normTiles(b)
+  };
+}
+function outWB(b){
+  return { id:b.id || "", name:b.name || "", owner:b.owner || "",
+    tiles: (b.tiles || []).map(t => ({ worksheet:t.worksheet, x:t.x, y:t.y, w:t.w, h:t.h })) };
+}
+function curBook(){ return books.find(b => b.id === wbId) || null; }
+function colsOf(src){
+  const t = tmap[src];
+  if (t && t.columns && t.columns.length) return t.columns;
+  return [];
+}
+function srcZh(src){ const t = tmap[src]; return t ? (t.zh || src) : src; }
+function vizZh(v){ const f = VIZ.find(a => a[0] === v); return f ? f[1] : v; }
+function aggZh(a){ const f = AGGS.find(x => x[0] === a); return f ? f[1] : a; }
+function opZh(o){ const f = OPS.find(x => x[0] === o); return f ? f[1] : o; }
+function setDirty(v){ dirty = !!v; $("#dirty").hidden = !dirty; }
+
+/* ==================================================================
+   bootstrap
+   ================================================================== */
+async function loadState(){
+  const r = await api("/api/state");
+  st = r;
+  scens = Array.isArray(r.scenarios) ? r.scenarios : [];
+  smap = {}; scens.forEach(s => { smap[s.sid] = s; });
+  if (!scens.some(s => s.sid === sid)){
+    const want = lsGet(LS.sid);
+    sid = scens.some(s => s.sid === want) ? want : (scens[0] ? scens[0].sid : "");
+  }
+  renderScenSel();
+  renderReadout();
+  return r;
+}
+function renderScenSel(){
+  const sel = $("#sc-sel");
+  clear(sel);
+  scens.forEach(s => {
+    const o = el("option");
+    o.value = s.sid;
+    o.textContent = `${s.name || s.sid}（${s.sid}）` + (s.parent ? "" : " · 正式");
+    sel.appendChild(o);
+  });
+  if (!scens.length){
+    const o = el("option"); o.value = ""; o.textContent = "（沒有情境）"; sel.appendChild(o);
+  }
+  sel.value = sid;
+}
+function renderReadout(){
+  const s = smap[sid] || {};
+  const lr = s.last_recompute || {};
+  const nodes = num(lr.total_nodes) != null ? Number(lr.total_nodes)
+              : (st && st.counts ? num(st.counts.Part) : null);
+  $("#r-preset").textContent = (st && st.preset) ? st.preset : "—";
+  $("#r-nodes").textContent  = nf(nodes);
+  $("#r-ms").innerHTML       = fmtMs(lr.ms);
+  const b = curBook();
+  $("#r-tiles").textContent = b ? `${b.tiles.length} 個版面區塊` : "—";
+}
+
+async function loadTables(){
+  const r = await api(`/api/tables?sid=${encodeURIComponent(sid)}`);
+  const raw = Array.isArray(r.tables) ? r.tables : [];
+  tables = raw.map(t => ({
+    name: String((t && (t.name || t.table)) || ""),
+    layer: LAYER_ORDER.indexOf(String(t && t.layer)) >= 0 ? String(t.layer) : "input",
+    zh: String((t && t.zh) || (t && t.name) || ""),
+    desc: String((t && (t.desc || t.description)) || ""),
+    spec: (t && t.spec) ? String(t.spec) : "",
+    rows: num(t && t.rows),
+    columns: (Array.isArray(t && t.columns) ? t.columns : []).map(String)
+  })).filter(t => t.name);
+  tables.sort((a,b) => LAYER_ORDER.indexOf(a.layer) - LAYER_ORDER.indexOf(b.layer));
+  tmap = {}; tables.forEach(t => { tmap[t.name] = t; });
+  return tables;
+}
+
+async function loadWorkbooks(keep){
+  const r = await api("/api/workbooks");
+  books  = (Array.isArray(r.workbooks) ? r.workbooks : []).map(normWB);
+  sheets = (Array.isArray(r.worksheets) ? r.worksheets : []).map(normWS);
+  wsmap = {}; sheets.forEach(w => { if (w.id) wsmap[w.id] = w; });
+  apiMissing = false;
+  const want = keep || wbId || lsGet(LS.wb);
+  wbId = books.some(b => b.id === want) ? want : (books[0] ? books[0].id : "");
+  if (wbId) lsSet(LS.wb, wbId);
+  return r;
+}
+
+async function boot(){
+  $("#es-nodata").hidden = true;
+  try { await loadState(); }
+  catch (e){ banner("讀不到引擎狀態", errText(e, "/api/state"), boot); return; }
+  if (!st || st.loaded === false){
+    $("#es-nodata").hidden = false;
+    $("#canvas").hidden = true;
+    return;
+  }
+  $("#canvas").hidden = false;
+  try { await loadTables(); }
+  catch (e){ banner("讀不到表清單", errText(e, "/api/tables"), boot); }
+  try {
+    await loadWorkbooks();
+    banOff();
+  } catch (e){
+    apiMissing = e && e.status === 404;
+    banner(apiMissing ? "伺服器還沒有 workbook API" : "讀不到工作簿",
+           errText(e, "/api/workbooks"), boot);
+    books = []; sheets = []; wsmap = {}; wbId = "";
+  }
+  renderWbSel();
+  renderRail();
+  await openBook(wbId, true);
+}
+
+/* ---------------------------------------------------------------- pickers */
+function renderWbSel(){
+  const sel = $("#wb-sel");
+  clear(sel);
+  books.forEach(b => {
+    const o = el("option");
+    o.value = b.id;
+    o.textContent = `${b.name}（${b.tiles.length} 區塊）`;
+    sel.appendChild(o);
+  });
+  if (!books.length){
+    const o = el("option"); o.value = ""; o.textContent = "（沒有工作簿）"; sel.appendChild(o);
+  }
+  sel.value = wbId;
+  sel.disabled = !books.length;
+}
+$("#wb-sel").onchange = () => openBook($("#wb-sel").value);
+$("#sc-sel").onchange = async () => {
+  sid = $("#sc-sel").value;
+  lsSet(LS.sid, sid);
+  renderReadout();
+  try { await loadTables(); } catch (_) {}
+  runAll();
+  if (draft) previewRun();
+};
+
+/* ---------------------------------------------------------------- left rail */
+function railItem(label, meta, on, onClick, extra){
+  const b = el("button", "rl-i" + (on ? " on" : ""));
+  b.type = "button";
+  const n = el("span","nm"); n.textContent = label; b.appendChild(n);
+  if (extra){ const v = el("span","vz"); v.textContent = extra; b.appendChild(v); }
+  if (meta){ const c = el("span","ct"); c.textContent = meta; b.appendChild(c); }
+  b.onclick = onClick;
+  b.title = label;
+  return b;
+}
+function renderRail(){
+  $("#wb-n").textContent = String(books.length);
+  const wl = $("#wb-list");
+  clear(wl);
+  if (!books.length){
+    const e = el("div","rl-e");
+    e.textContent = apiMissing ? "API 還沒接上。" : "還沒有工作簿。";
+    wl.appendChild(e);
+  }
+  books.forEach(b => {
+    wl.appendChild(railItem(b.name, String(b.tiles.length), b.id === wbId, () => openBook(b.id)));
+  });
+
+  const bk = curBook();
+  const used = {};
+  (bk ? bk.tiles : []).forEach(t => { used[t.worksheet] = true; });
+
+  const tl = $("#ts-list");
+  clear(tl);
+  const list = bk ? bk.tiles.slice().sort((a,c) => (a.y - c.y) || (a.x - c.x)) : [];
+  $("#ts-n").textContent = String(list.length);
+  if (!list.length){
+    const e = el("div","rl-e");
+    e.textContent = bk ? "這個工作簿還沒有區塊。" : "先選一個工作簿。";
+    tl.appendChild(e);
+  }
+  list.forEach(t => {
+    const w = wsmap[t.worksheet];
+    const nm = w ? w.name : `（缺 ${clip(t.worksheet,10)}）`;
+    const it = railItem(nm, `${t.w}×${t.h}`, t.worksheet === panelWs,
+      () => { focusTile(t._k); openPanel(t.worksheet); }, w ? vizZh(w.viz) : "?");
+    it.classList.add("sub");
+    tl.appendChild(it);
+  });
+
+  const un = sheets.filter(w => !used[w.id]);
+  $("#us-n").textContent = String(un.length);
+  const ul = $("#us-list");
+  clear(ul);
+  if (!un.length){
+    const e = el("div","rl-e");
+    e.textContent = sheets.length ? "全部都排在版面上了。" : "還沒有工作表。";
+    ul.appendChild(e);
+  }
+  un.forEach(w => {
+    const it = railItem(w.name, "＋版面", w.id === panelWs,
+      () => { openPanel(w.id); }, vizZh(w.viz));
+    it.classList.add("sub");
+    it.ondblclick = () => addTile(w.id);
+    it.title = `${w.name} — 單擊編輯設定、雙擊加到版面`;
+    ul.appendChild(it);
+  });
+}
+function railToggle(on, quiet){
+  document.body.classList.toggle("rail", on);
+  $("#btn-rail").classList.toggle("on", on);
+  if (!quiet) lsSet(LS.rail, on ? "1" : "0");
+  requestAnimationFrame(layout);
+}
+$("#btn-rail").onclick = () => railToggle(!document.body.classList.contains("rail"));
+$("#rail-bd").onclick = () => railToggle(false);
+$("#btn-recheck").onclick = ev => busy(ev.currentTarget, "檢查中", boot);
+
+/* ==================================================================
+   the canvas — build, lay out, drag, resize
+   ================================================================== */
+async function openBook(id, first){
+  wbId = books.some(b => b.id === id) ? id : (books[0] ? books[0].id : "");
+  if (wbId) lsSet(LS.wb, wbId);
+  $("#wb-sel").value = wbId;
+  const bk = curBook();
+  tiles = bk ? bk.tiles : [];
+  $("#es-nowb").hidden = !!bk || apiMissing;
+  $("#canvas").hidden = !bk;
+  renderRail();
+  renderReadout();
+  if (!bk) return;
+  buildTiles();
+  layout();
+  await runAll();
+  if (first && panelWs && !wsmap[panelWs]) closePanel();
+}
+
+function tileFor(k){ return tiles.find(t => t._k === k) || null; }
+function tilesOf(wsId){ return tiles.filter(t => t.worksheet === wsId); }
+
+function buildTiles(){
+  const canvas = $("#canvas");
+  Array.prototype.slice.call(canvas.querySelectorAll(".tile")).forEach(n => n.remove());
+  tileEls = {}; tileCache = {}; tileSeq = {};
+  tiles.slice().sort((a,b) => (a.y - b.y) || (a.x - b.x)).forEach(t => {
+    const node = buildTile(t);
+    tileEls[t._k] = node;
+    canvas.appendChild(node);
+  });
+}
+
+function buildTile(t){
+  const ws = wsmap[t.worksheet];
+  const node = el("div","tile");
+  node.dataset.k = t._k;
+  node.setAttribute("role","group");
+  node.setAttribute("aria-label", ws ? ws.name : "缺少設定的區塊");
+
+  const bar = el("div","tt");
+  bar.tabIndex = 0;
+  bar.setAttribute("aria-label",
+    `${ws ? ws.name : "區塊"} — 拖曳可移動，方向鍵移動、Shift＋方向鍵改大小，Enter 開設定`);
+  const nm = el("span","nm"); nm.textContent = ws ? ws.name : "（找不到工作表設定）";
+  const src = el("span","src"); src.textContent = ws ? ws.source : t.worksheet;
+  const sp = el("span","sp");
+  bar.appendChild(nm); bar.appendChild(src); bar.appendChild(sp);
+
+  if (ws && ws.viz !== "table"){
+    const bt = el("button","ic");
+    bt.type = "button"; bt.textContent = "⊞";
+    bt.title = "改看底層資料列（不改設定）";
+    bt.setAttribute("aria-label","切換資料列檢視");
+    bt.onclick = ev => { ev.stopPropagation(); toggleRaw(t, bt); };
+    bar.appendChild(bt);
+  }
+  const rf = el("button","ic");
+  rf.type = "button"; rf.textContent = "↻"; rf.title = "重新執行這個工作表";
+  rf.setAttribute("aria-label","重新執行");
+  rf.onclick = ev => { ev.stopPropagation(); runTile(t); };
+  bar.appendChild(rf);
+
+  const cg = el("button","ic");
+  cg.type = "button"; cg.textContent = "⚙"; cg.title = "工作表設定";
+  cg.setAttribute("aria-label","工作表設定");
+  cg.onclick = ev => { ev.stopPropagation(); focusTile(t._k); openPanel(t.worksheet); };
+  bar.appendChild(cg);
+
+  const rm = el("button","ic");
+  rm.type = "button"; rm.textContent = "✕"; rm.title = "從版面移除（不刪工作表）";
+  rm.setAttribute("aria-label","從版面移除");
+  rm.onclick = ev => { ev.stopPropagation(); removeTile(t._k); };
+  bar.appendChild(rm);
+
+  const body = el("div","tbody");
+  const foot = el("div","tfoot");
+  const fl = el("span","l"), fr = el("span","r");
+  foot.appendChild(fl); foot.appendChild(fr);
+
+  const rsz = el("div","rsz");
+  rsz.title = "拖曳改變大小";
+
+  node.appendChild(bar); node.appendChild(body); node.appendChild(foot); node.appendChild(rsz);
+
+  bar.addEventListener("pointerdown", ev => {
+    if (ev.target.closest("button")) return;
+    beginDrag(ev, t, "move", bar);
+  });
+  rsz.addEventListener("pointerdown", ev => beginDrag(ev, t, "size", rsz));
+  bar.addEventListener("keydown", ev => onTileKey(ev, t));
+  node.addEventListener("pointerdown", () => focusTile(t._k, true));
+  return node;
+}
+function tileParts(k){
+  const n = tileEls[k];
+  if (!n) return null;
+  return { node:n, body:n.querySelector(".tbody"),
+           fl:n.querySelector(".tfoot .l"), fr:n.querySelector(".tfoot .r") };
+}
+function focusTile(k, quiet){
+  Object.keys(tileEls).forEach(key => tileEls[key].classList.toggle("sel", key === k));
+  const n = tileEls[k];
+  if (n && !quiet && n.scrollIntoView) n.scrollIntoView({ behavior:"smooth", block:"nearest" });
+}
+
+/* ---------------------------------------------------------------- layout */
+const PAD = 9;  /* canvas padding; absolute children are placed from the padding edge */
+function innerW(){ return Math.max(120, ($("#canvas").clientWidth || 600) - PAD*2); }
+function stackMode(){ return innerW() < STACK_W; }
+function pitch(){ return (innerW() + GAP) / COLS; }
+
+function place(order){
+  const p = pitch();
+  let bottom = 0;
+  order.forEach(t => {
+    const n = tileEls[t._k];
+    if (!n) return;
+    n.style.position = "absolute";
+    n.style.marginBottom = "0";
+    n.style.transform = "";
+    n.style.left   = (PAD + t.x * p) + "px";
+    n.style.top    = (PAD + t.y * ROW) + "px";
+    const w = Math.max(40, t.w * p - GAP);
+    n.style.width  = w + "px";
+    n.style.height = Math.max(40, t.h * ROW - GAP) + "px";
+    n.classList.toggle("narrow", w < 330);
+    bottom = Math.max(bottom, (t.y + t.h) * ROW);
+  });
+  return { p:p, bottom:bottom };
+}
+function layout(){
+  const canvas = $("#canvas");
+  const stack = stackMode();
+  document.body.classList.toggle("stack", stack);
+  const order = tiles.slice().sort((a,b) => (a.y - b.y) || (a.x - b.x));
+  if (stack){
+    canvas.style.height = "auto";
+    order.forEach(t => {
+      const n = tileEls[t._k];
+      if (!n) return;
+      n.style.position = "relative";
+      n.style.left = "auto"; n.style.top = "auto";
+      n.style.transform = "";
+      n.style.width = "100%";
+      n.style.height = Math.max(2, t.h) * ROW - GAP + "px";
+      n.style.marginBottom = GAP + "px";
+    });
+  } else {
+    const w0 = innerW();
+    let r = place(order);
+    canvas.style.height = (r.bottom + PAD*2) + "px";
+    /* the height we just set can bring in #main's vertical scrollbar, which
+       narrows the canvas — measure again and re-place rather than overflow */
+    if (innerW() !== w0) r = place(order);
+    const g = $("#guides");
+    g.style.background =
+      `repeating-linear-gradient(to right,#dfe6ef33 0,#dfe6ef33 1px,transparent 1px,transparent ${r.p}px),`
+      + `repeating-linear-gradient(to bottom,#dfe6ef33 0,#dfe6ef33 1px,transparent 1px,transparent ${ROW}px)`;
+  }
+  // ensure the tile DOM order matches reading order for stack mode
+  order.forEach(t => { const n = tileEls[t._k]; if (n) $("#canvas").appendChild(n); });
+}
+const redrawAll = deb(() => {
+  layout();
+  tiles.forEach(t => {
+    const c = tileCache[t._k];
+    if (c) paintTile(t, c.ws, c.res, c.raw);
+  });
+  if (draft) paintPreview();
+}, 130);
+window.addEventListener("resize", redrawAll);
+
+/* ---------------------------------------------------------------- drag / resize */
+/* --- collision: a tile must never hide another one --- */
+function hits(a, b){
+  return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+}
+/* on a move, slide down to the first row where nothing is in the way */
+function pushDown(self, c){
+  const others = tiles.filter(o => o !== self);
+  let guard = 0;
+  while (guard++ < 240 && others.some(o => hits(c, o))) c.y++;
+  return c;
+}
+/* on a resize, grow only as far as the next tile in that direction */
+function capW(self, c){
+  let m = COLS - c.x;
+  tiles.forEach(o => {
+    if (o === self) return;
+    if (o.y < c.y + c.h && c.y < o.y + o.h && o.x >= c.x) m = Math.min(m, o.x - c.x);
+  });
+  return Math.max(1, m);
+}
+function capH(self, c){
+  let m = 24;
+  tiles.forEach(o => {
+    if (o === self) return;
+    if (o.x < c.x + c.w && c.x < o.x + o.w && o.y >= c.y) m = Math.min(m, o.y - c.y);
+  });
+  return Math.max(1, m);
+}
+/* height first against the old footprint, then width, then height again — doing it
+   the other way lets a tile directly below pass as a blocker beside us (distance 0)
+   and collapse the width to one column */
+function capBoth(self, c, w0){
+  c.h = Math.min(c.h, capH(self, { x:c.x, y:c.y, w:Math.min(w0, c.w), h:c.h }));
+  c.w = Math.min(c.w, capW(self, c));
+  c.h = Math.min(c.h, capH(self, c));
+  return c;
+}
+function placeGhost(c){
+  const g = $("#ghost");
+  const p = pitch();
+  g.style.left   = (PAD + c.x * p) + "px";
+  g.style.top    = (PAD + c.y * ROW) + "px";
+  g.style.width  = Math.max(20, c.w * p - GAP) + "px";
+  g.style.height = Math.max(20, c.h * ROW - GAP) + "px";
+  g.hidden = false;
+}
+function beginDrag(ev, t, mode, handle){
+  if (stackMode()) return;
+  if (ev.button !== undefined && ev.button !== 0) return;
+  const node = tileEls[t._k];
+  if (!node) return;
+  ev.preventDefault();
+  hideTip();
+  const p = pitch();
+  const sx = ev.clientX, sy = ev.clientY;
+  const o = { x:t.x, y:t.y, w:t.w, h:t.h };
+  let c = { x:o.x, y:o.y, w:o.w, h:o.h };
+  try { handle.setPointerCapture(ev.pointerId); } catch (_) {}
+  node.classList.add("dragging");
+  if (mode === "move") handle.classList.add("grab");
+  $("#canvas").classList.add("guides");
+  placeGhost(c);
+
+  const onMove = e => {
+    const dx = e.clientX - sx, dy = e.clientY - sy;
+    if (mode === "move"){
+      c.x = clamp(Math.round(o.x + dx / p), 0, COLS - o.w);
+      c.y = Math.max(0, Math.round(o.y + dy / ROW));
+      pushDown(t, c);
+      node.style.transform = `translate(${dx}px,${dy}px)`;
+    } else {
+      c.w = clamp(Math.round(o.w + dx / p), 1, COLS - o.x);
+      c.h = clamp(Math.round(o.h + dy / ROW), 1, 24);
+      capBoth(t, c, o.w);
+    }
+    placeGhost(c);
+  };
+  const onUp = () => {
+    handle.removeEventListener("pointermove", onMove);
+    handle.removeEventListener("pointerup", onUp);
+    handle.removeEventListener("pointercancel", onUp);
+    node.classList.remove("dragging");
+    handle.classList.remove("grab");
+    $("#canvas").classList.remove("guides");
+    $("#ghost").hidden = true;
+    node.style.transform = "";
+    const moved = (c.x !== o.x || c.y !== o.y || c.w !== o.w || c.h !== o.h);
+    if (moved){
+      t.x = c.x; t.y = c.y; t.w = c.w; t.h = c.h;
+      layout();
+      const cc = tileCache[t._k];
+      if (cc) paintTile(t, cc.ws, cc.res, cc.raw);
+      saveBook(mode === "move" ? "移動" : "改大小");
+    }
+  };
+  handle.addEventListener("pointermove", onMove);
+  handle.addEventListener("pointerup", onUp);
+  handle.addEventListener("pointercancel", onUp);
+}
+function onTileKey(ev, t){
+  const k = ev.key;
+  if (k === "Enter" || k === " "){
+    ev.preventDefault();
+    focusTile(t._k); openPanel(t.worksheet);
+    return;
+  }
+  const map = { ArrowLeft:[-1,0], ArrowRight:[1,0], ArrowUp:[0,-1], ArrowDown:[0,1] };
+  if (!map[k] || stackMode()) return;
+  ev.preventDefault();
+  const [dx,dy] = map[k];
+  if (ev.shiftKey){
+    const c = capBoth(t, { x:t.x, y:t.y, w:clamp(t.w + dx, 1, COLS - t.x),
+                           h:clamp(t.h + dy, 1, 24) }, t.w);
+    t.w = c.w; t.h = c.h;
+  } else {
+    const c = { x:clamp(t.x + dx, 0, COLS - t.w), y:Math.max(0, t.y + dy), w:t.w, h:t.h };
+    pushDown(t, c);
+    t.x = c.x; t.y = c.y;
+  }
+  layout();
+  const cc = tileCache[t._k];
+  if (cc) paintTile(t, cc.ws, cc.res, cc.raw);
+  saveBookSoon();
+}
+
+/* ---------------------------------------------------------------- persist layout */
+async function saveBook(what){
+  const bk = curBook();
+  if (!bk || !bk.id) return null;
+  try {
+    const r = await api("/api/workbooks", { method:"POST", body: JSON.stringify(outWB(bk)) });
+    const nb = normWB(r);
+    /* adopt metadata only — the tile objects stay the ones the tile DOM closes
+       over, otherwise the next drag would mutate orphans */
+    if (nb.name) bk.name = nb.name;
+    if (nb.owner) bk.owner = nb.owner;
+    tiles = bk.tiles;
+    setDirty(true);
+    renderWbSel(); renderRail(); renderReadout();
+    if (what) toast(`版面已${what}，x／y／w／h 已寫回伺服器。按「儲存」才寫進 data/workbooks.json。`);
+    return nb;
+  } catch (e){
+    toast("版面寫回失敗 — " + errText(e, "/api/workbooks"), true);
+    return null;
+  }
+}
+const saveBookSoon = deb(() => saveBook(""), 600);
+
+async function addTile(wsId){
+  const bk = curBook();
+  if (!bk){ toast("先選一個工作簿，或建立一個。", true); return; }
+  if (!wsId) return;
+  const y = bk.tiles.reduce((a,t) => Math.max(a, t.y + t.h), 0);
+  bk.tiles.push({ _k:"t" + (bk.tiles.length + Math.random()).toString(36).slice(2,7),
+                  worksheet:wsId, x:0, y:y, w:6, h:4 });
+  tiles = bk.tiles;
+  buildTiles(); layout();
+  await saveBook("");
+  await runAll();
+  const t = tilesOf(wsId)[0];
+  if (t) focusTile(t._k);
+  toast(`「${(wsmap[wsId] || {}).name || wsId}」已加到版面。`);
+}
+async function removeTile(k){
+  const bk = curBook();
+  if (!bk) return;
+  const i = bk.tiles.findIndex(t => t._k === k);
+  if (i < 0) return;
+  const nm = (wsmap[bk.tiles[i].worksheet] || {}).name || bk.tiles[i].worksheet;
+  bk.tiles.splice(i,1);
+  tiles = bk.tiles;
+  buildTiles(); layout();
+  await saveBook("");
+  await runAll();
+  toast(`「${nm}」已從版面移除；工作表設定還留著，在左側「未使用的工作表」裡。`);
+}
+
+/* ==================================================================
+   running worksheets — one request per tile, concurrently
+   ================================================================== */
+async function runAll(){
+  if (!tiles.length) return;
+  await Promise.allSettled(tiles.map(t => runTile(t)));
+}
+async function runTile(t, cfg){
+  const parts = tileParts(t._k);
+  if (!parts) return;
+  const ws = cfg || wsmap[t.worksheet];
+  if (!ws){
+    tileMsg(parts, "找不到工作表設定", `版面指向 ${t.worksheet}，但伺服器沒有這份設定。`, true, t);
+    parts.fl.textContent = "設定缺失";
+    parts.fr.textContent = "—";
+    return;
+  }
+  const seq = (tileSeq[t._k] = (tileSeq[t._k] || 0) + 1);
+  tileLoading(parts, ws);
+  try {
+    const res = await api("/api/worksheet/run",
+      { method:"POST", body: JSON.stringify({ sid:sid, worksheet:outWS(ws) }) });
+    if (tileSeq[t._k] !== seq) return;
+    const raw = tileCache[t._k] ? !!tileCache[t._k].raw : false;
+    tileCache[t._k] = { ws:normWS(ws), res:res, raw:raw };
+    paintTile(t, tileCache[t._k].ws, res, raw);
+  } catch (e){
+    if (tileSeq[t._k] !== seq) return;
+    tileCache[t._k] = null;
+    tileMsg(parts, "這個區塊跑不出來", errText(e, "/api/worksheet/run"), true, t);
+    parts.fl.textContent = `${ws.source} · ${vizZh(ws.viz)}`;
+    parts.fr.textContent = "失敗";
+  }
+}
+function tileLoading(parts, ws){
+  clear(parts.body);
+  const m = el("div","tmsg");
+  m.innerHTML = `<span><span class="spin" style="color:var(--accent)"></span> 執行中</span>`
+    + `<span class="m">${esc(ws.source || "")} · ${esc(vizZh(ws.viz))}</span>`;
+  parts.body.appendChild(m);
+  parts.fl.textContent = "POST /api/worksheet/run";
+  parts.fr.textContent = "…";
+}
+function tileMsg(parts, title, msg, bad, t){
+  clear(parts.body);
+  const m = el("div","tmsg" + (bad ? " err" : ""));
+  const b = el("b"); b.textContent = title; m.appendChild(b);
+  const s = el("span","m"); s.textContent = msg; m.appendChild(s);
+  if (t){
+    const row = el("div");
+    const r = el("button","b xs");
+    r.type = "button"; r.textContent = "重試";
+    r.onclick = () => runTile(t);
+    row.appendChild(r);
+    if (!wsmap[t.worksheet]){
+      const d = el("button","b xs dgr");
+      d.type = "button"; d.textContent = "移除區塊";
+      d.style.marginLeft = "5px";
+      d.onclick = () => removeTile(t._k);
+      row.appendChild(d);
+    }
+    m.appendChild(row);
+  }
+  parts.body.appendChild(m);
+}
+function toggleRaw(t, btn){
+  const c = tileCache[t._k];
+  if (!c) return;
+  c.raw = !c.raw;
+  if (btn) btn.classList.toggle("on", c.raw);
+  paintTile(t, c.ws, c.res, c.raw);
+}
+
+/* ---------------------------------------------------------------- paint one tile */
+function paintTile(t, ws, res, raw){
+  const parts = tileParts(t._k);
+  if (!parts) return;
+  render(parts.body, ws, res, raw);
+  footFor(parts.fl, parts.fr, ws, res, raw);
+}
+function footFor(fl, fr, ws, res, raw){
+  const rows = Array.isArray(res.rows) ? res.rows.length : 0;
+  const total = num(res.total);
+  const S = seriesOf(res);
+  const bits = [];
+  if (ws.viz === "table" || raw){
+    bits.push(`${nf(rows)} 列`);
+    if (total != null && total > rows) bits.push(`共 ${nf(total)}`);
+    if (ws.filter.where.length) bits.push(`${ws.filter.where.length} 條篩選`);
+    if (ws.sort.col) bits.push(`依 ${ws.sort.col} ${ws.sort.desc ? "降" : "升"}`);
+  } else if (ws.viz === "stat"){
+    bits.push(`${aggZh(ws.agg)}${ws.measure ? "（" + ws.measure + "）" : ""}`);
+    if (total != null) bits.push(`取樣 ${nf(total)} 列`);
+  } else {
+    bits.push(`${ws.group_by || "—"} × ${ws.measure || "筆數"}`);
+    bits.push(`${aggZh(ws.agg)} · ${nf(S.length)} 組`);
+  }
+  fl.textContent = bits.join(" · ");
+  fr.textContent = fmtMs(res.ms);
+}
+
+/* ---------------------------------------------------------------- render dispatch */
+function render(host, ws, res, raw){
+  clear(host);
+  const viz = raw ? "table" : ws.viz;
+  if (viz !== "table" && viz !== "stat"){
+    const S = seriesOf(res);
+    if (!ws.group_by){
+      msgInto(host, "還沒選分組欄位", "長條／折線／圓餅需要一個分組欄位，請在設定裡選。");
+      return;
+    }
+    if (!S.length){
+      msgInto(host, "沒有可畫的分組", "這組設定算出來是空的 — 放寬篩選或換個分組欄位。");
+      return;
+    }
+  }
+  if (viz === "table") return drawTable(host, ws, res);
+  if (viz === "stat")  return drawStat(host, ws, res);
+  if (viz === "bar")   return drawBar(host, ws, res);
+  if (viz === "line")  return drawLine(host, ws, res);
+  if (viz === "pie")   return drawPie(host, ws, res);
+  msgInto(host, "不認識的呈現方式", String(ws.viz));
+}
+function msgInto(host, title, msg){
+  const m = el("div","tmsg");
+  const b = el("b"); b.textContent = title; m.appendChild(b);
+  const s = el("span","m"); s.textContent = msg; m.appendChild(s);
+  host.appendChild(m);
+}
+function seriesOf(res){
+  const s = Array.isArray(res && res.series) ? res.series : [];
+  return s.map(d => ({
+    label: String(d && d.label !== undefined && d.label !== null && d.label !== "" ? d.label : "—"),
+    value: Number(d && d.value) || 0
+  })).filter(d => isFinite(d.value));
+}
+
+/* ---------------------------------------------------------------- table */
+function numericCols(cols, rows){
+  const out = {};
+  cols.forEach((c,j) => {
+    let seen = 0, ok = true;
+    for (let i = 0; i < rows.length; i++){
+      const v = rows[i] ? rows[i][j] : null;
+      if (v === null || v === undefined || v === "") continue;
+      seen++;
+      if (typeof v === "number") continue;
+      if (typeof v === "string" && v.trim() !== "" && !isNaN(Number(v))) continue;
+      ok = false; break;
+    }
+    out[c] = ok && seen > 0;
+  });
+  return out;
+}
+function drawTable(host, ws, res){
+  const cols = Array.isArray(res.columns) ? res.columns.map(String) : [];
+  const rows = Array.isArray(res.rows) ? res.rows : [];
+  if (!cols.length){
+    msgInto(host, "沒有欄位", "伺服器回的 columns 是空的。");
+    return;
+  }
+  const nums = numericCols(cols, rows);
+  const box = el("div","gbx");
+  const tb = el("table");
+  const thead = el("thead"), trh = el("tr");
+  cols.forEach(c => {
+    const th = el("th");
+    if (nums[c]) th.classList.add("num");
+    th.textContent = c;
+    th.title = c;
+    trh.appendChild(th);
+  });
+  thead.appendChild(trh); tb.appendChild(thead);
+  const tbody = el("tbody");
+  rows.forEach(r => {
+    const tr = el("tr");
+    cols.forEach((c,j) => {
+      const td = el("td");
+      const v = r ? r[j] : null;
+      if (nums[c]) td.classList.add("num");
+      else if (j === 0) td.classList.add("k");
+      if (v === null || v === undefined || v === "") td.classList.add("nul");
+      td.textContent = cellText(v);
+      tr.appendChild(td);
+    });
+    tbody.appendChild(tr);
+  });
+  if (!rows.length){
+    const tr = el("tr"), td = el("td");
+    td.colSpan = cols.length;
+    td.style.cssText = "text-align:center;color:var(--muted);padding:18px 10px";
+    td.textContent = ws.filter.q || ws.filter.where.length
+      ? "這組篩選沒有符合的資料列。" : "這張表目前沒有資料列。";
+    tr.appendChild(td); tbody.appendChild(tr);
+  }
+  tb.appendChild(tbody);
+  box.appendChild(tb);
+  host.appendChild(box);
+}
+
+/* ---------------------------------------------------------------- stat */
+function drawStat(host, ws, res){
+  const S = seriesOf(res);
+  const H = host.clientHeight || 120;
+  const v = S.length ? S[0].value : num(res.total);
+  const wrap = el("div","stat");
+  const big = el("div","v");
+  big.style.fontSize = clamp(Math.round(H * 0.3), 19, 46) + "px";
+  big.textContent = v == null ? "—" : fnum(v, Math.abs(v) >= 1000 ? 0 : 2);
+  const lab = el("div","l");
+  lab.textContent = ws.name;
+  const note = el("div","n");
+  const bits = [`彙總 ${aggZh(ws.agg)}`];
+  bits.push(ws.measure ? `量值 ${ws.measure}` : "量值 筆數");
+  bits.push(`來源 ${ws.source}`);
+  note.textContent = bits.join("　·　");
+  wrap.appendChild(big); wrap.appendChild(lab); wrap.appendChild(note);
+  if (S.length > 1){
+    const w2 = el("div","n");
+    w2.style.color = "var(--accent2)";
+    w2.textContent = `共 ${S.length} 組，這裡顯示第一組「${clip(S[0].label,16)}」`;
+    wrap.appendChild(w2);
+  } else if (S.length === 1 && ws.group_by){
+    const w2 = el("div","n");
+    w2.textContent = `分組 ${ws.group_by} = ${clip(S[0].label,18)}`;
+    wrap.appendChild(w2);
+  }
+  host.appendChild(wrap);
+}
+
+/* ==================================================================
+   charts — hand-built SVG, one measure, one axis, no library
+   ================================================================== */
+function chartBox(host){
+  const d = el("div","chart");
+  host.appendChild(d);
+  return { box:d, W:Math.max(120, host.clientWidth || 300), H:Math.max(56, host.clientHeight || 150) };
+}
+function fitText(s, size, maxw){
+  s = String(s == null ? "" : s);
+  if (textW(s, size) <= maxw) return s;
+  let lo = 1, hi = s.length;
+  while (lo < hi){
+    const m = Math.floor((lo + hi) / 2);
+    if (textW(s.slice(0,m) + "…", size) <= maxw) lo = m + 1; else hi = m;
+  }
+  return s.slice(0, Math.max(1, lo - 1)) + "…";
+}
+function newSvg(W, H, label){
+  const s = sv("svg", { viewBox:`0 0 ${W} ${H}`, width:W, height:H, role:"img", "aria-label":label });
+  s.style.fontFamily = "inherit";
+  return s;
+}
+
+/* ---------------------------------------------------------------- bar (horizontal) */
+function drawBar(host, ws, res){
+  const S = seriesOf(res);
+  const g = chartBox(host);
+  const W = g.W, H = g.H;
+  const s = newSvg(W, H,
+    `${ws.name}：依 ${ws.group_by} 的 ${ws.measure || "筆數"} ${aggZh(ws.agg)}橫向長條圖，共 ${S.length} 組`);
+  const PT = 7, PB = 19, PR = 15;
+  let lw = 0;
+  S.forEach(d => { lw = Math.max(lw, textW(clip(d.label,22), 10.5)); });
+  const Lw = clamp(lw + 6, 40, Math.max(42, W * 0.38));
+  const x0 = Lw + 5;
+  const plotW = Math.max(22, W - x0 - PR);
+  const plotH = Math.max(16, H - PT - PB);
+  const vals = S.map(d => d.value);
+  const d0 = Math.min(0, Math.min.apply(null, vals));
+  const d1 = Math.max(0, Math.max.apply(null, vals));
+  const span = (d1 - d0) || 1;
+  const X = v => x0 + (v - d0) / span * plotW;
+
+  const nt = plotW > 250 ? 5 : (plotW > 150 ? 4 : 3);
+  for (let i = 0; i < nt; i++){
+    const v = d0 + span * i / (nt - 1), x = X(v);
+    s.appendChild(sv("line", { x1:x, y1:PT, x2:x, y2:PT+plotH, stroke:INK.grid, "stroke-width":1 }));
+    s.appendChild(stext(x, H - PB/2 + 1, compact(v),
+      { anchor: i === 0 ? "start" : (i === nt-1 ? "end" : "middle"), size:9.5 }));
+  }
+  s.appendChild(sv("line", { x1:X(0), y1:PT, x2:X(0), y2:PT+plotH, stroke:INK.axis, "stroke-width":1 }));
+
+  const n = S.length, band = plotH / n, barH = clamp(band - 3, 3, 20);
+  S.forEach((d,i) => {
+    const y  = PT + i*band + (band - barH)/2;
+    const bx = X(Math.min(0, d.value));
+    const bw = Math.max(0.8, X(Math.max(0, d.value)) - bx);
+    s.appendChild(sv("path", { d:hbarPath(bx, y, bw, barH, 4), fill:SER[0] }));
+    if (band >= 11.5){
+      s.appendChild(stext(Lw, y + barH/2, fitText(d.label, 10.5, Lw - 4),
+        { anchor:"end", size:10.5, fill:INK.s }));
+    }
+    if (barH >= 10){
+      const t = compact(d.value), tw = textW(t, 9.5);
+      if (bx + bw + 5 + tw <= W - 3){
+        s.appendChild(stext(bx + bw + 5, y + barH/2, t, { size:9.5, fill:INK.s }));
+      } else if (bw > tw + 12){
+        s.appendChild(stext(bx + bw - 4, y + barH/2, t,
+          { size:9.5, anchor:"end", fill:"#fff", weight:600 }));
+      }
+    }
+    const hit = sv("rect", { x:x0, y:PT + i*band, width:plotW, height:band, fill:"transparent" });
+    tipOn(hit, `${esc(clip(d.label,32))}<br><b>${esc(fnum(d.value,2))}</b>`
+      + ` · ${esc(ws.measure || "筆數")} ${esc(aggZh(ws.agg))}`);
+    s.appendChild(hit);
+  });
+  if (band < 11.5){
+    s.appendChild(stext(x0, PT + 6, `${S.length} 組，太密所以不標分組名 — 滑過長條看名稱`,
+      { size:9.5, fill:INK.m }));
+  }
+  mountSvg(g.box, s);
+}
+
+/* ---------------------------------------------------------------- line */
+function drawLine(host, ws, res){
+  const S = seriesOf(res);
+  const g = chartBox(host);
+  const W = g.W, H = g.H;
+  const s = newSvg(W, H,
+    `${ws.name}：依 ${ws.group_by} 的 ${ws.measure || "筆數"} ${aggZh(ws.agg)}折線圖，共 ${S.length} 點`);
+  const PT = 10, PB = 19, PR = 12;
+  const vals = S.map(d => d.value);
+  let d0 = Math.min(0, Math.min.apply(null, vals));
+  let d1 = Math.max.apply(null, vals);
+  if (d1 <= d0) d1 = d0 + 1;
+  const nt = H > 150 ? 5 : (H > 96 ? 4 : 3);
+  let lw = 0;
+  for (let i = 0; i < nt; i++) lw = Math.max(lw, textW(compact(d0 + (d1-d0)*i/(nt-1)), 9.5));
+  const PL = clamp(lw + 7, 26, Math.max(30, W * 0.3));
+  const plotW = Math.max(20, W - PL - PR);
+  const plotH = Math.max(16, H - PT - PB);
+  const X = i => S.length === 1 ? PL + plotW/2 : PL + i/(S.length-1)*plotW;
+  const Y = v => PT + plotH - (v - d0)/(d1 - d0)*plotH;
+
+  for (let i = 0; i < nt; i++){
+    const v = d0 + (d1-d0)*i/(nt-1), y = Y(v);
+    s.appendChild(sv("line", { x1:PL, y1:y, x2:PL+plotW, y2:y, stroke:INK.grid, "stroke-width":1 }));
+    s.appendChild(stext(PL - 5, y, compact(v), { anchor:"end", size:9.5 }));
+  }
+  s.appendChild(sv("line", { x1:PL, y1:PT, x2:PL, y2:PT+plotH, stroke:INK.axis, "stroke-width":1 }));
+  s.appendChild(sv("line", { x1:PL, y1:Y(Math.max(d0,0)), x2:PL+plotW, y2:Y(Math.max(d0,0)),
+    stroke:INK.axis, "stroke-width":1 }));
+
+  const pts = S.map((d,i) => [X(i), Y(d.value)]);
+  const line = "M" + pts.map(p => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join("L");
+  if (pts.length > 1){
+    const base = Y(Math.max(d0, 0));
+    s.appendChild(sv("path", { d: line + `L${pts[pts.length-1][0].toFixed(1)},${base.toFixed(1)}`
+      + `L${pts[0][0].toFixed(1)},${base.toFixed(1)}Z`, fill:SER[0], "fill-opacity":0.1 }));
+  }
+  s.appendChild(sv("path", { d:line, fill:"none", stroke:SER[0], "stroke-width":2,
+    "stroke-linejoin":"round", "stroke-linecap":"round" }));
+
+  if (S.length <= 24){
+    pts.forEach(p => s.appendChild(sv("circle",
+      { cx:p[0], cy:p[1], r:4, fill:SER[0], stroke:"#fff", "stroke-width":2 })));
+  }
+  /* selective direct labels — the peak and the trough only */
+  let hi = 0, lo = 0;
+  S.forEach((d,i) => { if (d.value > S[hi].value) hi = i; if (d.value < S[lo].value) lo = i; });
+  [hi, lo].filter((v,i,a) => a.indexOf(v) === i).forEach(i => {
+    const t = compact(S[i].value), tw = textW(t, 9.5);
+    let x = pts[i][0], anch = "middle";
+    if (x - tw/2 < PL){ x = PL; anch = "start"; }
+    if (x + tw/2 > W - 2){ x = W - 2; anch = "end"; }
+    const up = pts[i][1] - 11 > PT;
+    s.appendChild(stext(x, up ? pts[i][1] - 10 : pts[i][1] + 11, t,
+      { anchor:anch, size:9.5, fill:INK.t, weight:600 }));
+  });
+
+  const kmax = clamp(Math.floor(plotW / 62), 2, 6);
+  const k = Math.min(kmax, S.length);
+  const seen = {};
+  for (let j = 0; j < k; j++){
+    const i = k === 1 ? 0 : Math.round(j * (S.length-1) / (k-1));
+    if (seen[i]) continue;
+    seen[i] = 1;
+    const anch = i === 0 ? "start" : (i === S.length-1 ? "end" : "middle");
+    const room = plotW / Math.max(1, k-1) - 6;
+    s.appendChild(stext(clamp(X(i), PL, PL+plotW), H - PB/2 + 1,
+      fitText(S[i].label, 9.5, Math.max(34, room)), { anchor:anch, size:9.5 }));
+  }
+
+  /* crosshair + nearest-point tooltip */
+  const cl = sv("line", { x1:PL, y1:PT, x2:PL, y2:PT+plotH, stroke:INK.axis,
+    "stroke-width":1, "stroke-dasharray":"3 3", opacity:0 });
+  const hc = sv("circle", { r:5.5, cx:0, cy:0, fill:SER[0], stroke:"#fff", "stroke-width":2, opacity:0 });
+  s.appendChild(cl); s.appendChild(hc);
+  const ov = sv("rect", { x:PL, y:PT, width:plotW, height:plotH, fill:"transparent" });
+  ov.addEventListener("mousemove", ev => {
+    const r = s.getBoundingClientRect();
+    const rel = r.width ? (ev.clientX - r.left) * (W / r.width) : 0;
+    let bi = 0, bd = Infinity;
+    pts.forEach((p,i) => { const dd = Math.abs(p[0] - rel); if (dd < bd){ bd = dd; bi = i; } });
+    cl.setAttribute("x1", pts[bi][0]); cl.setAttribute("x2", pts[bi][0]);
+    cl.setAttribute("opacity", 1);
+    hc.setAttribute("cx", pts[bi][0]); hc.setAttribute("cy", pts[bi][1]);
+    hc.setAttribute("opacity", 1);
+    moveTip(ev, `${esc(clip(S[bi].label,32))}<br><b>${esc(fnum(S[bi].value,2))}</b>`
+      + ` · ${esc(ws.measure || "筆數")} ${esc(aggZh(ws.agg))}`);
+  });
+  ov.addEventListener("mouseleave", () => {
+    cl.setAttribute("opacity", 0); hc.setAttribute("opacity", 0); hideTip();
+  });
+  s.appendChild(ov);
+  mountSvg(g.box, s);
+}
+
+/* ---------------------------------------------------------------- pie (donut) */
+function drawPie(host, ws, res){
+  let S = seriesOf(res).filter(d => d.value > 0);
+  const g = chartBox(host);
+  const W = g.W, H = g.H;
+  if (!S.length){
+    msgInto(host, "圓餅需要正值", "這組設定算出來沒有大於 0 的量值 — 換個量值或彙總方式。");
+    return;
+  }
+  /* categorical slots are never cycled: past slot 8 the tail folds into 其他 */
+  let folded = 0;
+  if (S.length > SER.length){
+    const head = S.slice(0, SER.length - 1);
+    const tail = S.slice(SER.length - 1);
+    folded = tail.length;
+    head.push({ label:`其他（${folded} 組）`, value: tail.reduce((a,d) => a + d.value, 0) });
+    S = head;
+  }
+  const total = S.reduce((a,d) => a + d.value, 0) || 1;
+  const s = newSvg(W, H, `${ws.name}：依 ${ws.group_by} 的${aggZh(ws.agg)}圓餅圖，共 ${S.length} 類`);
+
+  const sideLeg = W >= 250 && W > H * 1.15;
+  const legW = sideLeg ? clamp(Math.round(W * 0.46), 104, 190) : 0;
+  const legH = sideLeg ? 0 : Math.min(H * 0.46, 14 * Math.ceil(S.length / Math.max(1, Math.floor(W/118))) + 6);
+  const areaW = W - legW, areaH = H - legH;
+  const cx = areaW / 2, cy = areaH / 2;
+  const r1 = Math.max(14, Math.min(areaW, areaH) / 2 - 8);
+  const r0 = r1 * 0.56;
+
+  let a = -Math.PI / 2;
+  S.forEach((d,i) => {
+    const frac = d.value / total;
+    const a1 = a + frac * Math.PI * 2;
+    const col = (folded && i === S.length - 1) ? OTHER : SER[i % SER.length];
+    let node;
+    if (S.length === 1){
+      node = sv("circle", { cx:cx, cy:cy, r:(r0+r1)/2, fill:"none",
+        stroke:col, "stroke-width":r1-r0 });
+    } else {
+      node = sv("path", { d:arcPath(cx, cy, r0, r1, a, a1), fill:col,
+        stroke:INK.card, "stroke-width":2 });
+    }
+    tipOn(node, `${esc(clip(d.label,32))}<br><b>${esc(fnum(d.value,2))}</b>`
+      + ` · ${(frac*100).toFixed(1)}%`);
+    s.appendChild(node);
+    if (frac >= 0.07 && r1 - r0 >= 17){
+      const mid = (a + a1) / 2, rr = (r0 + r1) / 2;
+      s.appendChild(stext(cx + rr*Math.cos(mid), cy + rr*Math.sin(mid),
+        `${Math.round(frac*100)}%`, { anchor:"middle", size:10, fill:"#fff", weight:700 }));
+    }
+    a = a1;
+  });
+  s.appendChild(stext(cx, cy - 6, compact(total), { anchor:"middle", size:Math.min(16, r0*0.72), fill:INK.t, weight:700 }));
+  s.appendChild(stext(cx, cy + 9, "合計", { anchor:"middle", size:9.5, fill:INK.m }));
+
+  /* identity is colour here, so the legend is always present */
+  if (sideLeg){
+    const lx = areaW + 4;
+    const rowH = Math.min(15, Math.max(11, (H - 8) / S.length));
+    const top = Math.max(4, (H - rowH * S.length) / 2);
+    S.forEach((d,i) => {
+      const y = top + i*rowH + rowH/2;
+      if (y > H - 2) return;
+      const col = (folded && i === S.length - 1) ? OTHER : SER[i % SER.length];
+      s.appendChild(sv("rect", { x:lx, y:y-4, width:8, height:8, rx:2, fill:col }));
+      const vt = `${compact(d.value)} · ${Math.round(d.value/total*100)}%`;
+      const vw = textW(vt, 9.5);
+      s.appendChild(stext(lx+12, y, fitText(d.label, 10, Math.max(20, legW - 20 - vw)),
+        { size:10, fill:INK.s }));
+      s.appendChild(stext(W - 2, y, vt, { anchor:"end", size:9.5, fill:INK.m }));
+    });
+  } else {
+    const perRow = Math.max(1, Math.floor(W / 118));
+    const cw = W / perRow;
+    S.forEach((d,i) => {
+      const r = Math.floor(i / perRow), c = i % perRow;
+      const y = areaH + 9 + r*14, x = c*cw + 4;
+      if (y > H - 2) return;
+      const col = (folded && i === S.length - 1) ? OTHER : SER[i % SER.length];
+      s.appendChild(sv("rect", { x:x, y:y-4, width:8, height:8, rx:2, fill:col }));
+      s.appendChild(stext(x+12, y,
+        fitText(`${d.label} ${Math.round(d.value/total*100)}%`, 9.5, cw - 18), { size:9.5, fill:INK.s }));
+    });
+  }
+  mountSvg(g.box, s);
+}
+
+/* ==================================================================
+   settings panel — config decides the screen, previewed live
+   ================================================================== */
+let pvRes = null;
+let pvSeq = 0;
+let delArmed = false;
+
+function fld(name, node, hint){
+  const d = el("div","fl");
+  const l = el("div","fn"); l.textContent = name;
+  d.appendChild(l); d.appendChild(node);
+  if (hint){ const h = el("div","pvs"); h.textContent = hint; d.appendChild(h); }
+  return d;
+}
+function mkSel(opts, value, onChange, empty){
+  const s = el("select");
+  if (empty){ const o = el("option"); o.value = ""; o.textContent = empty; s.appendChild(o); }
+  opts.forEach(p => {
+    const o = el("option");
+    o.value = p[0]; o.textContent = p[1];
+    s.appendChild(o);
+  });
+  s.value = value == null ? "" : String(value);
+  s.onchange = () => onChange(s.value);
+  return s;
+}
+function sourceSel(value, onChange){
+  const s = el("select");
+  LAYER_ORDER.forEach(k => {
+    const list = tables.filter(t => t.layer === k);
+    if (!list.length) return;
+    const g = el("optgroup");
+    g.label = LAYER_ZH[k] || k;
+    list.forEach(t => {
+      const o = el("option");
+      o.value = t.name;
+      o.textContent = `${t.zh || t.name}（${t.name}）`
+        + (t.rows == null ? "" : ` · ${nf(t.rows)} 列`);
+      g.appendChild(o);
+    });
+    s.appendChild(g);
+  });
+  if (value && !tmap[value]){
+    const o = el("option"); o.value = value; o.textContent = `${value}（表清單裡沒有）`;
+    s.appendChild(o);
+  }
+  s.value = value || "";
+  s.onchange = () => onChange(s.value);
+  return s;
+}
+
+function openPanel(wsId){
+  const w = wsId ? wsmap[wsId] : null;
+  draft = w ? normWS(JSON.parse(JSON.stringify(w))) : normWS({
+    name:"新工作表", source:defaultSource(), viz:"table", limit:50
+  });
+  panelWs = draft.id;
+  pvRes = null;
+  delArmed = false;
+  document.body.classList.add("panel-open");
+  renderPanel();
+  renderRail();
+  requestAnimationFrame(() => { layout(); redrawAll(); });
+  previewRun();
+}
+function closePanel(){
+  /* the canvas was previewing an unsaved config — put the saved one back */
+  const was = panelWs;
+  draft = null; panelWs = ""; pvRes = null;
+  if (was && wsmap[was]) tilesOf(was).forEach(t => runTile(t));
+  document.body.classList.remove("panel-open");
+  clear($("#p-body"));
+  renderRail();
+  requestAnimationFrame(() => { layout(); redrawAll(); });
+}
+$("#p-close").onclick = closePanel;
+document.addEventListener("keydown", ev => {
+  if (ev.key !== "Escape" || !draft) return;
+  const t = ev.target;
+  if (t && t.closest && t.closest("input,select,textarea")) return;
+  closePanel();
+});
+function defaultSource(){
+  const inp = tables.filter(t => t.layer === "input").sort((a,b) => (b.rows||0) - (a.rows||0));
+  return (inp[0] || tables[0] || { name:"" }).name;
+}
+function guessGroup(cols){
+  const pats = [/month/i, /date/i, /^node$/i, /site/i, /type/i, /name/i, /part/i, /customer/i];
+  for (const p of pats){ const c = cols.find(c => p.test(c)); if (c) return c; }
+  return cols[0] || null;
+}
+function guessMeasure(cols){
+  const pats = [/^quantity$/i, /^qty$/i, /quantity|qty/i, /late/i, /days/i, /amount|value|count/i];
+  for (const p of pats){ const c = cols.find(c => p.test(c)); if (c) return c; }
+  return null;
+}
+/* drop anything that points at a column the (possibly migrated) schema lost */
+function reconcile(){
+  const cols = colsOf(draft.source);
+  if (!cols.length) return;
+  draft.columns = draft.columns.filter(c => cols.indexOf(c) >= 0);
+  if (draft.sort.col && cols.indexOf(draft.sort.col) < 0) draft.sort.col = "";
+  if (draft.group_by && cols.indexOf(draft.group_by) < 0) draft.group_by = null;
+  if (draft.measure && cols.indexOf(draft.measure) < 0) draft.measure = null;
+  draft.filter.where = draft.filter.where.filter(r => cols.indexOf(r.col) >= 0);
+  if (draft.viz !== "table"){
+    if (!draft.group_by) draft.group_by = guessGroup(cols);
+    if (!draft.measure && draft.agg !== "count") draft.measure = guessMeasure(cols);
+    if (!draft.measure) draft.agg = "count";
+  }
+}
+
+function renderPanel(){
+  const body = $("#p-body");
+  clear(body);
+  $("#p-tag").hidden = !!draft.id;
+  const cols = colsOf(draft.source);
+  const colOpts = cols.map(c => [c, c]);
+
+  /* name */
+  const nm = el("input");
+  nm.type = "text"; nm.value = draft.name; nm.maxLength = 60; nm.autocomplete = "off";
+  nm.oninput = () => { draft.name = nm.value; touchChrome(); };
+  body.appendChild(fld("工作表名稱", nm));
+
+  /* source */
+  body.appendChild(fld("資料來源", sourceSel(draft.source, v => {
+    draft.source = v;
+    draft.columns = [];
+    reconcile();
+    renderPanel(); previewRun();
+  }), tmap[draft.source]
+      ? `${LAYER_ZH[tmap[draft.source].layer] || ""}　${tmap[draft.source].spec || tmap[draft.source].desc || ""}`
+      : "表清單裡沒有這張表（schema 可能換名了）。"));
+
+  /* viz */
+  const seg = el("div","seg");
+  VIZ.forEach(v => {
+    const b = el("button");
+    b.type = "button"; b.textContent = v[1];
+    b.setAttribute("aria-pressed", String(draft.viz === v[0]));
+    b.onclick = () => {
+      draft.viz = v[0];
+      reconcile();
+      renderPanel(); previewRun();
+    };
+    seg.appendChild(b);
+  });
+  body.appendChild(fld("呈現方式", seg));
+
+  /* chart fields */
+  if (draft.viz !== "table"){
+    const g3 = el("div","f3");
+    g3.appendChild(fld("分組欄位", mkSel(colOpts, draft.group_by || "", v => {
+      draft.group_by = v || null; touchPreview();
+    }, "（請選）")));
+    g3.appendChild(fld("量值欄位", mkSel(colOpts, draft.measure || "", v => {
+      draft.measure = v || null;
+      if (!draft.measure) draft.agg = "count";
+      renderPanel(); previewRun();
+    }, "（不選＝筆數）")));
+    g3.appendChild(fld("彙總方式", mkSel(AGGS, draft.agg, v => {
+      draft.agg = v;
+      if (v !== "count" && !draft.measure) draft.measure = guessMeasure(cols);
+      renderPanel(); previewRun();
+    })));
+    body.appendChild(g3);
+    if (draft.viz !== "stat" && !draft.group_by){
+      const h = el("div","hint"); h.textContent = "長條／折線／圓餅要有分組欄位才畫得出來。";
+      body.appendChild(h);
+    }
+  }
+
+  /* columns */
+  const cbox = el("div","cols");
+  if (!cols.length){
+    const e = el("div","pvs"); e.textContent = "讀不到這張表的欄位清單。";
+    cbox.appendChild(e);
+  }
+  cols.forEach(c => {
+    const b = el("button","cc");
+    b.type = "button"; b.textContent = c;
+    const on = draft.columns.length === 0 || draft.columns.indexOf(c) >= 0;
+    b.setAttribute("aria-pressed", String(draft.columns.length ? on : false));
+    b.title = draft.columns.length ? (on ? "點一下移除" : "點一下加入") : "目前是全部欄位，點一下只留這一欄";
+    b.onclick = () => {
+      if (!draft.columns.length) draft.columns = [c];
+      else if (draft.columns.indexOf(c) >= 0) draft.columns = draft.columns.filter(x => x !== c);
+      else draft.columns = cols.filter(x => draft.columns.indexOf(x) >= 0 || x === c);
+      renderPanel(); previewRun();
+    };
+    cbox.appendChild(b);
+  });
+  const cwrap = el("div","fl");
+  const chd = el("div","fn");
+  chd.style.cssText = "display:flex;align-items:center;gap:6px";
+  const ct = el("span");
+  ct.textContent = `欄位（${draft.columns.length ? draft.columns.length + " 欄" : "全部 " + cols.length + " 欄"}）`;
+  const ca = el("button","b xs"); ca.type = "button"; ca.textContent = "全部";
+  ca.onclick = () => { draft.columns = []; renderPanel(); previewRun(); };
+  chd.appendChild(ct);
+  const sp = el("span"); sp.style.flex = "1 1 auto"; chd.appendChild(sp);
+  chd.appendChild(ca);
+  cwrap.appendChild(chd); cwrap.appendChild(cbox);
+  body.appendChild(cwrap);
+
+  /* filters */
+  const st2 = el("div","sect"); st2.textContent = "篩選與排序";
+  body.appendChild(st2);
+  const q = el("input");
+  q.type = "text"; q.value = draft.filter.q; q.placeholder = "關鍵字（伺服器端比對整列）";
+  q.autocomplete = "off";
+  q.oninput = () => { draft.filter.q = q.value; touchPreview(); };
+  body.appendChild(fld("關鍵字", q));
+
+  const wh = el("div","wh");
+  draft.filter.where.forEach((r,i) => {
+    const row = el("div","whr");
+    row.appendChild(mkSel(colOpts, r.col, v => { r.col = v; touchPreview(); }));
+    row.appendChild(mkSel(OPS.map(p => [p[0], `${p[1]} ${p[0]}`]), r.op,
+      v => { r.op = v; touchPreview(); }));
+    const iv = el("input");
+    iv.type = "text"; iv.value = r.value === null || r.value === undefined ? "" : String(r.value);
+    iv.placeholder = "值"; iv.autocomplete = "off";
+    iv.oninput = () => { r.value = iv.value; touchPreview(); };
+    row.appendChild(iv);
+    const x = el("button","ic");
+    x.type = "button"; x.textContent = "✕"; x.title = "移除這條";
+    x.onclick = () => { draft.filter.where.splice(i,1); renderPanel(); previewRun(); };
+    row.appendChild(x);
+    wh.appendChild(row);
+  });
+  const add = el("button","b xs");
+  add.type = "button"; add.textContent = "＋ 新增條件";
+  add.disabled = !cols.length;
+  add.onclick = () => {
+    draft.filter.where.push({ col:cols[0] || "", op:"=", value:"" });
+    renderPanel(); previewRun();
+  };
+  wh.appendChild(add);
+  body.appendChild(fld(`條件（${draft.filter.where.length} 條）`, wh,
+    "運算子＝ != > >= < <= contains，數字會以數值比較。"));
+
+  const g2 = el("div","f2");
+  g2.appendChild(fld("排序欄位", mkSel(colOpts, draft.sort.col, v => {
+    draft.sort.col = v; touchPreview();
+  }, "（不排序）")));
+  const dseg = el("div","seg");
+  [["false","升冪"],["true","降冪"]].forEach(p => {
+    const b = el("button");
+    b.type = "button"; b.textContent = p[1];
+    b.setAttribute("aria-pressed", String(String(draft.sort.desc) === p[0]));
+    b.onclick = () => { draft.sort.desc = (p[0] === "true"); renderPanel(); previewRun(); };
+    dseg.appendChild(b);
+  });
+  g2.appendChild(fld("方向", dseg));
+  const lim = el("input");
+  lim.type = "number"; lim.min = "1"; lim.max = "5000"; lim.step = "10";
+  lim.value = String(draft.limit);
+  lim.oninput = () => { const n = num(lim.value); if (n) draft.limit = Math.max(1, Math.round(n)); touchPreview(); };
+  g2.appendChild(fld("列數上限", lim));
+  body.appendChild(g2);
+
+  /* preview */
+  const st3 = el("div","sect"); st3.textContent = "即時預覽（未存檔的設定）";
+  body.appendChild(st3);
+  const pv = el("div","pv"); pv.id = "pv";
+  body.appendChild(pv);
+  const pvs = el("div","pvs"); pvs.id = "pv-s"; pvs.textContent = "—";
+  body.appendChild(pvs);
+
+  /* actions */
+  const pa = el("div","pa");
+  const save = el("button","b pri");
+  save.type = "button"; save.textContent = draft.id ? "儲存工作表" : "建立工作表";
+  save.onclick = ev => busy(ev.currentTarget, "儲存中", () => saveSheet(false));
+  pa.appendChild(save);
+
+  const onBoard = draft.id && tilesOf(draft.id).length;
+  if (!onBoard){
+    const addb = el("button","b");
+    addb.type = "button"; addb.textContent = draft.id ? "加入版面" : "建立並加入版面";
+    addb.disabled = !curBook();
+    addb.title = curBook() ? "" : "先選一個工作簿";
+    addb.onclick = ev => busy(ev.currentTarget, "處理中", () => saveSheet(true));
+    pa.appendChild(addb);
+  } else {
+    const rmb = el("button","b");
+    rmb.type = "button"; rmb.textContent = "從版面移除";
+    rmb.onclick = () => { const t = tilesOf(draft.id)[0]; if (t) removeTile(t._k); };
+    pa.appendChild(rmb);
+  }
+  if (draft.id){
+    const cp = el("button","b");
+    cp.type = "button"; cp.textContent = "複製一份";
+    cp.onclick = ev => busy(ev.currentTarget, "複製中", dupSheet);
+    pa.appendChild(cp);
+    const dl = el("button","b dgr");
+    dl.type = "button"; dl.textContent = delArmed ? "確定刪除？" : "刪除工作表";
+    dl.onclick = ev => {
+      if (!delArmed){ delArmed = true; renderPanel(); previewKeep(); return; }
+      busy(ev.currentTarget, "刪除中", delSheet);
+    };
+    pa.appendChild(dl);
+  }
+  body.appendChild(pa);
+
+  const note = el("div","pvs");
+  note.textContent = draft.id
+    ? `worksheet id ${draft.id}　·　每改一個設定就重跑 POST /api/worksheet/run`
+    : "還沒存檔：預覽已經在跑了，按「建立工作表」才會寫進伺服器。";
+  body.appendChild(note);
+
+  if (pvRes) { paintPreview(); setPvStatus(pvRes); }
+}
+function touchChrome(){
+  /* a name change only affects chrome — no need to re-run the query */
+  tilesOf(draft.id).forEach(t => {
+    const n = tileEls[t._k];
+    if (n) n.querySelector(".tt .nm").textContent = draft.name;
+  });
+  renderRail();
+}
+const touchPreview = deb(() => previewRun(), 190);
+function previewKeep(){ if (pvRes){ paintPreview(); setPvStatus(pvRes); } }
+
+function setPvStatus(res){
+  const n = $("#pv-s");
+  if (!n) return;
+  if (!res){ n.textContent = "—"; return; }
+  const rows = Array.isArray(res.rows) ? res.rows.length : 0;
+  const S = seriesOf(res);
+  const bits = [`${nf(rows)} 列`];
+  if (num(res.total) != null) bits.push(`共 ${nf(res.total)}`);
+  bits.push(`${nf((res.columns || []).length)} 欄`);
+  if (draft.viz !== "table") bits.push(`${nf(S.length)} 組`);
+  bits.push(fmtMs(res.ms));
+  n.textContent = bits.join("　·　");
+}
+async function previewRun(){
+  if (!draft) return;
+  const host = $("#pv");
+  if (!host) return;
+  if (!draft.source){
+    clear(host); msgInto(host, "還沒選資料來源", "從上面的下拉挑一張表。");
+    setPvStatus(null); return;
+  }
+  if (draft.viz !== "table" && draft.viz !== "stat" && !draft.group_by){
+    clear(host); msgInto(host, "還沒選分組欄位", "長條／折線／圓餅需要分組欄位。");
+    setPvStatus(null); return;
+  }
+  const seq = ++pvSeq;
+  clear(host);
+  const m = el("div","tmsg");
+  m.innerHTML = `<span><span class="spin" style="color:var(--accent)"></span> 執行設定…</span>`;
+  host.appendChild(m);
+  try {
+    const res = await api("/api/worksheet/run",
+      { method:"POST", body: JSON.stringify({ sid:sid, worksheet:outWS(draft) }) });
+    if (seq !== pvSeq || !draft) return;
+    pvRes = res;
+    paintPreview();
+    setPvStatus(res);
+    /* the tile on the canvas follows the unsaved config too */
+    tilesOf(draft.id).forEach(t => {
+      tileCache[t._k] = { ws:normWS(draft), res:res, raw:false };
+      paintTile(t, tileCache[t._k].ws, res, false);
+    });
+  } catch (e){
+    if (seq !== pvSeq) return;
+    pvRes = null;
+    clear(host);
+    msgInto(host, "這組設定跑不出來", errText(e, "/api/worksheet/run"));
+    setPvStatus(null);
+  }
+}
+function paintPreview(){
+  const host = $("#pv");
+  if (host && draft && pvRes) render(host, normWS(draft), pvRes, false);
+}
+
+/* ---------------------------------------------------------------- worksheet CRUD */
+function rebuildChrome(){
+  const keep = tileCache;
+  buildTiles();
+  tileCache = keep;
+  layout();
+  tiles.forEach(t => {
+    const c = tileCache[t._k];
+    if (c) paintTile(t, c.ws, c.res, c.raw); else runTile(t);
+  });
+}
+async function saveSheet(andAdd){
+  const r = await api("/api/worksheets", { method:"POST", body: JSON.stringify(outWS(draft)) });
+  const w = normWS(r);
+  if (!w.id) throw new Error("/api/worksheets 沒有回傳 id");
+  const i = sheets.findIndex(x => x.id === w.id);
+  if (i >= 0) sheets[i] = w; else sheets.push(w);
+  wsmap[w.id] = w;
+  draft = normWS(JSON.parse(JSON.stringify(w)));
+  panelWs = w.id;
+  setDirty(true);
+  renderPanel();
+  rebuildChrome();
+  renderRail();
+  if (andAdd) await addTile(w.id);
+  else toast(`「${w.name}」已存進伺服器（記憶體）。按上方「儲存」才寫進 data/workbooks.json。`);
+  return w;
+}
+async function dupSheet(){
+  const c = normWS(JSON.parse(JSON.stringify(draft)));
+  c.id = ""; c.name = draft.name + "（複本）";
+  const r = await api("/api/worksheets", { method:"POST", body: JSON.stringify(outWS(c)) });
+  const w = normWS(r);
+  sheets.push(w);
+  if (w.id) wsmap[w.id] = w;
+  setDirty(true);
+  openPanel(w.id);
+  toast(`已複製成「${w.name}」。`);
+}
+async function delSheet(){
+  const id = draft.id, nm = draft.name;
+  await api(`/api/worksheets/${encodeURIComponent(id)}`, { method:"DELETE" });
+  const bk = curBook();
+  if (bk && bk.tiles.some(t => t.worksheet === id)){
+    bk.tiles = bk.tiles.filter(t => t.worksheet !== id);
+    tiles = bk.tiles;
+    await saveBook("");
+  }
+  closePanel();
+  await loadWorkbooks(wbId);
+  setDirty(true);
+  renderWbSel();
+  await openBook(wbId);
+  toast(`工作表「${nm}」已刪除。`);
+}
+
+/* ==================================================================
+   workbook CRUD · persistence · starter dashboard
+   ================================================================== */
+$("#btn-new-ws").onclick = () => openPanel("");
+$("#btn-save").onclick = ev => busy(ev.currentTarget, "寫檔中", async () => {
+  const r = await api("/api/workbooks/save", { method:"POST" });
+  setDirty(false);
+  toast(`已寫入 ${nf(r && r.saved)} 份設定 → ${(r && r.path) || "data/workbooks.json"}`
+    + `（${nf(books.length)} 個工作簿、${nf(sheets.length)} 份工作表）`);
+});
+async function newBook(name){
+  const r = await api("/api/workbooks",
+    { method:"POST", body: JSON.stringify({ name:name || "新工作簿", owner:"", tiles:[] }) });
+  const b = normWB(r);
+  if (!b.id) throw new Error("/api/workbooks 沒有回傳 id");
+  await loadWorkbooks(b.id);
+  setDirty(true);
+  renderWbSel();
+  await openBook(b.id);
+  toast(`工作簿「${b.name}」已建立 — 從左側「未使用的工作表」雙擊，或按「新增工作表」開一份新的。`);
+  return b;
+}
+$("#btn-new-wb").onclick = ev => busy(ev.currentTarget, "建立中", async () => {
+  const n = $("#wb-name").value.trim();
+  $("#wb-name").value = "";
+  await newBook(n);
+});
+$("#wb-name").addEventListener("keydown", ev => {
+  if (ev.key === "Enter"){ ev.preventDefault(); $("#btn-new-wb").click(); }
+});
+$("#btn-blank").onclick = ev => busy(ev.currentTarget, "建立中", () => newBook("新工作簿"));
+
+/* table / column lookup that survives the schema migration */
+function findTable(exact, re){
+  if (exact && tmap[exact]) return tmap[exact];
+  return tables.find(t => re.test(t.name)) || null;
+}
+function pickCol(t, pats){
+  if (!t) return null;
+  for (const p of pats){
+    const c = t.columns.find(c => p.test(c));
+    if (c) return c;
+  }
+  return null;
+}
+async function buildStarter(){
+  const po  = findTable("PlannedOrder", /planned.*order/i);
+  const sh  = findTable("Shortage", /shortage/i);
+  const cd  = findTable("CASD", /^casd$/i);
+  const big = tables.filter(t => t.layer === "input").sort((a,b) => (b.rows||0) - (a.rows||0))[0];
+  const specs = [];
+
+  if (po){
+    const qty = pickCol(po, [/^quantity$/i, /^qty$/i, /quantity|qty/i]);
+    const rd  = pickCol(po, [/receipt.*date/i, /^duedate$/i, /date/i]);
+    specs.push({ t:{x:0,y:0,w:3,h:2}, ws:{
+      name:"建議計畫單（張）", source:po.name, viz:"stat", agg:"count",
+      measure:qty || null, limit:5000 } });
+    if (rd){
+      specs.push({ t:{x:0,y:9,w:12,h:4}, ws:{
+        name:`計畫單${qty ? "數量" : "張數"}趨勢（依 ${rd}）`, source:po.name, viz:"line",
+        group_by:rd, measure:qty || null, agg: qty ? "sum" : "count",
+        sort:{ col:rd, desc:false }, limit:2000 } });
+    }
+  }
+  if (sh){
+    const node = pickCol(sh, [/^node$/i, /node/i, /part/i]) || sh.columns[0];
+    const late = pickCol(sh, [/late.*day/i, /late/i, /day/i]);
+    if (late){
+      specs.push({ t:{x:0,y:2,w:3,h:2}, ws:{
+        name:"最大遲交天數", source:sh.name, viz:"stat", measure:late, agg:"max", limit:5000 } });
+      specs.push({ t:{x:3,y:0,w:9,h:4}, ws:{
+        name:`遲交天數最重的節點（依 ${node}）`, source:sh.name, viz:"bar",
+        group_by:node, measure:late, agg:"max",
+        sort:{ col:late, desc:true }, limit:14 } });
+    }
+  }
+  if (cd){
+    const over = pickCol(cd, [/^over$/i, /over/i]);
+    const want = ["node","month","ceiling","orders","consumed","remaining","over"];
+    const cols = cd.columns.filter(c => want.some(w => new RegExp("^" + w + "$", "i").test(c)));
+    specs.push({ t:{x:0,y:4,w:7,h:5}, ws:{
+      name:"CASD 超額（天花板被打穿的月份）", source:cd.name, viz:"table",
+      columns: cols.length ? cols : cd.columns.slice(0,7),
+      filter:{ q:"", where: over ? [{ col:over, op:">", value:0 }] : [] },
+      sort: over ? { col:over, desc:true } : { col:"", desc:false },
+      limit:200 } });
+  }
+  if (big){
+    specs.push({ t:{x:7,y:4,w:5,h:5}, ws:{
+      name:`${big.zh || big.name}（最大的輸入表）`, source:big.name, viz:"table",
+      columns: big.columns.slice(0,6), limit:200 } });
+  }
+  if (!specs.length){
+    toast("表清單裡找不到可用的來源 — 先到「總覽」載入資料。", true);
+    return;
+  }
+  const out = [];
+  for (const sp of specs){
+    const r = await api("/api/worksheets", { method:"POST", body: JSON.stringify(outWS(normWS(sp.ws))) });
+    const w = normWS(r);
+    if (!w.id) throw new Error("/api/worksheets 沒有回傳 id");
+    out.push(Object.assign({ worksheet:w.id }, sp.t));
+  }
+  const b = normWB(await api("/api/workbooks",
+    { method:"POST", body: JSON.stringify({ name:"營運總覽", owner:"", tiles:out }) }));
+  await loadWorkbooks(b.id);
+  setDirty(true);
+  renderWbSel();
+  await openBook(b.id);
+  toast(`起始儀表板「${b.name}」已建立，${out.length} 個區塊。`
+    + "欄名全部取自 /api/tables，schema 換名之後重建一次就會跟著換。");
+}
+$("#btn-starter").onclick = ev => busy(ev.currentTarget, "建立中", buildStarter);
+
+/* ==================================================================
+   init
+   ================================================================== */
+(function init(){
+  const r = lsGet(LS.rail);
+  /* never open the overlay rail over the content on a narrow screen, and do not
+     let that auto-close overwrite the preference this viewer set on a big one */
+  railToggle(window.innerWidth > 760 && (r === "1" || (r === "" && window.innerWidth > 900)), true);
+  boot().then(() => {
+    if (apiMissing){
+      ["#btn-new-ws","#btn-save","#btn-new-wb","#btn-blank","#btn-starter"].forEach(s => {
+        const n = $(s);
+        if (n) n.disabled = true;
+      });
+    }
+  });
+})();
+
+</script>
+</body>
+</html>

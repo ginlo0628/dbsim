@@ -1,0 +1,198 @@
+/* Workbook / dashboard specifics on top of styles/slds.css: tab panes that
+ * fill the viewport, compare-mode cell colours, widget layouts. */
+
+/* ---- workbook page: tabs fill the remaining height ---- */
+.ds-wb-tabs { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+/* the tab strip and the sheet card read as one white panel */
+.ds-wb-tabs > .ant-tabs-nav {
+  margin-bottom: 0; padding: 0 12px; background: var(--ds-card);
+  border: 1px solid var(--ds-line); border-bottom: 0; border-radius: var(--ds-radius) var(--ds-radius) 0 0;
+}
+.ds-wb-tabs > .ant-tabs-nav::before { border-bottom-color: var(--ds-line); }
+.ds-wb-tabs > .ant-tabs-content-holder { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.ds-wb-tabs .ant-tabs-content { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.ds-wb-tabs .ant-tabs-tabpane-active { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.ds-wb-tabs .ant-tabs-tabpane-active > .ds-card { border-top-left-radius: 0; border-top-right-radius: 0; }
+.ds-wb-tabs .ant-tabs-tab { padding: 10px 4px; }
+.ds-wb-tabs .ant-tabs-tab + .ant-tabs-tab { margin-left: 24px; }
+.ds-wb-tab__count { margin-left: 6px; }
+
+/* ---- sheets ---- */
+.ds-sheet__name { font-weight: 700; }
+.ds-sheet__sep { color: var(--ds-line-strong); }
+.ds-sheet__grid--compact { min-height: 0; }
+.ds-sheet__hint {
+  padding: 6px 12px; font-size: 12px; color: var(--ds-text2);
+  background: var(--ds-warning-soft); border-top: 1px solid var(--ds-line);
+}
+.ds-sheet__alert { border-radius: 0; border-left: 0; border-right: 0; border-top: 0; }
+.ds-sheet__overlay { text-align: center; color: var(--ds-text2); max-width: 420px; padding: 12px; }
+.ds-sheet__overlay h4 { margin: 0 0 4px; font-size: 13px; }
+.ds-sheet__overlay p { margin: 0 0 8px; color: var(--ds-muted); font-size: 12px; }
+
+/* pivot: left block header + compare colours */
+.ds-head-past .ag-header-cell-text { color: var(--ds-muted); font-style: italic; }
+.ag-cell.ds-cell-pos { color: var(--ds-success); }
+.ds-pivot--compare .ag-cell.ds-cell-neg { background: var(--ds-error-soft); }
+.ds-pivot--compare .ag-cell.ds-cell-pos { background: var(--ds-success-soft); }
+.ds-cmp { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.15; width: 100%; }
+.ds-cmp__ab { font-size: 10.5px; color: var(--ds-muted); font-variant-numeric: tabular-nums; }
+.ds-cmp__d { font-weight: 600; font-variant-numeric: tabular-nums; }
+.ds-lamp__b { margin-left: 4px; font-size: 11px; color: var(--ds-muted); }
+.ds-lamp--moved-worse { color: var(--ds-error); font-weight: 600; }
+.ds-lamp--moved-better { color: var(--ds-success); font-weight: 600; }
+
+/* ---- sheet editor ---- */
+.ds-where-row { display: flex; gap: 6px; margin-bottom: 6px; align-items: center; }
+.ds-form-hint { font-size: 12px; color: var(--ds-muted); margin: -6px 0 12px; line-height: 1.5; }
+.ds-drawer-foot { display: flex; gap: 8px; align-items: center; }
+
+/* ---- dashboards ---- */
+.ds-dash__tile .ds-card__body--flush { display: flex; flex-direction: column; }
+.ds-tile-tools {
+  display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 6px 12px;
+  border-bottom: 1px solid var(--ds-line); background: var(--ds-head); font-size: 12px; color: var(--ds-text2);
+}
+.ds-tile-body { flex: 1; min-height: 0; position: relative; display: flex; flex-direction: column; }
+.ds-tile-body > * { flex: 1; min-height: 0; }
+.ds-widget-fill { height: 100%; width: 100%; min-height: 0; }
+.ds-widget-kpi { height: 100%; display: flex; flex-direction: column; justify-content: center; padding: 8px 16px; }
+.ds-widget-kpi__value { font-size: 30px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.ds-widget-kpi__label { font-size: 12px; color: var(--ds-muted); margin-top: 6px; }
+.ds-widget-msg {
+  height: 100%; display: grid; place-items: center; color: var(--ds-muted); font-size: 12px; padding: 8px; text-align: center;
+}
+.ds-widget-foot { font-size: 11px; color: var(--ds-muted); padding: 3px 10px; border-top: 1px solid var(--ds-line); }
+.ds-tile-kind { font-size: 11px; color: var(--ds-muted); white-space: nowrap; }
+
+/* ---- joined columns (§42/§49): tinted group header, quieter column header, tinted cells ---- */
+.ag-header-cell.ds-head-joined .ag-header-cell-text { color: var(--ds-text2); font-weight: 500; }
+.ag-header-group-cell.ds-head-joined-group { background: var(--ds-brand-soft); }
+.ag-header-group-cell.ds-head-joined-group .ag-header-group-text { color: var(--ds-link); font-weight: 600; }
+.ag-cell.ds-cell-joined { background: #F7FAFF; }
+.ds-join-stat {
+  display: inline-flex; align-items: center; gap: 4px; padding: 0 8px; height: 20px; border-radius: 10px;
+  background: var(--ds-brand-soft); color: var(--ds-link); font-size: 12px; white-space: nowrap;
+}
+.ds-join-stat--warn { background: var(--ds-warning-soft); color: var(--ds-warning); }
+
+/* ---- join preview card (editor) ---- */
+.ds-preview { border: 1px solid var(--ds-line); border-radius: var(--ds-radius); background: var(--ds-card); margin-bottom: 16px; }
+.ds-preview__head { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-bottom: 1px solid var(--ds-line); font-size: 12px; font-weight: 600; }
+.ds-preview__stats { padding: 6px 10px; font-size: 12px; color: var(--ds-text2); display: flex; flex-direction: column; gap: 2px; border-bottom: 1px solid var(--ds-line); }
+.ds-preview__err { padding: 8px 10px; font-size: 12px; color: var(--ds-error); }
+.ds-preview .ant-table { font-size: 11px; }
+.ds-preview .ant-table-thead > tr > th { padding: 4px 6px !important; font-size: 11px; white-space: nowrap; }
+.ds-preview .ant-table-tbody > tr > td { padding: 3px 6px !important; white-space: nowrap; max-width: 160px; overflow: hidden; text-overflow: ellipsis; }
+.ds-preview .ant-table-thead > tr > th.ds-cell-joined { background: var(--ds-brand-soft) !important; color: var(--ds-link); }
+.ds-preview .ant-table-tbody > tr > td.ds-cell-joined { background: #F7FAFF; }
+
+/* ---- balance check (§57) ---- */
+.ag-cell.ds-bal-short { background: var(--ds-error-soft); }
+/* §57.3 Measure = both: four lines per node; balance line bold with a rule under the node, planned line muted */
+.ds-bal .ag-cell.ds-bal-line--balance { font-weight: 600; }
+.ds-bal .ag-cell.ds-bal-line--planned { color: var(--ds-text2); font-style: italic; }
+.ds-bal .ag-row.ds-bal-row--last { border-bottom: 1px solid var(--ds-line-strong, var(--ds-line)); }
+.ag-cell.ds-cell-suggest { color: var(--ds-muted); font-style: italic; }
+.ds-bal .ag-floating-bottom .ag-cell { font-weight: 600; background: var(--ds-head); }
+.ds-bal-chips { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.ds-bal-chip {
+  display: inline-flex; align-items: center; gap: 4px; padding: 0 8px; height: 20px; border-radius: 10px;
+  background: var(--ds-canvas); color: var(--ds-text2); font-size: 12px; white-space: nowrap;
+}
+.ds-bal-chip b { font-variant-numeric: tabular-nums; }
+.ds-bal-chip--bad { background: var(--ds-error-soft); color: var(--ds-error); }
+.ds-bal-chip--good { background: var(--ds-success-soft); color: var(--ds-success); }
+.ds-bal-detail { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; font-size: 13px; margin: 0; }
+.ds-bal-detail dt { color: var(--ds-text2); margin: 0; }
+.ds-bal-detail dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.ds-bal-detail dt.ds-bal-detail__group { grid-column: 1 / -1; margin-top: 8px; font-weight: 600; color: var(--ds-text); border-bottom: 1px solid var(--ds-line); padding-bottom: 2px; }
+.ds-bal-detail dd.ds-bal-detail__sum { font-weight: 600; }
+/* §60 group profile summary under the toolbar */
+.ds-bal-profile {
+  display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; padding: 5px 12px;
+  font-size: 12px; color: var(--ds-text2); background: var(--ds-head); border-bottom: 1px solid var(--ds-line);
+}
+.ds-bal-profile__name { font-weight: 600; color: var(--ds-text); }
+.ds-bal-profile__item b { font-weight: 600; color: var(--ds-text); }
+.ds-bal-profile__item--off b { font-weight: 500; color: var(--ds-muted); text-decoration: line-through; }
+/* §64 drawer: one MLS action per line */
+.ds-bal-detail dd.ds-bal-detail__list { text-align: left; grid-column: 1 / -1; }
+.ds-bal-detail dd.ds-bal-detail__list ul { margin: 0; padding-left: 16px; }
+
+/* ---- quote modal (§64.1 ATP / CTP) ---- */
+.ds-quote { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 8px; }
+@media (max-width: 720px) { .ds-quote { grid-template-columns: 1fr; } }
+.ds-quote__card { border: 1px solid var(--ds-line); border-radius: var(--ds-radius); background: var(--ds-card); padding: 10px 12px; min-height: 120px; min-width: 0; }
+.ds-quote__title { font-weight: 600; margin-bottom: 6px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ds-quote__big { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.2; }
+.ds-quote__sub { font-size: 12px; color: var(--ds-muted); margin-top: 2px; }
+.ds-quote__section { font-size: 12px; color: var(--ds-text2); font-weight: 600; margin: 10px 0 4px; }
+.ds-quote__table .ant-table { font-size: 12px; }
+.ds-quote__table .ant-table-thead > tr > th, .ds-quote__table .ant-table-tbody > tr > td { padding: 3px 8px !important; }
+.ds-quote__src { font-size: 12px; color: var(--ds-text2); margin: 4px 0 0; padding-left: 16px; }
+.ds-quote__foot { font-size: 11px; color: var(--ds-muted); margin-top: 8px; }
+
+/* ---- BOM view (§50) ---- */
+.ds-bom .ant-table-tbody > tr > td { padding: 4px 8px; font-size: 12px; }
+.ds-bom .ant-table-thead > tr > th { padding: 6px 8px; font-size: 12px; white-space: nowrap; }
+.ds-bom-row--expired > td { color: var(--ds-muted); }
+.ds-bom-row--root > td { font-weight: 600; }
+.ds-bom-part { cursor: pointer; }
+.ds-bom-part:hover { text-decoration: underline; }
+.ds-bom-cycle { margin-left: 6px; }
+.ds-bom-scroll { height: 100%; overflow: auto; }
+
+/* ---- crosstab (§43) ---- */
+.ds-xt .ag-floating-bottom .ag-cell { font-weight: 600; background: var(--ds-head); }
+.ds-xt .ag-pinned-right-header, .ds-xt .ag-pinned-right-cols-container .ag-cell { background: var(--ds-head); }
+.ds-xt .ag-pinned-right-cols-container .ag-cell { font-weight: 600; }
+
+/* ---- supply network (§41/§44) ---- */
+.ds-net { background: var(--ds-canvas); }
+.ds-net .react-flow__attribution { font-size: 9px; background: transparent; }
+.ds-net .react-flow__controls { box-shadow: var(--ds-shadow); }
+.ds-net .react-flow__controls button { background: var(--ds-card); border-bottom: 1px solid var(--ds-line); color: var(--ds-text2); }
+.ds-net .react-flow__controls button:hover { background: var(--ds-canvas); }
+.ds-net .react-flow__edge-text { font-size: 11px; fill: var(--ds-text2); }
+.ds-net-overlay { display: grid; place-items: center; pointer-events: none; z-index: 5; }
+.ds-net-node {
+  width: 196px; background: var(--ds-card); border: 1px solid var(--ds-line-strong); border-radius: 4px;
+  padding: 6px 8px; font-size: 12px; line-height: 1.3; box-shadow: var(--ds-shadow); color: var(--ds-text);
+}
+.ds-net-node--short { border-color: var(--ds-error); }
+.ds-net-node--root { border: 2px solid var(--ds-brand); box-shadow: 0 0 0 2px var(--ds-brand-soft); }
+.ds-net--live .ds-net-node { cursor: pointer; }
+.ds-net--live .ds-net-node:hover { border-color: var(--ds-brand); }
+.ds-net-node__head { display: flex; justify-content: space-between; gap: 6px; font-weight: 600; min-width: 0; }
+.ds-net-node__part { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ds-net-node__site { color: var(--ds-muted); font-weight: 400; flex: none; }
+.ds-net-node__row { display: flex; justify-content: space-between; align-items: center; margin-top: 4px; font-size: 11px; }
+.ds-net-type {
+  display: inline-block; padding: 0 6px; height: 18px; line-height: 18px; border-radius: 9px;
+  background: var(--ds-canvas); color: var(--ds-text2); font-size: 11px;
+}
+.ds-net-node__nums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-top: 6px; font-variant-numeric: tabular-nums; }
+.ds-net-node__nums span { display: flex; flex-direction: column; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ds-net-node__nums i { font-style: normal; font-size: 10px; color: var(--ds-muted); }
+.ds-net-handle { width: 6px !important; height: 6px !important; min-width: 0 !important; min-height: 0 !important; background: var(--ds-line-strong) !important; border: 0 !important; }
+.ds-net-legend { display: inline-flex; gap: 10px; align-items: center; }
+.ds-net-legend__swatch { display: inline-block; width: 12px; height: 10px; border-radius: 2px; border: 1px solid var(--ds-line-strong); vertical-align: -1px; margin-right: 4px; background: var(--ds-card); }
+.ds-net-legend__swatch--short { border-color: var(--ds-error); }
+.ds-net-legend__swatch--root { border: 2px solid var(--ds-brand); }
+
+/* ---- sheet editor: join / crosstab blocks ---- */
+.ds-join { border: 1px solid var(--ds-line); border-radius: var(--ds-radius); padding: 8px 10px; margin-bottom: 8px; background: var(--ds-head); }
+.ds-join__head { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; }
+.ds-join__label { font-size: 12px; color: var(--ds-muted); margin: 6px 0 4px; }
+.ds-join .ds-where-row { margin-bottom: 4px; }
+/* §57.3: four lines per node need more rows on screen */
+.ds-bal .ds-sheet__grid { min-height: 520px; }
+
+/* ---- §71 memory distribution page ---- */
+.ds-memory__section { margin-bottom: 12px; }
+.ds-memory__method { margin: 0; padding-left: 18px; font-size: 12px; color: var(--ds-text2); line-height: 1.7; }
+.ds-memory .recharts-legend-item-text { color: var(--ds-text2) !important; }
+.ds-memory .ds-kpis { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+@media (max-width: 1100px) { .ds-memory .ds-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .ds-memory .ds-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

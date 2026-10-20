@@ -1,0 +1,5893 @@
+{
+ "source": "kinaxis_agent/km/claims/algo_config_knobs.json + algo_knobs_vals.json (names, kinds and value lists only)",
+ "fields": [
+  "name",
+  "family",
+  "kind",
+  "values",
+  "our_knob"
+ ],
+ "count": 633,
+ "mapped": 175,
+ "entries": [
+  {
+   "name": "PartSourceType.TransitRule",
+   "family": "lead_time",
+   "kind": "control-table-field",
+   "values": [
+    "Inclusive",
+    "Cumulative"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "PartSource.FixedLeadTime",
+   "family": "lead_time",
+   "kind": "part-field",
+   "values": null,
+   "our_knob": "PartSource.FixedLeadTime"
+  },
+  {
+   "name": "PartSource.VarLeadTime",
+   "family": "lead_time",
+   "kind": "part-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "PartSource.DockToStockLeadTime",
+   "family": "lead_time",
+   "kind": "part-field",
+   "values": null,
+   "our_knob": "PartSource.DockToStockLeadTime"
+  },
+  {
+   "name": "Source.PreShipLT",
+   "family": "lead_time",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "Source.TransitTime",
+   "family": "lead_time",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "Part.SafetyLeadTime",
+   "family": "lead_time",
+   "kind": "part-field",
+   "values": null,
+   "our_knob": "Part.SafetyLeadTime"
+  },
+  {
+   "name": "OrderPolicy.UseFixedLeadTime",
+   "family": "lead_time",
+   "kind": "control-table-field",
+   "values": [
+    "N",
+    "Y"
+   ],
+   "our_knob": "OrderPolicy.UseFixedLeadTime"
+  },
+  {
+   "name": "OrderPolicy.UseVarLeadTime",
+   "family": "lead_time",
+   "kind": "control-table-field",
+   "values": [
+    "N",
+    "Y",
+    "CRP"
+   ],
+   "our_knob": "OrderPolicy.UseVarLeadTime"
+  },
+  {
+   "name": "PartSourceType.DockToStockLeadTime",
+   "family": "lead_time",
+   "kind": "control-table-field",
+   "values": [
+    "Ignore",
+    "Use"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "PartSourceType.PreShipLeadTimeRule",
+   "family": "lead_time",
+   "kind": "control-table-field",
+   "values": [
+    "Ignore",
+    "Use"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "PartSourceType.TransitTimeRule",
+   "family": "lead_time",
+   "kind": "control-table-field",
+   "values": [
+    "Ignore",
+    "Use"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "PartType.UseSafetyLeadTime",
+   "family": "lead_time",
+   "kind": "control-table-field",
+   "values": [
+    "N",
+    "Soft",
+    "Y"
+   ],
+   "our_knob": "PartType.UseSafetyLeadTime"
+  },
+  {
+   "name": "PartType.DependentSafetyLeadTimeRule / PartType.IndependentSafetyLeadTimeRule",
+   "family": "lead_time",
+   "kind": "control-table-field",
+   "values": [
+    "FromDemandType",
+    "Ignore",
+    "Use"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "DemandType.SafetyLeadTimeRule",
+   "family": "lead_time",
+   "kind": "control-table-field",
+   "values": [
+    "Ignore",
+    "Use"
+   ],
+   "our_knob": "DemandType.SafetyLeadTimeRule"
+  },
+  {
+   "name": "OrderPriority.TwoDatePlanningRule",
+   "family": "promising",
+   "kind": "control-table-field",
+   "values": [
+    "Use",
+    "UseWithHardSafetyLeadTime",
+    "UseWithSoftSafetyLeadTime"
+   ],
+   "our_knob": "OrderPriority.TwoDatePlanningRule"
+  },
+  {
+   "name": "PartType.SafetyLeadTimeCalendarRule",
+   "family": "lead_time",
+   "kind": "control-table-field",
+   "values": [
+    "TimeUnits",
+    "Everyday"
+   ],
+   "our_knob": "PartType.SafetyLeadTimeCalendarRule"
+  },
+  {
+   "name": "PartSourceType.UseTimePhasedPartSourceLeadTime",
+   "family": "lead_time",
+   "kind": "control-table-field",
+   "values": [
+    "N",
+    "Y"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "PartSourceType.UseTimePhasedSourceLeadTime",
+   "family": "lead_time",
+   "kind": "control-table-field",
+   "values": [
+    "N",
+    "Y"
+   ],
+   "our_knob": "GlobalSetting.UseTimePhasedLeadTime"
+  },
+  {
+   "name": "SupplyStatus.LeadTimeOverride / SupplyType.LeadTimeRule",
+   "family": "lead_time",
+   "kind": "control-table-field",
+   "values": [
+    "LeadTimeOverride: Yes",
+    "LeadTimeOverride: No",
+    "LeadTimeOverride: FromOrder",
+    "LeadTimeRule: Override",
+    "LeadTimeRule: Ignore"
+   ],
+   "our_knob": "SupplyType.LeadTimeRule"
+  },
+  {
+   "name": "PartType.ProcessingRule",
+   "family": "netting",
+   "kind": "processing-rule",
+   "values": [
+    "Ignore"
+   ],
+   "our_knob": "PartType.ProcessingRule"
+  },
+  {
+   "name": "SupplyStatus.RescheduleRule",
+   "family": "netting",
+   "kind": "control-table-field",
+   "values": [
+    "FromOrder",
+    "Reschedulable",
+    "RecommendOnly",
+    "RecommendIfType",
+    "NonReschedulable",
+    "Received",
+    "Scheduled"
+   ],
+   "our_knob": "SupplyStatus.RescheduleRule"
+  },
+  {
+   "name": "SupplyType.ProcessingRule",
+   "family": "netting",
+   "kind": "control-table-field",
+   "values": [
+    "Reschedulable",
+    "RecommendOnly",
+    "NonReschedulable",
+    "Ignore",
+    "ExplodeOnly",
+    "InTransit",
+    "InTransitExact"
+   ],
+   "our_knob": "SupplyType.ProcessingRule"
+  },
+  {
+   "name": "SupplyStatus.ExpediteLimit",
+   "family": "netting",
+   "kind": "control-table-field",
+   "values": [
+    "Past",
+    "DueDate",
+    "PTFDate",
+    "RunDate"
+   ],
+   "our_knob": "SupplyStatus.ExpediteLimit"
+  },
+  {
+   "name": "OrderPolicy.OrderGenerationRule",
+   "family": "netting",
+   "kind": "control-table-field",
+   "values": [
+    "NoOrders",
+    "AnyTime",
+    "AfterRunDate",
+    "AfterPTF"
+   ],
+   "our_knob": "OrderPolicy.OrderGenerationRule"
+  },
+  {
+   "name": "OrderPolicy.PTFRule",
+   "family": "netting",
+   "kind": "control-table-field",
+   "values": [
+    "Fence",
+    "Lead",
+    "LastDueFence",
+    "LastDueFenceAll",
+    "LastDueLead",
+    "LastDueLeadAll"
+   ],
+   "our_knob": "OrderPolicy.PTFRule"
+  },
+  {
+   "name": "PartSource.PlanningTimeFence",
+   "family": "netting",
+   "kind": "part-field",
+   "values": null,
+   "our_knob": "PartSource.PlanningTimeFence"
+  },
+  {
+   "name": "PartSource.MinimumQty / MaximumQty / MultipleQty",
+   "family": "netting",
+   "kind": "part-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "OrderPolicy.MaximumUsage",
+   "family": "order_policy",
+   "kind": "control-table-field",
+   "values": [
+    "Ignore",
+    "Use",
+    "OverRideDaysSupply",
+    "Average",
+    "Kanban",
+    "CampaignPlanning"
+   ],
+   "our_knob": "OrderPolicy.MaximumUsage"
+  },
+  {
+   "name": "OrderPolicy.LotSizeLastOrder",
+   "family": "order_policy",
+   "kind": "control-table-field",
+   "values": [
+    "Y",
+    "N"
+   ],
+   "our_knob": "OrderPolicy.LotSizeLastOrder"
+  },
+  {
+   "name": "PartSource.OrderThreshold / OrderPolicy.OrderThresholdUsage",
+   "family": "order_policy",
+   "kind": "part-field",
+   "values": [
+    "Ignore",
+    "Quantity",
+    "Percent"
+   ],
+   "our_knob": "OrderPolicy.OrderThresholdUsage"
+  },
+  {
+   "name": "DaysSupplyPolicy.DaysSupplyRule",
+   "family": "order_policy",
+   "kind": "control-table-field",
+   "values": [
+    "FromDemand",
+    "FromSupply",
+    "ByPeriod",
+    "ByPeriodWithPriority",
+    "ByPeriodEnd",
+    "ByPeriodEndWithPriority",
+    "Ignore"
+   ],
+   "our_knob": "OrderPolicy.DaysSupplyRule"
+  },
+  {
+   "name": "DaysSupplyPolicy.PeriodSupplyDateRule / LongTermPeriodSupplyDateRule",
+   "family": "netting",
+   "kind": "control-table-field",
+   "values": [
+    "DueDate",
+    "DockDate"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "SourceRule.AllotmentRule",
+   "family": "netting",
+   "kind": "control-table-field",
+   "values": [
+    "Ongoing",
+    "OngoingToDate",
+    "Proportional",
+    "ProportionalLotSize"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "PartSource.Priority / PartSource.Target",
+   "family": "sourcing",
+   "kind": "part-field",
+   "values": null,
+   "our_knob": "PartSource.Priority"
+  },
+  {
+   "name": "SupplyStatus.TargetAccum / TargetAccumUsage",
+   "family": "netting",
+   "kind": "control-table-field",
+   "values": [
+    "Ignore",
+    "Order",
+    "Remaining",
+    "RemainingNoFixedLoad",
+    "AccumulationAndConstraint",
+    "ConstraintOnly"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "SafetyStockPolicy.SafetyStockRule",
+   "family": "safety_stock",
+   "kind": "control-table-field",
+   "values": [
+    "Always",
+    "Ignore",
+    "IfDemand",
+    "IfActivity",
+    "OrderPointAverage",
+    "OrderPointOver",
+    "OrderPointUnder",
+    "Soft"
+   ],
+   "our_knob": "SafetyStockPolicy.SafetyStockRule"
+  },
+  {
+   "name": "SafetyStockPolicy.SafetyStockQuantityRule",
+   "family": "safety_stock",
+   "kind": "control-table-field",
+   "values": [
+    "FixedQuantity",
+    "FractionOfDemand",
+    "PercentOfDemand",
+    "RangeOfCoverage",
+    "RangeOfCoverageLeadTime",
+    "TimePhasedQuantity",
+    "TimePhasedQuantityToLatest",
+    "TimePhasedRangeOfCoverage",
+    "TimePhasedSafetyDaysMaximum",
+    "TimePhasedSafetyDaysTotal"
+   ],
+   "our_knob": "SafetyStockPolicy.SafetyStockQuantityRule"
+  },
+  {
+   "name": "SafetyStockPolicy.SafetyStockDateRule",
+   "family": "safety_stock",
+   "kind": "control-table-field",
+   "values": [
+    "Past",
+    "RunDate",
+    "LeadTime",
+    "FirstDemand",
+    "FirstDemandOrLeadTime",
+    "FirstDemandOrRunDate",
+    "FirstDemandOrPast",
+    "LeadTimeReportUnplanned"
+   ],
+   "our_knob": "SafetyStockPolicy.SafetyStockDateRule"
+  },
+  {
+   "name": "OrderPolicy.YieldUsage",
+   "family": "netting",
+   "kind": "control-table-field",
+   "values": [
+    "Ignore",
+    "YieldFraction",
+    "YieldPercent",
+    "ScrapFraction",
+    "ScrapPercent",
+    "ScrapPiece",
+    "InflationFraction",
+    "InflationPercent"
+   ],
+   "our_knob": "OrderPolicy.YieldUsage"
+  },
+  {
+   "name": "PartType.DependentDemandUsage",
+   "family": "netting",
+   "kind": "control-table-field",
+   "values": [
+    "BlowThrough",
+    "Net",
+    "NetIfInventory",
+    "NetIfActive",
+    "DoNotGenerate",
+    "Ignore"
+   ],
+   "our_knob": "PartType.DependentDemandUsage"
+  },
+  {
+   "name": "BOMType.ScrapRule / BillOfMaterial.Scrap",
+   "family": "netting",
+   "kind": "bom-field",
+   "values": [
+    "Ignore",
+    "YieldFraction",
+    "YieldPercent",
+    "ScrapFraction",
+    "ScrapPercent",
+    "InflationFraction",
+    "InflationPercent"
+   ],
+   "our_knob": "BillOfMaterial.Scrap"
+  },
+  {
+   "name": "BOMType.ExplodeNegatives",
+   "family": "coproducts",
+   "kind": "bom-field",
+   "values": [
+    "Y",
+    "N"
+   ],
+   "our_knob": "BOMType.ExplodeNegatives"
+  },
+  {
+   "name": "DemandType.PlanningRule",
+   "family": "netting",
+   "kind": "control-table-field",
+   "values": [
+    "Full",
+    "Partial"
+   ],
+   "our_knob": "DemandType.PlanningRule"
+  },
+  {
+   "name": "OnHandType.ProcessingRule",
+   "family": "netting",
+   "kind": "processing-rule",
+   "values": [
+    "Nettable",
+    "NonNettable"
+   ],
+   "our_knob": "ProductGroup.OnhandTypes"
+  },
+  {
+   "name": "PartSource.TaktTime",
+   "family": "netting",
+   "kind": "part-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "MaximumPlannedOrdersPerPeriod (Global Settings > Analytics > Maximum planned orders)",
+   "family": "netting",
+   "kind": "global-setting",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "PartType.ProcessingRule",
+   "family": "netting",
+   "kind": "control-table-field",
+   "values": [
+    "Ignore"
+   ],
+   "our_knob": "PartType.ProcessingRule"
+  },
+  {
+   "name": "DemandType.ProcessingRule",
+   "family": "mps_consumption",
+   "kind": "control-table-field",
+   "values": [
+    "SalesForecast",
+    "SalesActual",
+    "Regular",
+    "Ignore",
+    "ProductionForecast",
+    "FromPart"
+   ],
+   "our_knob": "DemandType.ProcessingRule"
+  },
+  {
+   "name": "DemandType.SpreadRule",
+   "family": "mps_consumption",
+   "kind": "control-table-field",
+   "values": [
+    "None",
+    "Spread",
+    "TimeWeightedSpread"
+   ],
+   "our_knob": "DemandType.SpreadRule"
+  },
+  {
+   "name": "DemandType.SpreadProfile",
+   "family": "mps_consumption",
+   "kind": "control-table-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "PartCustomer.SpreadRuleOverride / PartCustomer.SpreadProfile",
+   "family": "mps_consumption",
+   "kind": "other",
+   "values": [
+    "FromDemandType",
+    "None",
+    "Spread",
+    "TimeWeightedSpread"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "PlanningCalendars.ForecastCalendar / SecondCalendar / IntermediateSpreadCalendar / ForecastTimeUnits",
+   "family": "mps_consumption",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "Part.SpreadForecastInterval / Part.IntermediateSpreadForecastInterval",
+   "family": "mps_consumption",
+   "kind": "part-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "Part.MinimumSpreadQuantity / SpreadProfile.SpreadLoadOption",
+   "family": "mps_consumption",
+   "kind": "part-field",
+   "values": [
+    "FrontLoad",
+    "BackLoad"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "Part.DemandTimeFence / PlanningCalendars.TimeFenceCalendar",
+   "family": "mps_consumption",
+   "kind": "part-field",
+   "values": null,
+   "our_knob": "Part.DemandTimeFence"
+  },
+  {
+   "name": "PartType.DTFRule",
+   "family": "mps_consumption",
+   "kind": "control-table-field",
+   "values": [
+    "ForecastDate",
+    "ForecastInterval"
+   ],
+   "our_knob": "PartType.DTFRule"
+  },
+  {
+   "name": "Part.BeforeForecastInterval / Part.AfterForecastInterval",
+   "family": "mps_consumption",
+   "kind": "part-field",
+   "values": null,
+   "our_knob": "Part.BeforeForecastInterval"
+  },
+  {
+   "name": "PartType.ForecastConsumptionCalendar",
+   "family": "mps_consumption",
+   "kind": "control-table-field",
+   "values": [
+    "ForecastCalendar",
+    "SecondCalendar"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "PartType.ForecastConsumptionDateRule / DemandStatus.ForecastConsumptionDateRule",
+   "family": "mps_consumption",
+   "kind": "control-table-field",
+   "values": [
+    "DueDate",
+    "DataDate",
+    "FromPartType",
+    "RequestDate",
+    "RequestOrDataDate"
+   ],
+   "our_knob": "PartType.ForecastConsumptionDateRule"
+  },
+  {
+   "name": "DemandStatus.ForecastConsumptionOverride",
+   "family": "mps_consumption",
+   "kind": "control-table-field",
+   "values": [
+    "Normal",
+    "DoNotConsume"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "PartType.SalesActualConsumptionOrder",
+   "family": "mps_consumption",
+   "kind": "control-table-field",
+   "values": [
+    "ByDueDate",
+    "ByPriority"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "PartType.ForecastConsumptionOrder",
+   "family": "mps_consumption",
+   "kind": "control-table-field",
+   "values": [
+    "Normal",
+    "NormalNested",
+    "Forward",
+    "Backward",
+    "AlternatingForward",
+    "AlternatingBackward"
+   ],
+   "our_knob": "PartType.ForecastConsumptionOrder"
+  },
+  {
+   "name": "PartType.ForecastCrossConsumptionRule",
+   "family": "mps_consumption",
+   "kind": "control-table-field",
+   "values": [
+    "None",
+    "GlobalSubstitutes"
+   ],
+   "our_knob": "PartType.ForecastCrossConsumptionRule"
+  },
+  {
+   "name": "BillOfMaterial.OptionRatio / Type.RatioRule / QuantityPer / Type.MPSConfigDemandSource",
+   "family": "netting",
+   "kind": "bom-field",
+   "values": [
+    "Fraction",
+    "Percent",
+    "Ignore",
+    "Y",
+    "N"
+   ],
+   "our_knob": "BOMType.RatioRule"
+  },
+  {
+   "name": "SupplyType.AllocationDemandType / SupplyType.AllocationForecastRule / PartType.DependentDemandForecastConsumption",
+   "family": "mps_consumption",
+   "kind": "control-table-field",
+   "values": [
+    "Y",
+    "N"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "Part.MUEPoolNettingType.PoolRule / Part.MUEPoolNettingType.PoolFlowToCommon / DemandOrder.Pool / Part.PlanningCalendars.CommonPool",
+   "family": "mps_consumption",
+   "kind": "control-table-field",
+   "values": [
+    "Ignore",
+    "Net",
+    "Optional",
+    "Forecast",
+    "ForecastOptional",
+    "Forecast",
+    "Ignore"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "ConstraintType.ProcessingRule",
+   "family": "capacity",
+   "kind": "control-table-field",
+   "values": [
+    "Constrained",
+    "CumMax",
+    "LoadOnly",
+    "PlanningOnly",
+    "Unconstrained",
+    "UnconstrainedPlan"
+   ],
+   "our_knob": "ConstraintType.ProcessingRule"
+  },
+  {
+   "name": "ProductionWheel.EffectiveInDate / EffectiveOutDate / Calendar / CalendarInterval",
+   "family": "scheduling",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "ProductionWheel.Priority / ProductionWheel.Name",
+   "family": "scheduling",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "ProductionWheelConstraint.MinimumConstraintConsumption",
+   "family": "scheduling",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "ProductionGroup.MaximumConstraintConsumption",
+   "family": "scheduling",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "ProductionGroup.MinorChangeover / MajorSetup / MajorCleanup",
+   "family": "scheduling",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "OverrideMajorChangeover table",
+   "family": "scheduling",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "ProductionWheelType.UnusedConstraintRule",
+   "family": "scheduling",
+   "kind": "control-table-field",
+   "values": [
+    "SatisfyFutureSupply",
+    "Ignore"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "ProductionWheelType.UnsatisfiedSupplyRule",
+   "family": "scheduling",
+   "kind": "control-table-field",
+   "values": [
+    "Defer",
+    "Ignore"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "PartSource.ProductionRecurrence / Segment.Recurrence / ProductionRecurrence.Recurrence / ProductionRecurrence.Offset",
+   "family": "scheduling",
+   "kind": "part-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "PartSource.AbsolutePrePlanLimit / PartSource.PrePlanLimit",
+   "family": "scheduling",
+   "kind": "part-field",
+   "values": [
+    ">0",
+    "0",
+    "<0"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "Constraint preplanning (Global Settings, Analytics category)",
+   "family": "scheduling",
+   "kind": "global-setting",
+   "values": [
+    "Yes",
+    "No"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "SourceProductionWheel.DeferralRule",
+   "family": "scheduling",
+   "kind": "other",
+   "values": [
+    "Normal",
+    "Flexible"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "SupplyStatus.RescheduleRule / ScheduledReceipt.StartDate / SupplyStatus.IgnoreStartDate",
+   "family": "scheduling",
+   "kind": "control-table-field",
+   "values": [
+    "FromOrder",
+    "Scheduled",
+    "NonReschedulable",
+    "Reschedulable",
+    "Received",
+    "RecommendOnly"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "PartSourceType.ConstraintDateRule",
+   "family": "scheduling",
+   "kind": "control-table-field",
+   "values": [
+    "Ship",
+    "ShipExtend",
+    "DuringLeadTime",
+    "StartExtend"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "SupplyStatus.AvailableDateLimit = PTF / OrderPolicy.OrderGenerationRule = AfterPTF / PartSourceType.PlannedOrderSupplyStatus.AvailableDateLimit = PTF",
+   "family": "scheduling",
+   "kind": "control-table-field",
+   "values": [
+    "CalcStart",
+    "Now",
+    "Due",
+    "CalcRequestStart",
+    "PTF"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "OrderPolicy.MinimumUsage",
+   "family": "order_policy",
+   "kind": "control-table-field",
+   "values": [
+    "Ignore",
+    "Use",
+    "RoundMult"
+   ],
+   "our_knob": "OrderPolicy.MinimumUsage"
+  },
+  {
+   "name": "SupplyStatus.SplitLateSupply",
+   "family": "capacity",
+   "kind": "control-table-field",
+   "values": [
+    "Y",
+    "N"
+   ],
+   "our_knob": "SupplyStatus.SplitLateSupply"
+  },
+  {
+   "name": "OrderPolicy.MaximumUsage = CampaignPlanning",
+   "family": "scheduling",
+   "kind": "control-table-field",
+   "values": [
+    "CampaignPlanning",
+    "Use",
+    "Average",
+    "Kanban"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "PartSource.MultipleQty",
+   "family": "order_policy",
+   "kind": "part-field",
+   "values": null,
+   "our_knob": "PartSource.MultipleQty"
+  },
+  {
+   "name": "PartSource.MinimumQty",
+   "family": "order_policy",
+   "kind": "part-field",
+   "values": null,
+   "our_knob": "PartSource.MinimumQty"
+  },
+  {
+   "name": "PartSource.MaximumQty",
+   "family": "order_policy",
+   "kind": "part-field",
+   "values": null,
+   "our_knob": "PartSource.MaximumQty"
+  },
+  {
+   "name": "SourceConstraint.ConstraintFactor",
+   "family": "scheduling",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "SourceConstraint.CampaignFixedConstraintFactor",
+   "family": "scheduling",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "SourceConstraint.FixedConstraintFactor",
+   "family": "scheduling",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "SupplyOrder.CampaignIndex / ScheduledReceipt.Line",
+   "family": "scheduling",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "MaxBatchCountPerCampaign (Processing Rules configuration record)",
+   "family": "scheduling",
+   "kind": "processing-rule",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "OrderPolicy.LotSizeLastOrder",
+   "family": "order_policy",
+   "kind": "control-table-field",
+   "values": [
+    "Y",
+    "N"
+   ],
+   "our_knob": "OrderPolicy.LotSizeLastOrder"
+  },
+  {
+   "name": "ConstraintType.FillSchedule",
+   "family": "scheduling",
+   "kind": "control-table-field",
+   "values": [
+    "Y",
+    "N"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "IndependentDemand.RequestDate / IndependentDemand.DueDate",
+   "family": "promising",
+   "kind": "other",
+   "values": null,
+   "our_knob": "IndependentDemand.RequestDate"
+  },
+  {
+   "name": "OrderPriority.TwoDatePlanningRule",
+   "family": "promising",
+   "kind": "control-table-field",
+   "values": [
+    "Use",
+    "UseWithHardSafetyLeadTime",
+    "UseWithSoftSafetyLeadTime"
+   ],
+   "our_knob": "OrderPriority.TwoDatePlanningRule"
+  },
+  {
+   "name": "OrderPriority.TwoDatePlanningRule = UseWithHardSafetyLeadTime / UseWithSoftSafetyLeadTime",
+   "family": "promising",
+   "kind": "control-table-field",
+   "values": [
+    "UseWithHardSafetyLeadTime",
+    "UseWithSoftSafetyLeadTime"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "SupplyStatus.AvailableDateLimit = CalcRequestStart",
+   "family": "promising",
+   "kind": "control-table-field",
+   "values": [
+    "CalcRequestStart",
+    "CalcStart",
+    "Due",
+    "Now"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "PartSource.Type.PlannedOrderSupplyStatus.AvailableDateLimit = CalcRequestStart",
+   "family": "promising",
+   "kind": "control-table-field",
+   "values": [
+    "CalcRequestStart",
+    "CalcStart",
+    "Due",
+    "Now"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "PartType.ATPCTPRule",
+   "family": "promising",
+   "kind": "control-table-field",
+   "values": [
+    "Earliest",
+    "Latest"
+   ],
+   "our_knob": "PartType.ATPCTPRule"
+  },
+  {
+   "name": "Safety lead time on Part or SafetyLeadTimeProfile tables",
+   "family": "promising",
+   "kind": "part-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "PartType.CommitLevel = High or MediumExplodePriority",
+   "family": "promising",
+   "kind": "control-table-field",
+   "values": [
+    "High",
+    "MediumExplodePriority"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "DemandStatus.ForecastConsumptionDateRule = RequestDate",
+   "family": "promising",
+   "kind": "control-table-field",
+   "values": [
+    "FromPartType",
+    "DueDate",
+    "DataDate",
+    "RequestDate",
+    "RequestOrDataDate"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "PartType.ExpiryRule",
+   "family": "expiry",
+   "kind": "control-table-field",
+   "values": [
+    "Ignore",
+    "Self",
+    "SelfReset",
+    "Dependent",
+    "DependentStart",
+    "DependentLimit"
+   ],
+   "our_knob": "PartType.ExpiryRule"
+  },
+  {
+   "name": "OrderPriority.AllocationRule (EqualShare / FairShare)",
+   "family": "priority_allocation",
+   "kind": "control-table-field",
+   "values": [
+    "FirstComeFirstServed",
+    "FairShare",
+    "EqualShare"
+   ],
+   "our_knob": "OrderPriority.AllocationRule"
+  },
+  {
+   "name": "OrderPriority.ConstraintAllocationRule = FairShare",
+   "family": "capacity",
+   "kind": "control-table-field",
+   "values": [
+    "FairShare",
+    "FirstComeFirstServed"
+   ],
+   "our_knob": "OrderPriority.ConstraintAllocationRule"
+  },
+  {
+   "name": "PartType.FeatureBOMRule",
+   "family": "promising",
+   "kind": "control-table-field",
+   "values": [
+    "HighVolume",
+    "Ignore",
+    "Normal"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "OrderPriority.SchedulePriority",
+   "family": "scheduling",
+   "kind": "control-table-field",
+   "values": null,
+   "our_knob": "OrderPriority.SchedulePriority"
+  },
+  {
+   "name": "PartType.ATPCTPRule",
+   "family": "promising",
+   "kind": "control-table-field",
+   "values": [
+    "Earliest",
+    "Latest"
+   ],
+   "our_knob": "PartType.ATPCTPRule"
+  },
+  {
+   "name": "OrderPriority.AllocationType",
+   "family": "priority_allocation",
+   "kind": "control-table-field",
+   "values": [
+    "FirstComeFirstServed",
+    "FairShare",
+    "EqualShare"
+   ],
+   "our_knob": "OrderPriority.AllocationType"
+  },
+  {
+   "name": "PlanningCalendars.AllocationCalendar",
+   "family": "priority_allocation",
+   "kind": "control-table-field",
+   "values": null,
+   "our_knob": "GlobalSetting.AllocationBucket"
+  },
+  {
+   "name": "PartType.SupplyShareRule",
+   "family": "priority_allocation",
+   "kind": "control-table-field",
+   "values": [
+    "Use",
+    "Ignore",
+    "WithinFence"
+   ],
+   "our_knob": "PartType.SupplyShareRule"
+  },
+  {
+   "name": "Part.SupplyShareFence",
+   "family": "priority_allocation",
+   "kind": "part-field",
+   "values": null,
+   "our_knob": "Part.SupplyShareFence"
+  },
+  {
+   "name": "PartType.SupplyAllocationRule",
+   "family": "promising",
+   "kind": "control-table-field",
+   "values": [
+    "ByAvailable",
+    "ByMRPPlan"
+   ],
+   "our_knob": "PartType.SupplyAllocationRule"
+  },
+  {
+   "name": "Part.AllocationMultiple",
+   "family": "priority_allocation",
+   "kind": "part-field",
+   "values": null,
+   "our_knob": "Part.AllocationMultiple"
+  },
+  {
+   "name": "PartType.OnTimeAllocationRule",
+   "family": "promising",
+   "kind": "control-table-field",
+   "values": [
+    "Normal",
+    "ImproveWithTolerance"
+   ],
+   "our_knob": "PartType.OnTimeAllocationRule"
+  },
+  {
+   "name": "Part.UnsatisfiedDemandTolerance",
+   "family": "promising",
+   "kind": "part-field",
+   "values": null,
+   "our_knob": "Part.UnsatisfiedDemandTolerance"
+  },
+  {
+   "name": "PlanningCalendars.ForecastCalendar",
+   "family": "promising",
+   "kind": "control-table-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "Part.IncrementalRule (IncrementalRule.ProcessingRule)",
+   "family": "promising",
+   "kind": "processing-rule",
+   "values": [
+    "On",
+    "Off"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "SupplyStatus.IncrementalSplit",
+   "family": "promising",
+   "kind": "control-table-field",
+   "values": [
+    "FromPart",
+    "Off"
+   ],
+   "our_knob": "SupplyStatus.IncrementalSplit"
+  },
+  {
+   "name": "SupplyStatus.AvailableDateLimit",
+   "family": "promising",
+   "kind": "control-table-field",
+   "values": [
+    "Now",
+    "CalcRequestStart",
+    "CalcStart",
+    "Due",
+    "PTF"
+   ],
+   "our_knob": "SupplyStatus.AvailableDateLimit"
+  },
+  {
+   "name": "PartSourceType.ConstraintMultipleRule",
+   "family": "promising",
+   "kind": "control-table-field",
+   "values": [
+    "Ignore",
+    "Use",
+    "MultiplePeriods"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "PartSourceType.ConstraintMinimumRule",
+   "family": "promising",
+   "kind": "control-table-field",
+   "values": [
+    "Ignore",
+    "Use",
+    "MultiplePeriods"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "SupplyStatus.RescheduleRule",
+   "family": "netting",
+   "kind": "control-table-field",
+   "values": [
+    "FromOrder",
+    "Reschedulable",
+    "RecommendOnly",
+    "RecommendIfType",
+    "NonReschedulable",
+    "Received",
+    "Scheduled"
+   ],
+   "our_knob": "SupplyStatus.RescheduleRule"
+  },
+  {
+   "name": "PartSource.OrderPolicy.OrderGenerationRule",
+   "family": "promising",
+   "kind": "control-table-field",
+   "values": [
+    "AnyTime",
+    "NoOrders",
+    "AfterRunDate",
+    "AfterPTF"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "Part.AvailableRule.ProcessingRule (or Part.Type.AvailableRule) = Ignore",
+   "family": "promising",
+   "kind": "processing-rule",
+   "values": [
+    "FromType",
+    "Ignore",
+    "Normal"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "RR_Analytics_Activity_IncludeInactiveIDs / RR_Analytics_Activity_IncludeInactiveSRs / RR_Analytics_Activity_IncludeInactiveOHs",
+   "family": "promising",
+   "kind": "workbook-parameter",
+   "values": [
+    "false",
+    "true"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "RR_Analytics_Activity_DuplicateSRs / RR_Analytics_Activity_DuplicateCPOs / RR_Analytics_Activity_DuplicateIDs / RR_Analytics_Activity_DuplicateDDs",
+   "family": "promising",
+   "kind": "workbook-parameter",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "PartType.FeatureBOMRule",
+   "family": "pegging",
+   "kind": "control-table-field",
+   "values": [
+    "HighVolume",
+    "Ignore",
+    "Normal"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "Allocation.TotalQuantity",
+   "family": "pegging",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "ScheduledReceipt.TotalQuantity",
+   "family": "pegging",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "RR_Analytics_WhereConsumed_BeginDate",
+   "family": "pegging",
+   "kind": "workbook-parameter",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "RR_Analytics_WhereConsumed_EndDate",
+   "family": "pegging",
+   "kind": "workbook-parameter",
+   "values": null,
+   "our_knob": "GlobalSetting.PeggingHorizonDays"
+  },
+  {
+   "name": "RR_Analytics_WhereConsumedForForecast_BeginDate",
+   "family": "pegging",
+   "kind": "workbook-parameter",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "RR_Analytics_WhereConsumedForForecast_EndDate",
+   "family": "pegging",
+   "kind": "workbook-parameter",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "RR_Analytics_WhereConsumedForSupply_BeginDate",
+   "family": "pegging",
+   "kind": "workbook-parameter",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "RR_Analytics_WhereConsumedForSupply_EndDate",
+   "family": "pegging",
+   "kind": "workbook-parameter",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "RR_Analytics_WhereConsumedHighVolume_BeginDate",
+   "family": "pegging",
+   "kind": "workbook-parameter",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "RR_Analytics_WhereConsumedHighVolume_EndDate",
+   "family": "pegging",
+   "kind": "workbook-parameter",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "RR_Analytics_WhereConsumedForSupply_MaxLevel",
+   "family": "pegging",
+   "kind": "workbook-parameter",
+   "values": null,
+   "our_knob": "GlobalSetting.PeggingDepth"
+  },
+  {
+   "name": "OrderPriority.PlanningPriority (with OrderPriority.Value)",
+   "family": "priority_allocation",
+   "kind": "control-table-field",
+   "values": null,
+   "our_knob": "OrderPriority.PlanningPriority"
+  },
+  {
+   "name": "PartType.CommitLevel",
+   "family": "priority_allocation",
+   "kind": "control-table-field",
+   "values": [
+    "High",
+    "MediumExplodePriority",
+    "Medium",
+    "Low"
+   ],
+   "our_knob": "PartType.CommitLevel"
+  },
+  {
+   "name": "PartType.DefaultPriority",
+   "family": "priority_allocation",
+   "kind": "control-table-field",
+   "values": null,
+   "our_knob": "PartType.DefaultPriority"
+  },
+  {
+   "name": "OrderPriority.PeriodEffective",
+   "family": "priority_allocation",
+   "kind": "control-table-field",
+   "values": [
+    "Y",
+    "N"
+   ],
+   "our_knob": "OrderPriority.PeriodEffective"
+  },
+  {
+   "name": "PlanningCalendars.AllocationCalendar",
+   "family": "priority_allocation",
+   "kind": "control-table-field",
+   "values": null,
+   "our_knob": "GlobalSetting.AllocationBucket"
+  },
+  {
+   "name": "OrderPriority.MaintainCommitments",
+   "family": "priority_allocation",
+   "kind": "control-table-field",
+   "values": [
+    "Y",
+    "N"
+   ],
+   "our_knob": "OrderPriority.MaintainCommitments"
+  },
+  {
+   "name": "IndependentDemand.OrderPriority / ScheduledReceipt.OrderPriority",
+   "family": "priority_allocation",
+   "kind": "other",
+   "values": null,
+   "our_knob": "IndependentDemand.OrderPriority"
+  },
+  {
+   "name": "IndependentDemand.TransactionSequence / ScheduledReceipt.TransactionSequence",
+   "family": "priority_allocation",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "TransactionSequenceEnabled",
+   "family": "priority_allocation",
+   "kind": "global-setting",
+   "values": [
+    "No",
+    "Yes"
+   ],
+   "our_knob": "GlobalSetting.TransactionSequenceEnabled"
+  },
+  {
+   "name": "DemandType.AllotmentOrder",
+   "family": "priority_allocation",
+   "kind": "control-table-field",
+   "values": null,
+   "our_knob": "DemandType.AllotmentOrder"
+  },
+  {
+   "name": "SafetyStockPolicy.DemandTransformationRule",
+   "family": "safety_stock",
+   "kind": "control-table-field",
+   "values": [
+    "Ignore",
+    "FirstInFirstOut"
+   ],
+   "our_knob": "SafetyStockPolicy.DemandTransformationRule"
+  },
+  {
+   "name": "SupplyStatus.DemandTransformationRule",
+   "family": "priority_allocation",
+   "kind": "control-table-field",
+   "values": [
+    "Ignore",
+    "Respect"
+   ],
+   "our_knob": "SupplyStatus.DemandTransformationRule"
+  },
+  {
+   "name": "SafetyStockPolicy.CTPHoldRule",
+   "family": "safety_stock",
+   "kind": "control-table-field",
+   "values": [
+    "Ignore",
+    "Use"
+   ],
+   "our_knob": "SafetyStockPolicy.CTPHoldRule"
+  },
+  {
+   "name": "TimePhasedSafety.OrderPriority",
+   "family": "priority_allocation",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "SafetyStockQuantityRule",
+   "family": "priority_allocation",
+   "kind": "control-table-field",
+   "values": [
+    "FixedQuantity",
+    "TimePhasedQuantity",
+    "TimePhasedQuantityToLatest",
+    "TimePhasedSafetyDaysMaximum",
+    "TimePhasedSafetyDaysTotal",
+    "PercentOfDemand",
+    "FractionOfDemand",
+    "RangeOfCoverage",
+    "RangeOfCoverageLeadTime",
+    "TimePhasedRangeOfCoverage"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "SupplyStatus.PrioritySource",
+   "family": "priority_allocation",
+   "kind": "control-table-field",
+   "values": [
+    "FromInput",
+    "Highest",
+    "Average",
+    "WeightedAverage"
+   ],
+   "our_knob": "SupplyStatus.PrioritySource"
+  },
+  {
+   "name": "PartType.UseDaysSupply / PartType.UseDaysSupplyRule",
+   "family": "priority_allocation",
+   "kind": "control-table-field",
+   "values": [
+    "Y",
+    "N"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "SupplyStatus.AllowLatePlan",
+   "family": "capacity",
+   "kind": "control-table-field",
+   "values": [
+    "Y",
+    "N"
+   ],
+   "our_knob": "SupplyStatus.AllowLatePlan"
+  },
+  {
+   "name": "SupplyType.CapacityProcessingRule",
+   "family": "capacity",
+   "kind": "control-table-field",
+   "values": [
+    "Forward",
+    "Backward",
+    "Ignore"
+   ],
+   "our_knob": "SupplyType.CapacityProcessingRule"
+  },
+  {
+   "name": "PartSourceType.PlannedOrderSupplyType",
+   "family": "capacity",
+   "kind": "control-table-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "OrderPolicy.UseVarLeadTime",
+   "family": "lead_time",
+   "kind": "control-table-field",
+   "values": [
+    "N",
+    "Y",
+    "CRP"
+   ],
+   "our_knob": "OrderPolicy.UseVarLeadTime"
+  },
+  {
+   "name": "PartSource.CRPFloatBefore / PartSource.CRPFloatAfter",
+   "family": "capacity",
+   "kind": "part-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "PartSourceType.TransitRule",
+   "family": "capacity",
+   "kind": "control-table-field",
+   "values": [
+    "Inclusive",
+    "Cumulative"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "CRPOperation.SetUpHours / RunTime / RunTimeUOM / TearDownTime",
+   "family": "capacity",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "CRPOperation.QueueTimeOverride / WaitTimeOverride",
+   "family": "capacity",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "CRPOperation.TransitTime + OperationType.TransitTimeProcessingRule / OperationType.TransitTimeSequenceRule",
+   "family": "capacity",
+   "kind": "processing-rule",
+   "values": [
+    "AfterOperation",
+    "BeforeOperation"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "OperationSequenceType.ProcessingRule",
+   "family": "capacity",
+   "kind": "processing-rule",
+   "values": [
+    "Standard",
+    "Parallel"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "OperationSequenceType.AlignmentRule",
+   "family": "capacity",
+   "kind": "control-table-field",
+   "values": [
+    "Earliest",
+    "Latest"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "OperationSequence.BranchOperation / ReturnOperation",
+   "family": "capacity",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "CRPOperation.Number",
+   "family": "capacity",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "CRPOperation.MaximumResources",
+   "family": "capacity",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "CRPOperation.BatchQuantity",
+   "family": "capacity",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "OperationType.BatchQuantityRule",
+   "family": "capacity",
+   "kind": "control-table-field",
+   "values": [
+    "UseZero",
+    "IgnoreZero"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "BillOfMaterial.Operation",
+   "family": "capacity",
+   "kind": "bom-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "Capacity table (HoursPerDay, NumberOfResources, Efficiency, Utilization, EffectiveInDate)",
+   "family": "capacity",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "CapacityOverride table (per DayOfWeek, Index)",
+   "family": "capacity",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "OrderPolicy.MaximumUsage = Kanban",
+   "family": "order_policy",
+   "kind": "control-table-field",
+   "values": [
+    "Kanban"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "SourceKanban.BinQty",
+   "family": "order_policy",
+   "kind": "other",
+   "values": null,
+   "our_knob": "PartSource.KanbanBinQty"
+  },
+  {
+   "name": "SourceKanban.Bins",
+   "family": "order_policy",
+   "kind": "other",
+   "values": null,
+   "our_knob": "PartSource.KanbanBins"
+  },
+  {
+   "name": "Time-phased kanban parameters via new PartSource + SourceKanban records",
+   "family": "order_policy",
+   "kind": "processing-rule",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "PartSource.OrderPolicy.PTFRule (LastDueLead or LastDueFence)",
+   "family": "order_policy",
+   "kind": "control-table-field",
+   "values": [
+    "LastDueLead",
+    "LastDueFence"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "Status.AvailableDateLimit = CalcStart",
+   "family": "order_policy",
+   "kind": "control-table-field",
+   "values": [
+    "CalcStart"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "SafetyStockPolicy.SafetyStockRule (OverPointOver / OverPointUnder / OverPointAverage)",
+   "family": "order_policy",
+   "kind": "control-table-field",
+   "values": [
+    "OverPointOver",
+    "OverPointUnder",
+    "OverPointAverage"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "Part.Type.CommitLevel",
+   "family": "order_policy",
+   "kind": "control-table-field",
+   "values": [
+    "Low"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "Kanban Manager workbook",
+   "family": "order_policy",
+   "kind": "workbook-parameter",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "ConstraintType.ProcessingRule",
+   "family": "capacity",
+   "kind": "processing-rule",
+   "values": [
+    "Constrained",
+    "CumMax",
+    "LoadOnly",
+    "PlanningOnly",
+    "Unconstrained",
+    "UnconstrainedPlan"
+   ],
+   "our_knob": "ConstraintType.ProcessingRule"
+  },
+  {
+   "name": "PartSourceType.ConstraintDateRule",
+   "family": "capacity",
+   "kind": "control-table-field",
+   "values": [
+    "Ship",
+    "ShipExtend",
+    "DuringLeadTime",
+    "StartExtend"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "SourceConstraint.ConstraintFactor / SourceConstraint.FixedConstraintFactor",
+   "family": "capacity",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "ConstraintAvailable.Rate (+ EffectiveInDate / EffectiveOutDate, ConstraintType.EffectivityRule)",
+   "family": "capacity",
+   "kind": "other",
+   "values": [
+    "InclusiveExclusive",
+    "Always",
+    "Exclusive",
+    "Inclusive",
+    "Never"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "Constraint.Calendar",
+   "family": "capacity",
+   "kind": "other",
+   "values": null,
+   "our_knob": "Constraint.Calendar"
+  },
+  {
+   "name": "Constraint.CumulativeMax",
+   "family": "capacity",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "PartSource.PrePlanLimit / PartSource.AbsolutePrePlanLimit",
+   "family": "capacity",
+   "kind": "part-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "Global setting: Constraint preplanning (Administration > Global Settings > Analytics)",
+   "family": "capacity",
+   "kind": "global-setting",
+   "values": [
+    "No",
+    "Yes"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "PartSourceType.PrePlanRule",
+   "family": "capacity",
+   "kind": "control-table-field",
+   "values": [
+    "Normal",
+    "JustInTime"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "ConstraintType.SchedulingRule",
+   "family": "capacity",
+   "kind": "control-table-field",
+   "values": [
+    "Normal",
+    "BackloadOnly"
+   ],
+   "our_knob": "ConstraintType.SchedulingRule"
+  },
+  {
+   "name": "ConstraintType.FillSchedule",
+   "family": "capacity",
+   "kind": "control-table-field",
+   "values": [
+    "Y",
+    "N"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "SupplyStatus.AllowLatePlan",
+   "family": "capacity",
+   "kind": "control-table-field",
+   "values": [
+    "Y",
+    "N"
+   ],
+   "our_knob": "SupplyStatus.AllowLatePlan"
+  },
+  {
+   "name": "SupplyStatus.SplitLateSupply",
+   "family": "capacity",
+   "kind": "control-table-field",
+   "values": [
+    "Y",
+    "N"
+   ],
+   "our_knob": "SupplyStatus.SplitLateSupply"
+  },
+  {
+   "name": "SupplyStatus.AvailableDateLimit",
+   "family": "promising",
+   "kind": "control-table-field",
+   "values": [
+    "Now",
+    "CalcRequestStart",
+    "CalcStart",
+    "Due",
+    "PTF"
+   ],
+   "our_knob": "SupplyStatus.AvailableDateLimit"
+  },
+  {
+   "name": "OrderPriority.PlanningPriority / OrderPriority.MaintainCommitments / PartType.CommitLevel",
+   "family": "capacity",
+   "kind": "control-table-field",
+   "values": [
+    "High",
+    "MediumExplodePriority",
+    "Medium",
+    "Low"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "OrderPriority.SchedulePriority",
+   "family": "scheduling",
+   "kind": "control-table-field",
+   "values": null,
+   "our_knob": "OrderPriority.SchedulePriority"
+  },
+  {
+   "name": "OrderPriority.ConstraintAllocationRule / ConstraintAllocationCalendar + PartType.ConstraintShareRule / Part.ConstraintShareFence",
+   "family": "capacity",
+   "kind": "control-table-field",
+   "values": [
+    "FirstComeFirstServed",
+    "FairShare",
+    "Use",
+    "Ignore",
+    "WithinFence"
+   ],
+   "our_knob": "PartType.ConstraintShareRule"
+  },
+  {
+   "name": "PartSourceType.ConstraintOffsetRule + SourceConstraint.ConstraintOffset",
+   "family": "capacity",
+   "kind": "control-table-field",
+   "values": [
+    "Ignore",
+    "ApplyToStart"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "SupplyType.ProcessingRule / SupplyStatus.RescheduleRule / SupplyStatus.ConstraintRule",
+   "family": "capacity",
+   "kind": "processing-rule",
+   "values": [
+    "Reschedulable",
+    "NonReschedulable",
+    "RecommendOnly",
+    "ExplodeOnly",
+    "Ignore",
+    "InTransit",
+    "InTransitExact"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "PartSourceType.ConstraintMultipleRule / PartSourceType.ConstraintMinimumRule",
+   "family": "capacity",
+   "kind": "control-table-field",
+   "values": [
+    "Ignore",
+    "Use",
+    "MultiplePeriods"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "AlternatePart.PrimaryPart",
+   "family": "substitution",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "AlternatePart.SubstitutePart",
+   "family": "substitution",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "BaseKey",
+   "family": "substitution",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "OrderPolicy.OrderGenerationRule (NoOrders)",
+   "family": "substitution",
+   "kind": "control-table-field",
+   "values": [
+    "NoOrders",
+    "AnyTime",
+    "AfterRunDate",
+    "AfterPTF"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "primary part's processing rules, planning calendars, and forecast calendars",
+   "family": "substitution",
+   "kind": "processing-rule",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "ReferencePart table",
+   "family": "substitution",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "Chained interchangeable parts",
+   "family": "substitution",
+   "kind": "processing-rule",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "AlternatePart.IsRecursive",
+   "family": "substitution",
+   "kind": "other",
+   "values": [
+    "Y"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "InTransitExact scheduled receipts",
+   "family": "substitution",
+   "kind": "processing-rule",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "Takt Time settings",
+   "family": "substitution",
+   "kind": "processing-rule",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "safety stock policies",
+   "family": "substitution",
+   "kind": "processing-rule",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "common pool (Forecast Consumption by Customer)",
+   "family": "substitution",
+   "kind": "processing-rule",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "Model-Unit Effectivity and Inventory Pooling",
+   "family": "substitution",
+   "kind": "processing-rule",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "Kanban replenishment system",
+   "family": "substitution",
+   "kind": "processing-rule",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "Type.ProcessingRule (Substitute)",
+   "family": "substitution",
+   "kind": "control-table-field",
+   "values": [
+    "Ignore",
+    "Interchangeable",
+    "Substitute"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "AlternatePart.Sequence",
+   "family": "substitution",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "EffectiveInDate and EffectiveOutDate (AlternatePart)",
+   "family": "substitution",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "SourceRule.DateEffectivityRule (AdjustedDemandDate)",
+   "family": "substitution",
+   "kind": "control-table-field",
+   "values": [
+    "AdjustedDemandDate",
+    "Normal"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "SubstitutionToleranceCalendar + Part.SubstitutionTolerance",
+   "family": "substitution",
+   "kind": "part-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "PartType.SubstitutionPreference (OnHand | Primary | ScheduledSupply)",
+   "family": "substitution",
+   "kind": "control-table-field",
+   "values": [
+    "OnHand",
+    "Primary",
+    "ScheduledSupply"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "Part.PrimarySubstitutionSequence",
+   "family": "substitution",
+   "kind": "part-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "PartSource.OrderPolicy.OrderGenerationRule (No Order)",
+   "family": "substitution",
+   "kind": "control-table-field",
+   "values": [
+    "NoOrders",
+    "AnyTime",
+    "AfterRunDate",
+    "AfterPTF"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "PartType.ExcessRule (Ignore | GlobalFence | GlobalFenceBeforePriority)",
+   "family": "substitution",
+   "kind": "control-table-field",
+   "values": [
+    "Ignore",
+    "GlobalFence",
+    "GlobalFenceBeforePriority"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "Part.ExcessFence",
+   "family": "substitution",
+   "kind": "part-field",
+   "values": null,
+   "our_knob": "Part.ExcessFence"
+  },
+  {
+   "name": "PartType.CommitLevel (High)",
+   "family": "substitution",
+   "kind": "control-table-field",
+   "values": [
+    "High",
+    "Medium",
+    "MediumExplodePriority",
+    "Low"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "Type.PoolRule (Use) + Pool reference",
+   "family": "substitution",
+   "kind": "control-table-field",
+   "values": [
+    "Ignore",
+    "Use"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "Part.MUEPoolNettingType.PoolFlowToCommon (NetOriginal | NetCommon)",
+   "family": "substitution",
+   "kind": "control-table-field",
+   "values": [
+    "NetOriginal",
+    "NetCommon"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "SafetyStockQuantityRule (dynamic settings)",
+   "family": "substitution",
+   "kind": "processing-rule",
+   "values": [
+    "FractionOfDemand",
+    "PercentOfDemand",
+    "RangeOfCoverage",
+    "RangeOfCoverageLeadTime",
+    "TimePhasedRangeOfCoverage",
+    "TimePhasedSafetyDaysMaximum",
+    "TimePhasedSafetyDaysTotal"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "PartType.ForecastCrossConsumptionRule",
+   "family": "mps_consumption",
+   "kind": "control-table-field",
+   "values": [
+    "None",
+    "GlobalSubstitutes"
+   ],
+   "our_knob": "PartType.ForecastCrossConsumptionRule"
+  },
+  {
+   "name": "Multi-level search logic",
+   "family": "substitution",
+   "kind": "processing-rule",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "RR_Analytics_FlatBill_MultiSourceExplode",
+   "family": "substitution",
+   "kind": "workbook-parameter",
+   "values": [
+    "False",
+    "True"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "RR_Analytics_FlatBill_AlternatePartsExplode (FromMultiSourceExplode | Exclude | Include)",
+   "family": "substitution",
+   "kind": "workbook-parameter",
+   "values": [
+    "FromMultiSourceExplode",
+    "Exclude",
+    "Include"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "SubstituteGroup table",
+   "family": "substitution",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "BillOfMaterial.SubstitutionSequence",
+   "family": "substitution",
+   "kind": "bom-field",
+   "values": null,
+   "our_knob": "BillOfMaterial.SubstitutionSequence"
+  },
+  {
+   "name": "SubstituteGroupType.SupplyPreference (Sequence | Earliest)",
+   "family": "substitution",
+   "kind": "control-table-field",
+   "values": [
+    "Sequence",
+    "Earliest"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "SubstituteGroupType.ProcessingRule (Substitute | Ignore | OptionRatio)",
+   "family": "substitution",
+   "kind": "control-table-field",
+   "values": [
+    "Substitute",
+    "Ignore",
+    "OptionRatio"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "PartType.ExcessRule (Fence)",
+   "family": "substitution",
+   "kind": "control-table-field",
+   "values": [
+    "Fence",
+    "Ignore"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "Part.ExcessFence",
+   "family": "substitution",
+   "kind": "part-field",
+   "values": null,
+   "our_knob": "Part.ExcessFence"
+  },
+  {
+   "name": "SubstituteGroupType.ComponentRule (AssemblyUnit | Single | Unrestricted)",
+   "family": "substitution",
+   "kind": "control-table-field",
+   "values": [
+    "AssemblyUnit",
+    "Single",
+    "Unrestricted"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "BillOfMaterial.Target",
+   "family": "substitution",
+   "kind": "bom-field",
+   "values": null,
+   "our_knob": "BillOfMaterial.Target"
+  },
+  {
+   "name": "The order in which factors are considered in BOM substitution",
+   "family": "substitution",
+   "kind": "processing-rule",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "SubstituteGroupType.ComponentSourceRule (Proportional | OnGoing)",
+   "family": "substitution",
+   "kind": "control-table-field",
+   "values": [
+    "Proportional",
+    "OnGoing"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "BillOfMaterial.SubstitutionToDateQty",
+   "family": "substitution",
+   "kind": "bom-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "BOMType.RoundingRule (Down | Up | Nearest)",
+   "family": "substitution",
+   "kind": "control-table-field",
+   "values": [
+    "Down",
+    "Up",
+    "Nearest"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "EffectiveInDate and EffectiveOutDate (BillOfMaterial)",
+   "family": "effectivity",
+   "kind": "bom-field",
+   "values": null,
+   "our_knob": "BillOfMaterial.EffectiveInDate"
+  },
+  {
+   "name": "BOMType.BlowThrough (Y) phantom BOM records",
+   "family": "substitution",
+   "kind": "control-table-field",
+   "values": [
+    "Y",
+    "N"
+   ],
+   "our_knob": "BOMType.BlowThrough"
+  },
+  {
+   "name": "indicator component (SubstitutionSequence -1)",
+   "family": "substitution",
+   "kind": "processing-rule",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "Allocation records with SubstituteGroup + Type.ProcessingRule Substitute",
+   "family": "substitution",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "SubstituteGroupType.ComponentRule with MLS partial planning (DemandType.PlanningRule = Partial)",
+   "family": "substitution",
+   "kind": "control-table-field",
+   "values": [
+    "AssemblyUnit",
+    "Unrestricted",
+    "Single"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "RR_Analytics_FlatBill_SubstituteComponents",
+   "family": "substitution",
+   "kind": "workbook-parameter",
+   "values": [
+    "True",
+    "False"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "BOMAlternate table (default record)",
+   "family": "substitution",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "BillOfMaterial.Alternate",
+   "family": "substitution",
+   "kind": "bom-field",
+   "values": null,
+   "our_knob": "BillOfMaterial.Alternate"
+  },
+  {
+   "name": "PartSource.BOMAlternate",
+   "family": "substitution",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "ScheduledReceipt.BOMAlternate",
+   "family": "substitution",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "BlowThroughBOMAlternate (BillOfMaterial)",
+   "family": "substitution",
+   "kind": "bom-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "Type.BlowThrough (phantoms in alternate BOMs)",
+   "family": "substitution",
+   "kind": "control-table-field",
+   "values": [
+    "Y",
+    "N"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "System::IsDefault",
+   "family": "substitution",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "RR_Analytics_FlatBill_MergeIdentical",
+   "family": "substitution",
+   "kind": "workbook-parameter",
+   "values": [
+    "true",
+    "false"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "RR_Analytics_FlatBill_MultiSourceExplode",
+   "family": "substitution",
+   "kind": "workbook-parameter",
+   "values": [
+    "False",
+    "True"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "BOMType.ProductType (Normal | CoProduct | ByProduct)",
+   "family": "coproducts",
+   "kind": "control-table-field",
+   "values": [
+    "Normal",
+    "CoProduct",
+    "ByProduct"
+   ],
+   "our_knob": "BOMType.ProductType"
+  },
+  {
+   "name": "BillOfMaterial.QuantityPer (negative)",
+   "family": "coproducts",
+   "kind": "bom-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "PartSource.CoProductYield",
+   "family": "coproducts",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "TimePhasedYield table (CoProductYield + EffectiveInDate)",
+   "family": "coproducts",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "PlanningCalendars.CoByProductPlanningInterval",
+   "family": "coproducts",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "BillOfMaterial.LeadTimeOffset",
+   "family": "coproducts",
+   "kind": "bom-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "BillOfMaterial.IntervalToExpiryOffset",
+   "family": "coproducts",
+   "kind": "bom-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "PartType.ExpiryRule",
+   "family": "expiry",
+   "kind": "control-table-field",
+   "values": [
+    "Ignore",
+    "Self",
+    "SelfReset",
+    "Dependent",
+    "DependentStart",
+    "DependentLimit"
+   ],
+   "our_knob": "PartType.ExpiryRule"
+  },
+  {
+   "name": "SupplyStatus.CoByProductUsage (Generate | DoNotGenerate)",
+   "family": "coproducts",
+   "kind": "control-table-field",
+   "values": [
+    "Generate",
+    "DoNotGenerate"
+   ],
+   "our_knob": "SupplyStatus.CoByProductUsage"
+  },
+  {
+   "name": "PartType.CommitLevel (MediumExplodePriority vs High)",
+   "family": "coproducts",
+   "kind": "control-table-field",
+   "values": [
+    "High",
+    "MediumExplodePriority",
+    "Medium",
+    "Low"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "part substitution with co-products",
+   "family": "coproducts",
+   "kind": "processing-rule",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "Type.DependentUnitRule",
+   "family": "coproducts",
+   "kind": "control-table-field",
+   "values": [
+    "Split",
+    "First"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "Type.ExplodeNegatives",
+   "family": "coproducts",
+   "kind": "control-table-field",
+   "values": [
+    "Y",
+    "N"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "Type.IgnoreAssemblyYield",
+   "family": "coproducts",
+   "kind": "control-table-field",
+   "values": [
+    "Y",
+    "N"
+   ],
+   "our_knob": "BOMType.IgnoreAssemblyYield"
+  },
+  {
+   "name": "BillOfMaterial.OptionRatio",
+   "family": "mps_consumption",
+   "kind": "bom-field",
+   "values": null,
+   "our_knob": "BillOfMaterial.OptionRatio"
+  },
+  {
+   "name": "MultiLevelSearchRule.ShortTermExcess (Reduce)",
+   "family": "coproducts",
+   "kind": "control-table-field",
+   "values": [
+    "Allow",
+    "Reduce"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "PartType.ExpiryRule",
+   "family": "expiry",
+   "kind": "control-table-field",
+   "values": [
+    "Ignore",
+    "Self",
+    "SelfReset",
+    "Dependent",
+    "DependentStart",
+    "DependentLimit"
+   ],
+   "our_knob": "PartType.ExpiryRule"
+  },
+  {
+   "name": "PartSourceType.ExpiryRule",
+   "family": "expiry",
+   "kind": "control-table-field",
+   "values": [
+    "FromPart",
+    "Dependent",
+    "DependentLimit",
+    "DependentStart",
+    "Self",
+    "SelfReset"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "PartSourceType.ExpiryDateRule",
+   "family": "expiry",
+   "kind": "control-table-field",
+   "values": [
+    "DueDate",
+    "DockDate",
+    "StartDate"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "PlanningCalendars.ExpiryCalendar",
+   "family": "expiry",
+   "kind": "control-table-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "ExpiryType.ProcessingRule",
+   "family": "expiry",
+   "kind": "control-table-field",
+   "values": [
+    "LimitingComponent",
+    "Normal"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "ExpiryType.RelationshipToAssembly",
+   "family": "expiry",
+   "kind": "control-table-field",
+   "values": [
+    "Normal",
+    "None"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "PartSource.IntervalsToExpiry",
+   "family": "expiry",
+   "kind": "part-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "PartSource.CTPIntervalsToExpiry",
+   "family": "expiry",
+   "kind": "part-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "Part.MinimumShelfLife",
+   "family": "expiry",
+   "kind": "part-field",
+   "values": null,
+   "our_knob": "Part.MinimumShelfLife"
+  },
+  {
+   "name": "IndependentDemand.MinimumShelfLife",
+   "family": "expiry",
+   "kind": "part-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "ExpiryOffset",
+   "family": "expiry",
+   "kind": "part-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "PartCustomer.MinimumShelfLife / PartCustomerTimePhasedAttributes.MinimumShelfLife",
+   "family": "expiry",
+   "kind": "control-table-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "PartSource.MinimumShelfLifeThreshold",
+   "family": "expiry",
+   "kind": "part-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "PartType.ExpiryPastDueRule",
+   "family": "expiry",
+   "kind": "control-table-field",
+   "values": [
+    "DataDate",
+    "DueDate"
+   ],
+   "our_knob": "PartType.ExpiryPastDueRule"
+  },
+  {
+   "name": "SafetyStockPolicy.ExpiryRule",
+   "family": "expiry",
+   "kind": "control-table-field",
+   "values": [
+    "ExpiryDate",
+    "AtPartMSL"
+   ],
+   "our_knob": "SafetyStockPolicy.ExpiryRule"
+  },
+  {
+   "name": "OnHand.ExpiryDate",
+   "family": "expiry",
+   "kind": "other",
+   "values": null,
+   "our_knob": "OnHand.ExpiryDate"
+  },
+  {
+   "name": "ScheduledReceipt.ExpiryDate",
+   "family": "expiry",
+   "kind": "other",
+   "values": null,
+   "our_knob": "ScheduledReceipt.ExpiryDate"
+  },
+  {
+   "name": "PartType.SupplyAllocationRule",
+   "family": "promising",
+   "kind": "control-table-field",
+   "values": [
+    "ByAvailable",
+    "ByMRPPlan"
+   ],
+   "our_knob": "PartType.SupplyAllocationRule"
+  },
+  {
+   "name": "BOMType.EffectivityRule",
+   "family": "effectivity",
+   "kind": "control-table-field",
+   "values": [
+    "Never",
+    "Always",
+    "InclusiveExclusive",
+    "Exclusive",
+    "Inclusive"
+   ],
+   "our_knob": "BOMType.EffectivityRule"
+  },
+  {
+   "name": "BOMType.DateRule",
+   "family": "effectivity",
+   "kind": "control-table-field",
+   "values": [
+    "AnchorDate",
+    "BlowThroughCalcDueDate",
+    "CalcDockDate",
+    "CalcDueDate",
+    "CalcStartDate",
+    "Ignore"
+   ],
+   "our_knob": "BOMType.DateRule"
+  },
+  {
+   "name": "BOMType.MUERule",
+   "family": "effectivity",
+   "kind": "control-table-field",
+   "values": [
+    "Model",
+    "Unit",
+    "ModelUnit",
+    "Ignore"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "BOMType.DependentUnitRule",
+   "family": "coproducts",
+   "kind": "control-table-field",
+   "values": [
+    "Split",
+    "First"
+   ],
+   "our_knob": "BOMType.DependentUnitRule"
+  },
+  {
+   "name": "BillOfMaterial.StartUnit and BillOfMaterial.EndUnit",
+   "family": "effectivity",
+   "kind": "bom-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "BillOfMaterial.Model",
+   "family": "effectivity",
+   "kind": "bom-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "EffectiveInDate and EffectiveOutDate",
+   "family": "effectivity",
+   "kind": "bom-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "OperationType.EffectivityRule",
+   "family": "effectivity",
+   "kind": "control-table-field",
+   "values": [
+    "Never",
+    "Always",
+    "InclusiveExclusive",
+    "Exclusive",
+    "Inclusive"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "OperationType.DateRule",
+   "family": "effectivity",
+   "kind": "control-table-field",
+   "values": [
+    "CalcStartDate",
+    "AnchorDate",
+    "Ignore"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "OperationType.MUERule",
+   "family": "effectivity",
+   "kind": "control-table-field",
+   "values": [
+    "Model",
+    "Unit",
+    "ModelUnit",
+    "Ignore"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "OperationType.DependentUnitRule",
+   "family": "effectivity",
+   "kind": "control-table-field",
+   "values": [
+    "Split",
+    "First"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "Part.MUEPoolNettingType",
+   "family": "effectivity",
+   "kind": "part-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "MUEPoolNettingType.ModelRule",
+   "family": "effectivity",
+   "kind": "control-table-field",
+   "values": [
+    "Ignore",
+    "ExplodeOnly",
+    "Net",
+    "NetWithoutForecast"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "MUEPoolNettingType.UnitRule",
+   "family": "effectivity",
+   "kind": "control-table-field",
+   "values": [
+    "Ignore",
+    "Block",
+    "ExplodeOnly",
+    "Fixed",
+    "Increment",
+    "Net",
+    "NetWithoutForecast"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "Part.NextUnit",
+   "family": "effectivity",
+   "kind": "part-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "ModelUsage",
+   "family": "effectivity",
+   "kind": "control-table-field",
+   "values": [
+    "Normal",
+    "Ignore"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "RR_Analytics_FlatBill_MergeIdentical",
+   "family": "effectivity",
+   "kind": "workbook-parameter",
+   "values": [
+    "true",
+    "false"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "MUEPoolNettingType.PoolRule",
+   "family": "pooling",
+   "kind": "control-table-field",
+   "values": [
+    "Ignore",
+    "Net",
+    "Optional",
+    "Forecast",
+    "ForecastOptional"
+   ],
+   "our_knob": "PartType.PoolRule"
+  },
+  {
+   "name": "MUEPoolNettingType.PoolFlowToCommon",
+   "family": "pooling",
+   "kind": "control-table-field",
+   "values": [
+    "Ignore",
+    "Forecast",
+    "NetCommon",
+    "NetOriginal"
+   ],
+   "our_knob": "PartType.PoolFlowToCommon"
+  },
+  {
+   "name": "MUEPoolNettingType.SafetyStockRule",
+   "family": "pooling",
+   "kind": "control-table-field",
+   "values": [
+    "ByPool",
+    "Common",
+    "Ignore"
+   ],
+   "our_knob": "PartType.PoolSafetyStockRule"
+  },
+  {
+   "name": "PlanningCalendars.CommonPool",
+   "family": "pooling",
+   "kind": "control-table-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "PoolMap",
+   "family": "pooling",
+   "kind": "control-table-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "PoolMapOverride",
+   "family": "pooling",
+   "kind": "control-table-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "PartSource.Pool",
+   "family": "pooling",
+   "kind": "part-field",
+   "values": null,
+   "our_knob": "Part.Pool"
+  },
+  {
+   "name": "BillOfMaterial.ComponentPool",
+   "family": "pooling",
+   "kind": "bom-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "ScheduledReceipt.InputPool",
+   "family": "pooling",
+   "kind": "other",
+   "values": null,
+   "our_knob": "OnHand.Pool"
+  },
+  {
+   "name": "Allocation.Pool",
+   "family": "pooling",
+   "kind": "other",
+   "values": null,
+   "our_knob": "IndependentDemand.Pool"
+  },
+  {
+   "name": "BOMAlternate (with ComponentPool)",
+   "family": "pooling",
+   "kind": "bom-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "SafetyStockPolicy.SafetyStockQuantityRule",
+   "family": "safety_stock",
+   "kind": "control-table-field",
+   "values": [
+    "FixedQuantity",
+    "FractionOfDemand",
+    "PercentOfDemand",
+    "RangeOfCoverage",
+    "RangeOfCoverageLeadTime",
+    "TimePhasedQuantity",
+    "TimePhasedQuantityToLatest",
+    "TimePhasedRangeOfCoverage",
+    "TimePhasedSafetyDaysMaximum",
+    "TimePhasedSafetyDaysTotal"
+   ],
+   "our_knob": "SafetyStockPolicy.SafetyStockQuantityRule"
+  },
+  {
+   "name": "TimePhasedSafety",
+   "family": "pooling",
+   "kind": "control-table-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "SourceRule.AllotmentRule",
+   "family": "pooling",
+   "kind": "control-table-field",
+   "values": [
+    "Ongoing",
+    "OngoingToDate",
+    "Proportional",
+    "ProportionalLotSize"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "AllotmentOverrideType",
+   "family": "priority_allocation",
+   "kind": "control-table-field",
+   "values": [
+    "Always",
+    "AfterRunDate",
+    "Ignore"
+   ],
+   "our_knob": "PartType.AllotmentRule"
+  },
+  {
+   "name": "AllotmentOverride",
+   "family": "priority_allocation",
+   "kind": "control-table-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "AllotmentOverride.Sequence",
+   "family": "priority_allocation",
+   "kind": "control-table-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "AllotmentOverrideDetail",
+   "family": "priority_allocation",
+   "kind": "control-table-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "AllotmentOverrideDetail.Date",
+   "family": "priority_allocation",
+   "kind": "control-table-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "IndependentDemand.AllotmentOverride",
+   "family": "priority_allocation",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "PartCustomerTimePhasedAttributes.AllotmentOverride",
+   "family": "priority_allocation",
+   "kind": "control-table-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "PartSource.AllotmentOverride",
+   "family": "priority_allocation",
+   "kind": "part-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "ScheduledReceipt.AllotmentOverride",
+   "family": "priority_allocation",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "incremental availability",
+   "family": "priority_allocation",
+   "kind": "processing-rule",
+   "values": [
+    "On",
+    "Off"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "MultiLevelSearchRule.ProcessingRule",
+   "family": "mls",
+   "kind": "control-table-field",
+   "values": [
+    "Ignore",
+    "Use"
+   ],
+   "our_knob": "MultiLevelSearchRule.ProcessingRule"
+  },
+  {
+   "name": "AvailableRule.ProcessingRule (or Type.AvailableRule)",
+   "family": "mls",
+   "kind": "control-table-field",
+   "values": [
+    "FromType",
+    "Normal",
+    "Ignore"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "IncrementalRule.ProcessingRule",
+   "family": "promising",
+   "kind": "control-table-field",
+   "values": [
+    "On",
+    "Off"
+   ],
+   "our_knob": "Part.IncrementalRule"
+  },
+  {
+   "name": "MultiLevelSearchRule.SynchronizationRule",
+   "family": "mls",
+   "kind": "control-table-field",
+   "values": [
+    "PlanToDueDate",
+    "PlanToAvailableDate"
+   ],
+   "our_knob": "MultiLevelSearchRule.SynchronizationRule"
+  },
+  {
+   "name": "MultiLevelSearchRule.SourceEffectivityRule",
+   "family": "mls",
+   "kind": "control-table-field",
+   "values": [
+    "DueDate",
+    "DueDateAndLater",
+    "PlannedAvailableDate",
+    "AvailableDate"
+   ],
+   "our_knob": "MultiLevelSearchRule.SourceEffectivityRule"
+  },
+  {
+   "name": "MultiLevelSearchRule.FutureAvailability",
+   "family": "mls",
+   "kind": "control-table-field",
+   "values": [
+    "Plan",
+    "Ignore"
+   ],
+   "our_knob": "MultiLevelSearchRule.FutureAvailability"
+  },
+  {
+   "name": "MultiLevelSearchRule.NewPurchasesCost",
+   "family": "mls",
+   "kind": "control-table-field",
+   "values": [
+    "Ignore",
+    "UseBeforeTarget"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "MultiLevelSearchRule.ShortTermExcess",
+   "family": "mls",
+   "kind": "control-table-field",
+   "values": [
+    "Allow",
+    "Reduce"
+   ],
+   "our_knob": "MultiLevelSearchRule.ShortTermExcess"
+  },
+  {
+   "name": "MultiLevelSearchRule.PartSourceLimit",
+   "family": "mls",
+   "kind": "control-table-field",
+   "values": null,
+   "our_knob": "GlobalSetting.MlsCandidates"
+  },
+  {
+   "name": "MultiLevelSearchRule.ScheduledSupplyRule",
+   "family": "mls",
+   "kind": "control-table-field",
+   "values": [
+    "PreferOnHand",
+    "EqualToOnHand"
+   ],
+   "our_knob": "MultiLevelSearchRule.ScheduledSupplyRule"
+  },
+  {
+   "name": "PartSource.Priority (with SourceRule.PriorityRule)",
+   "family": "mls",
+   "kind": "part-field",
+   "values": [
+    "Ascending",
+    "Descending"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "PartSource.MLSPreTargetSequence",
+   "family": "mls",
+   "kind": "part-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "PartSource.Target (with SourceRule.AllotmentRule)",
+   "family": "mls",
+   "kind": "part-field",
+   "values": [
+    "Ongoing",
+    "OngoingToDate",
+    "Proportional",
+    "ProportionalLotSize"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "PartSource.SecondaryPriority",
+   "family": "mls",
+   "kind": "part-field",
+   "values": null,
+   "our_knob": "PartSource.SecondaryPriority"
+  },
+  {
+   "name": "SupplyStatus.AllowLatePlan",
+   "family": "capacity",
+   "kind": "control-table-field",
+   "values": [
+    "Y",
+    "N"
+   ],
+   "our_knob": "SupplyStatus.AllowLatePlan"
+  },
+  {
+   "name": "DemandType.PlanningRule",
+   "family": "netting",
+   "kind": "control-table-field",
+   "values": [
+    "Full",
+    "Partial"
+   ],
+   "our_knob": "DemandType.PlanningRule"
+  },
+  {
+   "name": "MultiLevelSearchRule.LoggingRule",
+   "family": "mls",
+   "kind": "control-table-field",
+   "values": [
+    "None",
+    "UnsatisfiedDemand"
+   ],
+   "our_knob": "GlobalSetting.MlsMaxDemands"
+  },
+  {
+   "name": "MultiLevelSearchRule.UnsatisfiedDemandLoggedQuantityRule",
+   "family": "mls",
+   "kind": "control-table-field",
+   "values": [
+    "FirstLatePortion",
+    "FullQuantityPrimaryPath",
+    "FullQuantityPrimaryPathAfterNetting"
+   ],
+   "our_knob": "MultiLevelSearchRule.LoggingRule"
+  },
+  {
+   "name": "OrderPriority.MLSAllocationRule",
+   "family": "mls",
+   "kind": "control-table-field",
+   "values": [
+    "FirstComeFirstServed",
+    "Fairshare"
+   ],
+   "our_knob": "OrderPriority.MLSAllocationRule"
+  },
+  {
+   "name": "OrderPriority.MLSFairshareCalendar",
+   "family": "mls",
+   "kind": "control-table-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "OrderPriority.MLSFairShareSliceFactor",
+   "family": "mls",
+   "kind": "control-table-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "OrderPriority.AllocationType / PlanningCalendars.AllocationCalendar / PartType.SupplyShare",
+   "family": "mls",
+   "kind": "control-table-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "OrderPriority.ConstraintAllocationRule / PartType.ConstraintShareRule",
+   "family": "mls",
+   "kind": "control-table-field",
+   "values": [
+    "FirstComeFirstServed",
+    "FairShare"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "OrderPriority.MLSAllocationRule (MLSFairshare) with safety stock",
+   "family": "mls",
+   "kind": "control-table-field",
+   "values": [
+    "FirstComeFirstServed",
+    "Fairshare"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "SafetyStockQuantityRule",
+   "family": "mls",
+   "kind": "part-field",
+   "values": [
+    "FixedQuantity",
+    "TimePhasedQuantity",
+    "TimePhasedQuantityToLatest",
+    "TimePhasedSafetyDaysMaximum",
+    "TimePhasedSafetyDaysTotal",
+    "PercentOfDemand",
+    "FractionOfDemand",
+    "RangeOfCoverage",
+    "RangeOfCoverageLeadTime",
+    "TimePhasedRangeOfCoverage"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "SafetyStockRule",
+   "family": "mls",
+   "kind": "part-field",
+   "values": [
+    "Always",
+    "Ignore",
+    "IfDemand",
+    "IfActivity",
+    "Soft",
+    "OrderPointAverage",
+    "OrderPointOver",
+    "OrderPointUnder"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "SafetyStockDateRule",
+   "family": "mls",
+   "kind": "part-field",
+   "values": [
+    "FirstDemand",
+    "FirstDemandOrLeadTime",
+    "FirstDemandOrRunDate",
+    "FirstDemandOrPast",
+    "LeadTime",
+    "Past",
+    "RunDate"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "SafetyDaysDependentDemandUsage",
+   "family": "mls",
+   "kind": "part-field",
+   "values": [
+    "All",
+    "None",
+    "MakeOnly",
+    "TransferOnly"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "CommitLevel",
+   "family": "mls",
+   "kind": "part-field",
+   "values": [
+    "High",
+    "MediumExplodePriority",
+    "Medium",
+    "Low"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "DefaultPriority",
+   "family": "mls",
+   "kind": "part-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "TimePhasedSafety.OrderPriority",
+   "family": "mls",
+   "kind": "control-table-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "SafetyStockPolicy.CTPHoldRule",
+   "family": "safety_stock",
+   "kind": "control-table-field",
+   "values": [
+    "Ignore",
+    "Use"
+   ],
+   "our_knob": "SafetyStockPolicy.CTPHoldRule"
+  },
+  {
+   "name": "SafetyStockPolicy.ExpiryRule (AtPartMSL)",
+   "family": "mls",
+   "kind": "control-table-field",
+   "values": [
+    "AtExpiry",
+    "AtPartMSL"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "SafetyDaysCalendar (with TimePhasedSafety Date/Days/Quantity)",
+   "family": "mls",
+   "kind": "part-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "ExpiryRule / MinimumShelfLife / IntervalsToExpiry / ExpiryCalendar",
+   "family": "mls",
+   "kind": "part-field",
+   "values": [
+    "Ignore",
+    "Self",
+    "SelfReset",
+    "Dependent",
+    "DependentLimit",
+    "DependentStart"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "MultiLevelSearchRule.ShortTermExcess (Reduce)",
+   "family": "mls",
+   "kind": "control-table-field",
+   "values": [
+    "Allow",
+    "Reduce"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "SourceRule.AllotmentRule (Proportional)",
+   "family": "mls",
+   "kind": "control-table-field",
+   "values": [
+    "Ongoing",
+    "OngoingToDate",
+    "Proportional",
+    "ProportionalLotSize"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "Allotment overrides",
+   "family": "mls",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "Attribute-based planning",
+   "family": "mls",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "BOM substitution (pre-SU2604)",
+   "family": "mls",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "SubstituteGroupType.ComponentSourceRule (Ongoing)",
+   "family": "mls",
+   "kind": "control-table-field",
+   "values": [
+    "Ongoing",
+    "OngoingToDate",
+    "Proportional",
+    "ProportionalLotSize"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "Global substitution with expiry",
+   "family": "mls",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "MultiLevelSearchRule.ProcessingRule (Use)",
+   "family": "mls",
+   "kind": "control-table-field",
+   "values": [
+    "Ignore",
+    "Use"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "ShipSetType.MultiLevelSearchRule",
+   "family": "mls",
+   "kind": "control-table-field",
+   "values": [
+    "Ignore",
+    "Use"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "ShipmentPolicy.PartialRule",
+   "family": "mls",
+   "kind": "control-table-field",
+   "values": [
+    "Partial",
+    "Complete"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "PartType.AllocationQuantityRule",
+   "family": "mls",
+   "kind": "control-table-field",
+   "values": [
+    "Ignore",
+    "Use"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "Priority (order priority boundary)",
+   "family": "mls",
+   "kind": "processing-rule",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "IndependentDemand.ShipSet",
+   "family": "mls",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "PartType.SubstitutionPreference",
+   "family": "substitution",
+   "kind": "control-table-field",
+   "values": [
+    "OnHand",
+    "Primary",
+    "ScheduledSupply"
+   ],
+   "our_knob": "PartType.SubstitutionPreference"
+  },
+  {
+   "name": "MUEPoolNettingType.PoolRule (Net)",
+   "family": "mls",
+   "kind": "control-table-field",
+   "values": [
+    "Ignore",
+    "Net",
+    "Optional",
+    "Forecast",
+    "ForecastOptional"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "BillOfMaterial.Target",
+   "family": "substitution",
+   "kind": "bom-field",
+   "values": null,
+   "our_knob": "BillOfMaterial.Target"
+  },
+  {
+   "name": "Part.PrimarySubstitutionSequence and AlternatePart.Sequence",
+   "family": "mls",
+   "kind": "part-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "SubstituteGroupType.ComponentSourceRule",
+   "family": "mls",
+   "kind": "control-table-field",
+   "values": [
+    "Ongoing",
+    "OngoingToDate",
+    "Proportional",
+    "ProportionalLotSize"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "SubstituteGroupType.ComponentRule",
+   "family": "mls",
+   "kind": "control-table-field",
+   "values": [
+    "AssemblyUnit",
+    "Single",
+    "Unrestricted"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "BOMType.RoundingRule (QtyPerOrder)",
+   "family": "substitution",
+   "kind": "control-table-field",
+   "values": [
+    "None",
+    "Up",
+    "Down",
+    "Nearest",
+    "QtyPerOrder"
+   ],
+   "our_knob": "BOMType.RoundingRule"
+  },
+  {
+   "name": "BillOfMaterial.LeadTimeOffset",
+   "family": "mls",
+   "kind": "bom-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "BillOfMaterial.IntervalsToExpiryOffset",
+   "family": "mls",
+   "kind": "bom-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "BillOfMaterial.SubstitutionSequence",
+   "family": "substitution",
+   "kind": "bom-field",
+   "values": null,
+   "our_knob": "BillOfMaterial.SubstitutionSequence"
+  },
+  {
+   "name": "PartSource.CoProductYield",
+   "family": "mls",
+   "kind": "part-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "PartType.ExcessRule",
+   "family": "substitution",
+   "kind": "control-table-field",
+   "values": [
+    "Ignore",
+    "Fence",
+    "GlobalFence",
+    "GlobalFenceBeforePriority"
+   ],
+   "our_knob": "PartType.ExcessRule"
+  },
+  {
+   "name": "AnalyticMemoryLimitMB",
+   "family": "mls",
+   "kind": "global-setting",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "PartType.SafetyStockRule (OrderPointAverage/Over/Under)",
+   "family": "mls",
+   "kind": "control-table-field",
+   "values": [
+    "OrderPointAverage",
+    "OrderPointOver",
+    "OrderPointUnder"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "SourceConstraint.FixedConstraintFactor",
+   "family": "mls",
+   "kind": "control-table-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "ConstraintType.FillSchedule",
+   "family": "mls",
+   "kind": "control-table-field",
+   "values": [
+    "Y",
+    "N"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "PartSource.SafetyLeadTime",
+   "family": "mls",
+   "kind": "part-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "Part.SafetyLeadTime",
+   "family": "lead_time",
+   "kind": "part-field",
+   "values": null,
+   "our_knob": "Part.SafetyLeadTime"
+  },
+  {
+   "name": "PartSource.AbsolutePreplanLimit",
+   "family": "mls",
+   "kind": "part-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "OrderPolicy.LotSizeLastOrder",
+   "family": "order_policy",
+   "kind": "control-table-field",
+   "values": [
+    "Y",
+    "N"
+   ],
+   "our_knob": "OrderPolicy.LotSizeLastOrder"
+  },
+  {
+   "name": "OrderPolicy.VarLeadTime (CRP)",
+   "family": "mls",
+   "kind": "control-table-field",
+   "values": [
+    "CRP",
+    "N",
+    "Y"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "PartSourceType.ConstraintMultipleRule (Use) + MultipleQty",
+   "family": "mls",
+   "kind": "control-table-field",
+   "values": [
+    "Use",
+    "Ignore"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "ExpiryRule (DependentLimit/DependentStart)",
+   "family": "mls",
+   "kind": "part-field",
+   "values": [
+    "Dependent",
+    "Self",
+    "SelfReset",
+    "DependentLimit",
+    "DependentStart"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "PlanningCalendars.AllocationCalendar (with material expiry)",
+   "family": "mls",
+   "kind": "control-table-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "DemandType.PlanningRule=Partial with SubstituteGroupType.ComponentRule=Single",
+   "family": "mls",
+   "kind": "control-table-field",
+   "values": [
+    "AssemblyUnit",
+    "Unrestricted",
+    "Single"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "Reschedulable scheduled receipts",
+   "family": "mls",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "Incompatible algorithms (MPS config, Kanban, Takt time, demand transformation, dependent forecast consumption, production planning, days of supply)",
+   "family": "mls",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "MLS Configuration workbook",
+   "family": "mls",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "Control Tables workbook",
+   "family": "mls",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "MLS Performance Manager dashboard",
+   "family": "mls",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "MRP RunDate",
+   "family": "global",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "PlanningCalendars.TimeUnits",
+   "family": "global",
+   "kind": "control-table-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "automatic rescheduling authorized by the processing rules",
+   "family": "global",
+   "kind": "processing-rule",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "safety stock",
+   "family": "global",
+   "kind": "part-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "lead time",
+   "family": "global",
+   "kind": "part-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "yield",
+   "family": "global",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "WIP on manufactured parts (purchase orders excluded)",
+   "family": "global",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "SafetyStockItem.ProcessingRule",
+   "family": "optimization",
+   "kind": "part-field",
+   "values": [
+    "SingleEchelon",
+    "MultiEchelon"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "SafetyStockItem.ServiceLevel",
+   "family": "optimization",
+   "kind": "part-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "SafetyStockItem.ServiceTime",
+   "family": "optimization",
+   "kind": "part-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "SafetyStockItemType.TimePhasedProcessingRule",
+   "family": "optimization",
+   "kind": "control-table-field",
+   "values": [
+    "Ignore",
+    "Use",
+    "DaysOfSupplyBackward",
+    "DaysOfSupplyForward"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "SafetyStockItemType.StandardDeviationDemandRule / NonStationaryDemandRule",
+   "family": "optimization",
+   "kind": "control-table-field",
+   "values": [
+    "StandardDeviationDemandRule=StandardDeviation",
+    "StandardDeviationDemandRule=ForecastError",
+    "StandardDeviationDemandRule=ExponentialSmoothing",
+    "StandardDeviationDemandRule=DoubleExponentialSmoothing",
+    "StandardDeviationDemandRule=CrostonsMethod",
+    "StandardDeviationDemandRule=HoltWintersMethod",
+    "StandardDeviationDemandRule=LinearRegression",
+    "StandardDeviationDemandRule=Manual",
+    "NonStationaryDemandRule=Simple",
+    "NonStationaryDemandRule=Decomposition",
+    "NonStationaryDemandRule=HoltWinters",
+    "NonStationaryDemandRule=Manual"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "SafetyStockItemType.ServiceLevelRule",
+   "family": "optimization",
+   "kind": "control-table-field",
+   "values": [
+    "Cycle",
+    "FillRate"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "SafetyStockItemType.SupplyVariabilityRule",
+   "family": "optimization",
+   "kind": "control-table-field",
+   "values": [
+    "Ignore",
+    "Manual",
+    "Use"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "SafetyStockItemType.AverageDemandRule",
+   "family": "optimization",
+   "kind": "control-table-field",
+   "values": [
+    "Mean",
+    "Median",
+    "Mode"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "SafetyStockItemType.UseRollingLeadTimeDemand",
+   "family": "optimization",
+   "kind": "control-table-field",
+   "values": [
+    "N",
+    "Y"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "SafetyStockItemType.IntervalsCalendar / LeadTimeCalendar / CycleCalendar / PeriodCalendar (+ IntervalsPerPeriod, LeadTimePerInterval, PeriodsPerCycle)",
+   "family": "optimization",
+   "kind": "control-table-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "SafetyStockItemType.BoundsRule (with SafetyStockTimePhasedBounds.MinimumQuantity / MaximumQuantity / Date)",
+   "family": "optimization",
+   "kind": "control-table-field",
+   "values": [
+    "Ignore",
+    "Quantity",
+    "DaysOfSupply"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "SafetyStockItemType.MEIODemandHistoricalsPropagationRule",
+   "family": "optimization",
+   "kind": "control-table-field",
+   "values": [
+    "Ignore",
+    "Use"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "MultiEchelonSafetyStockRule.ProcessingRule",
+   "family": "optimization",
+   "kind": "control-table-field",
+   "values": [
+    "Ignore",
+    "NoInventory",
+    "Use"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "MultiEchelonSafetyStockRule.CostRule",
+   "family": "optimization",
+   "kind": "control-table-field",
+   "values": [
+    "RolledUp",
+    "StdUnitCost"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "Part.InventoryHoldingRate",
+   "family": "optimization",
+   "kind": "part-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "AnalyticsConfiguration.MEIOMaximumIterations / MEIOMaximumTime / MEIOReportCalendar",
+   "family": "optimization",
+   "kind": "global-setting",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "SafetyStockItem.HistoricalIntervalCount / HistoricalStartDate / HistoricalEndDate / HistoricalSkipLeadingZeros",
+   "family": "optimization",
+   "kind": "part-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "OutlierType.DataRule / DetectionRule / AboveThresholdRule / BelowThresholdRule (with SafetyStockItem.DemandOutlierType, DemandOutlierThreshold, LeadTimeOutlierType, LeadTimeOutlierThreshold)",
+   "family": "optimization",
+   "kind": "control-table-field",
+   "values": [
+    "DataRule=Historical",
+    "DataRule=MovingAverageError",
+    "DataRule=RstlError",
+    "DetectionRule=StandardDeviation",
+    "DetectionRule=IglewiczHoaglinMethod",
+    "DetectionRule=Winsorizing",
+    "DetectionRule=Rtsclean",
+    "Above/BelowThresholdRule=Threshold",
+    "Above/BelowThresholdRule=Forecast",
+    "Above/BelowThresholdRule=Ignore",
+    "Above/BelowThresholdRule=Mean",
+    "Above/BelowThresholdRule=Median",
+    "Above/BelowThresholdRule=SmoothKeepExcess",
+    "Above/BelowThresholdRule=SmoothRemoveExcess"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "MEIOLeadTime + MEIOLeadTimeType.ProbabilityDistribution / StandardDeviationRule / DistributionProfileRule (with MEIOLeadTimeDistributionProfile/Point)",
+   "family": "optimization",
+   "kind": "control-table-field",
+   "values": [
+    "ProbabilityDistribution=Ignore",
+    "ProbabilityDistribution=Normal",
+    "ProbabilityDistribution=Discrete",
+    "StandardDeviationRule=Manual",
+    "StandardDeviationRule=CoefficientOfVariation",
+    "StandardDeviationRule=Calculate",
+    "DistributionProfileRule=LeadTime",
+    "DistributionProfileRule=Multiplier"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "SafetyStockPart.CopySafetyStock (with SafetyStockOverride table)",
+   "family": "optimization",
+   "kind": "other",
+   "values": [
+    "Y",
+    "N"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "ForecastItemParametersType.ForecastModel",
+   "family": "forecasting",
+   "kind": "control-table-field",
+   "values": [
+    "BestFit",
+    "ARIMA",
+    "StepWiseARIMA",
+    "ARIMAX",
+    "CrostonsMethod",
+    "ExponentialSmoothing",
+    "DoubleExponentialSmoothing",
+    "HoltWintersMethod",
+    "AdditiveHoltWintersMethod",
+    "Linear",
+    "MovingAverage",
+    "MultipleLinearRegression",
+    "ElasticNet",
+    "RForecast",
+    "ForecastImport"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "ForecastItemParametersType.FitMeasure",
+   "family": "forecasting",
+   "kind": "control-table-field",
+   "values": [
+    "MeanAbsolutePercentageError",
+    "RootMeanSquareError",
+    "MeanSquareError",
+    "MeanError",
+    "MeanAbsoluteError",
+    "MeanAbsoluteErrorByMean",
+    "MeanAbsoluteScaledError",
+    "MeanPercentageError",
+    "SymmetricMeanAbsolutePercentageError",
+    "RSquared",
+    "AdjustedRSquared",
+    "ResidualSumSquares",
+    "RegressionSumSquares",
+    "LagPercentageError",
+    "RollingLagPercentageError"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "ForecastItemParametersType.IntervalsCalendar",
+   "family": "forecasting",
+   "kind": "control-table-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "ForecastItemParameters.ActualsCategory",
+   "family": "forecasting",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "ForecastItemParameters.HistoricalIntervalCount / ForecastIntervalCount",
+   "family": "forecasting",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "ForecastItemParameters.OutlierType",
+   "family": "forecasting",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "OutlierType.DataRule",
+   "family": "forecasting",
+   "kind": "control-table-field",
+   "values": [
+    "Historical",
+    "MovingAverageError",
+    "RstlError"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "OutlierType.DetectionRule",
+   "family": "forecasting",
+   "kind": "control-table-field",
+   "values": [
+    "StandardDeviation",
+    "IglewiczHoaglinMethod",
+    "Winsorizing",
+    "Rtsclean"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "ForecastItemParameters.OutlierThreshold",
+   "family": "forecasting",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "OutlierType.AboveThresholdRule / OutlierType.BelowThresholdRule",
+   "family": "forecasting",
+   "kind": "control-table-field",
+   "values": [
+    "Threshold",
+    "Forecast",
+    "Ignore",
+    "Mean",
+    "Median",
+    "SmoothKeepExcess",
+    "SmoothRemoveExcess"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "ForecastItemParametersType.TrendDecayFactorRule / ForecastItemParameters.TrendDecayFactor",
+   "family": "forecasting",
+   "kind": "control-table-field",
+   "values": [
+    "Ignore",
+    "Use"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "ForecastItemParametersType.CrostonsPredictRule",
+   "family": "forecasting",
+   "kind": "control-table-field",
+   "values": [
+    "Constant",
+    "Sporadic"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "ForecastItemParameters.MovingAverageIntervalCount",
+   "family": "forecasting",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "DifferenceLevel / AutoRegressiveTerms / MovingAverageTerms (ForecastItemParameters, ARIMA)",
+   "family": "forecasting",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "ForecastItemParameters.SeasonalIntervalCount",
+   "family": "forecasting",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "MultiStepCount / MultiStepOffset / MultiStepHoldoutPeriodIntervalCount (ForecastItemParameters)",
+   "family": "forecasting",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "ForecastItemParametersType.HoldoutPeriodUsageRule",
+   "family": "forecasting",
+   "kind": "control-table-field",
+   "values": [
+    "Ignore",
+    "SimpleHoldout",
+    "Simulation"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "ForecastItemParameters.BestFitProfile",
+   "family": "forecasting",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "HistoricalDemandCategory.ConsensusForecastWeight",
+   "family": "forecasting",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "HistoricalDemandCategoryRollingWeight",
+   "family": "forecasting",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "HistoricalDemandHeader.ConsensusForecastWeight",
+   "family": "forecasting",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "HistoricalDemandHeaderRollingWeight",
+   "family": "forecasting",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "HistoricalDemandHeaderTimePhasedAttributes.ConsensusForecastWeight",
+   "family": "forecasting",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "ConsensusForecastRollingHorizon",
+   "family": "forecasting",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "HistoricalDemandCategoryType.ProcessingRule",
+   "family": "mps_consumption",
+   "kind": "processing-rule",
+   "values": [
+    "Forecast",
+    "ForecastOverride",
+    "RebalancingAdjustment",
+    "RebalancingForecastOverride",
+    "Actual",
+    "None",
+    "Target"
+   ],
+   "our_knob": "ForecastCategory.Role"
+  },
+  {
+   "name": "Part.Type (MPS or MPSConfig)",
+   "family": "forecasting",
+   "kind": "part-field",
+   "values": [
+    "MPS",
+    "MPSConfig"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "PartCustomer.DisaggregationCalendar",
+   "family": "forecasting",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "RR_Analytics_WhereConsumedForForecast_BeginDate / RR_Analytics_WhereConsumedForForecast_EndDate",
+   "family": "forecasting",
+   "kind": "workbook-parameter",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "HistoricalDemandCategoryType.DisaggregationQuantityRule",
+   "family": "forecasting",
+   "kind": "control-table-field",
+   "values": [
+    "Actuals",
+    "ConsensusForecast"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "SOPAnalyticsConfiguration.DisaggregationActualsCategory",
+   "family": "forecasting",
+   "kind": "control-table-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "SOPAnalyticsConfiguration.DisaggregationHistoricalIntervalCount",
+   "family": "forecasting",
+   "kind": "control-table-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "SOPAnalyticsConfiguration.DisaggregationCalendar",
+   "family": "forecasting",
+   "kind": "control-table-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "SOPAnalyticsConfiguration.DisaggregationInnerCalendar / DisaggregationOuterCalendar",
+   "family": "forecasting",
+   "kind": "control-table-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "PartCustomer.DisaggregationCalendar",
+   "family": "forecasting",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "ForecastDisaggregationParameters (ActualsCategory, HistoricalIntervalCount, InnerCalendar, OuterCalendar)",
+   "family": "forecasting",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "ForecastDisaggregationParametersByCategory",
+   "family": "forecasting",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "SOPAnalyticsConfiguration.ForecastStartOffset / ForecastEndOffset",
+   "family": "forecasting",
+   "kind": "control-table-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "ForecastDisaggregationOverride (Quantity, Date)",
+   "family": "forecasting",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "SOPAnalyticsConfiguration.ForecastDisaggregationOverrideCategory",
+   "family": "forecasting",
+   "kind": "control-table-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "DisaggregationEqualSpreadingForZeroRates",
+   "family": "forecasting",
+   "kind": "control-table-field",
+   "values": [
+    "Enable",
+    "Disable"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "PartCustomer.DisaggregationStartDate / DisaggregationEndDate",
+   "family": "forecasting",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "AggregatePartCustomer (Aggregate/Component) + AggregatePartCustomerType.ProcessingRule",
+   "family": "forecasting",
+   "kind": "processing-rule",
+   "values": [
+    "Use",
+    "Ignore"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "ForecastItemParametersType.DisaggregationActualsCategoryRule",
+   "family": "forecasting",
+   "kind": "control-table-field",
+   "values": [
+    "Default",
+    "UseOwn"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "RR_Analytics_Disaggregation_ForecastCategory",
+   "family": "forecasting",
+   "kind": "workbook-parameter",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "PartCustomerHistoryMap (PartCustomer, ReferencePartCustomer, Lag, Multiplier, ProcessingRule)",
+   "family": "forecasting",
+   "kind": "other",
+   "values": [
+    "Use",
+    "Ignore"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "PartCustomer.MappedHistoryUsageThreshold",
+   "family": "forecasting",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "EventPhase.AdjustmentType",
+   "family": "forecasting",
+   "kind": "other",
+   "values": [
+    "Quantity",
+    "UnitPrice"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "EventPhase.ActionType",
+   "family": "forecasting",
+   "kind": "other",
+   "values": [
+    "Quantity",
+    "CompoundedQuantity",
+    "Percentage",
+    "CompoundedPercentage",
+    "Constant",
+    "Curve"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "EventPhase.Quantity / EventPhase.Percentage",
+   "family": "forecasting",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "EventPhase.Calendar",
+   "family": "forecasting",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "EventPhase.StartDate / EventPhase.EndDate",
+   "family": "forecasting",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "EventPhase.CompoundingCalendar / CompoundingIntervalCount",
+   "family": "forecasting",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "CurveParameters.Type",
+   "family": "forecasting",
+   "kind": "other",
+   "values": [
+    "LinearCurve",
+    "ExponentialCurve",
+    "DiffusionCurve"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "CurveParameters.InitialValue / CurveParameters.LinearRate",
+   "family": "forecasting",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "CurveParameters.ExponentialRate",
+   "family": "forecasting",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "CurveParameters.InnovationRate / ImitationRate / MaximumValue",
+   "family": "forecasting",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "EventPhaseHeader",
+   "family": "forecasting",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "HistoricalDemandCategoryType.EventAllowNegative",
+   "family": "forecasting",
+   "kind": "control-table-field",
+   "values": [
+    "Yes",
+    "No"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "PartCustomer.EffectiveDisaggregationCalendar",
+   "family": "forecasting",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "DistributionPlanningRule.ProcessingRule",
+   "family": "sourcing",
+   "kind": "control-table-field",
+   "values": [
+    "Disable",
+    "Enable"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "DistributionPlanningRule.SupplyPushRule",
+   "family": "sourcing",
+   "kind": "control-table-field",
+   "values": [
+    "Early",
+    "All",
+    "None"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "DistributionPlanningRule.AllotmentRule",
+   "family": "sourcing",
+   "kind": "control-table-field",
+   "values": [
+    "Normal",
+    "ForwardBucketedFairShare",
+    "FairShareToSafetyStock"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "TimePhasedMaximumInventory.Quantity",
+   "family": "sourcing",
+   "kind": "control-table-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "IncrementalRule.ProcessingRule",
+   "family": "promising",
+   "kind": "control-table-field",
+   "values": [
+    "On",
+    "Off"
+   ],
+   "our_knob": "Part.IncrementalRule"
+  },
+  {
+   "name": "OrderPolicy.MinimumUsage",
+   "family": "order_policy",
+   "kind": "control-table-field",
+   "values": [
+    "Ignore",
+    "Use",
+    "RoundMult"
+   ],
+   "our_knob": "OrderPolicy.MinimumUsage"
+  },
+  {
+   "name": "PartSource.MultipleQty",
+   "family": "order_policy",
+   "kind": "part-field",
+   "values": null,
+   "our_knob": "PartSource.MultipleQty"
+  },
+  {
+   "name": "Part.AllocationMultiple",
+   "family": "priority_allocation",
+   "kind": "part-field",
+   "values": null,
+   "our_knob": "Part.AllocationMultiple"
+  },
+  {
+   "name": "PlanningCalendars.AllocationCalendar",
+   "family": "priority_allocation",
+   "kind": "control-table-field",
+   "values": null,
+   "our_knob": "GlobalSetting.AllocationBucket"
+  },
+  {
+   "name": "ExpiryRule (Dependent / DependentLimit / DependentStart)",
+   "family": "sourcing",
+   "kind": "control-table-field",
+   "values": [
+    "Dependent",
+    "DependentLimit",
+    "DependentStart",
+    "Self",
+    "SelfReset",
+    "Ignore"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "SafetyStockPolicy.SafetyStockQuantityRule",
+   "family": "safety_stock",
+   "kind": "control-table-field",
+   "values": [
+    "FixedQuantity",
+    "FractionOfDemand",
+    "PercentOfDemand",
+    "RangeOfCoverage",
+    "RangeOfCoverageLeadTime",
+    "TimePhasedQuantity",
+    "TimePhasedQuantityToLatest",
+    "TimePhasedRangeOfCoverage",
+    "TimePhasedSafetyDaysMaximum",
+    "TimePhasedSafetyDaysTotal"
+   ],
+   "our_knob": "SafetyStockPolicy.SafetyStockQuantityRule"
+  },
+  {
+   "name": "SafetyStockPolicy.DemandTransformationRule",
+   "family": "safety_stock",
+   "kind": "control-table-field",
+   "values": [
+    "Ignore",
+    "FirstInFirstOut"
+   ],
+   "our_knob": "SafetyStockPolicy.DemandTransformationRule"
+  },
+  {
+   "name": "OrderPriority.PeriodEffective",
+   "family": "priority_allocation",
+   "kind": "control-table-field",
+   "values": [
+    "Y",
+    "N"
+   ],
+   "our_knob": "OrderPriority.PeriodEffective"
+  },
+  {
+   "name": "MUEPoolNettingType.PoolRule / MUEPoolNettingType.FlowToCommonRule",
+   "family": "sourcing",
+   "kind": "control-table-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "SupplyStatus.DemandTransformationRule",
+   "family": "priority_allocation",
+   "kind": "control-table-field",
+   "values": [
+    "Ignore",
+    "Respect"
+   ],
+   "our_knob": "SupplyStatus.DemandTransformationRule"
+  },
+  {
+   "name": "PartSource.Target + SourceRule.AllotmentRule",
+   "family": "sourcing",
+   "kind": "control-table-field",
+   "values": [
+    "Ongoing",
+    "OngoingToDate",
+    "Proportional",
+    "ProportionalLotSize"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "SupplyStatus.AllowLatePlan",
+   "family": "capacity",
+   "kind": "control-table-field",
+   "values": [
+    "Y",
+    "N"
+   ],
+   "our_knob": "SupplyStatus.AllowLatePlan"
+  },
+  {
+   "name": "PartSourceType.ConstraintMinimumRule",
+   "family": "sourcing",
+   "kind": "control-table-field",
+   "values": [
+    "Ignore",
+    "Use",
+    "MultiplePeriods"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "SupplyType.Source (via PartSource Type.PlannedOrderSupplyType.Source)",
+   "family": "sourcing",
+   "kind": "control-table-field",
+   "values": [
+    "Buy",
+    "Make",
+    "Transfer"
+   ],
+   "our_knob": "SupplyType.Source"
+  },
+  {
+   "name": "PartSource Part.Name/Part.Site vs TransferPart.Name/TransferPart.Site",
+   "family": "sourcing",
+   "kind": "part-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "Valid PartSource records on transfer and sourcing parts",
+   "family": "sourcing",
+   "kind": "processing-rule",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "PartType.SafetyLeadTimeCalendarRule",
+   "family": "lead_time",
+   "kind": "control-table-field",
+   "values": [
+    "TimeUnits",
+    "Everyday"
+   ],
+   "our_knob": "PartType.SafetyLeadTimeCalendarRule"
+  },
+  {
+   "name": "Transfer lead time elements (safety, dock-to-stock, transit, pre-ship at the consuming site)",
+   "family": "sourcing",
+   "kind": "part-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "PartSource.SupplierUOM / UnitOfMeasure.BaseConversion",
+   "family": "sourcing",
+   "kind": "part-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "Order.Type.Source = Transfer (ScheduledReceipt)",
+   "family": "sourcing",
+   "kind": "control-table-field",
+   "values": [
+    "Transfer",
+    "Make",
+    "Buy"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "SupplyType.ProcessingRule = InTransit / InTransitExact",
+   "family": "sourcing",
+   "kind": "control-table-field",
+   "values": [
+    "InTransit",
+    "InTransitExact"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "SupplyStatus.Reschedule = Received",
+   "family": "sourcing",
+   "kind": "control-table-field",
+   "values": [
+    "FromOrder",
+    "Reschedulable",
+    "NonReschedulable",
+    "Received",
+    "RecommendOnly",
+    "RecommendIfType",
+    "Scheduled"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "Address fields (CustomerDestination, LogisticsLocation, Site, Supplier)",
+   "family": "sourcing",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "AttributeMapType.SupplySelection",
+   "family": "pooling",
+   "kind": "control-table-field",
+   "values": [
+    "Y",
+    "N"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "AttributeMapType.ForecastConsumption",
+   "family": "pooling",
+   "kind": "control-table-field",
+   "values": [
+    "Y",
+    "N"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "AttributeMapType.ForecastAdjustment",
+   "family": "pooling",
+   "kind": "control-table-field",
+   "values": [
+    "Y",
+    "N"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "MUEPoolNettingType.AttributeRule",
+   "family": "pooling",
+   "kind": "control-table-field",
+   "values": [
+    "Ignore",
+    "Net"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "MUEPoolNettingType.AttributeExcessRule",
+   "family": "pooling",
+   "kind": "control-table-field",
+   "values": [
+    "Ignore",
+    "Use"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "MUEPoolNettingType.AttributeFlowToCommon",
+   "family": "pooling",
+   "kind": "control-table-field",
+   "values": [
+    "Ignore",
+    "Forecast"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "AttributeMap.FromAttributeName / FromAttributeValue",
+   "family": "pooling",
+   "kind": "control-table-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "AttributeMap.ToAttributeName / ToAttributeValue",
+   "family": "pooling",
+   "kind": "control-table-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "AttributeMap.Enabled",
+   "family": "pooling",
+   "kind": "control-table-field",
+   "values": [
+    "Y",
+    "N"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "AttributeMap.Weight",
+   "family": "pooling",
+   "kind": "control-table-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "Attribute fields on demand tables (ForecastDetail, IndependentDemand, PartCustomer / PartCustomerTimePhasedAttributes, TimePhasedSafety)",
+   "family": "pooling",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "Attribute fields on supply tables (OnHand, PartSource, ScheduledReceipt)",
+   "family": "pooling",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "PartType.CommitLevel",
+   "family": "priority_allocation",
+   "kind": "control-table-field",
+   "values": [
+    "High",
+    "MediumExplodePriority",
+    "Medium",
+    "Low"
+   ],
+   "our_knob": "PartType.CommitLevel"
+  },
+  {
+   "name": "HistoricalDemandCategoryType.ProcessingRule",
+   "family": "mps_consumption",
+   "kind": "control-table-field",
+   "values": [
+    "Forecast",
+    "ForecastOverride",
+    "RebalancingAdjustment",
+    "RebalancingForecastOverride",
+    "Actual",
+    "None",
+    "Target"
+   ],
+   "our_knob": "ForecastCategory.Role"
+  },
+  {
+   "name": "SafetyStockQuantityRule (TimePhasedQuantity / TimePhasedQuantityToLatest / TimePhasedSafetyDaysTotal / TimePhasedSafetyDaysMaximum)",
+   "family": "pooling",
+   "kind": "control-table-field",
+   "values": [
+    "TimePhasedQuantity",
+    "TimePhasedQuantityToLatest",
+    "TimePhasedSafetyDaysTotal",
+    "TimePhasedSafetyDaysMaximum"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "OrderPolicy.LotSizeLastOrder",
+   "family": "order_policy",
+   "kind": "control-table-field",
+   "values": [
+    "Y",
+    "N"
+   ],
+   "our_knob": "OrderPolicy.LotSizeLastOrder"
+  },
+  {
+   "name": "SafetyStockRule (OrderPointUnder / OrderPointOver / OrderPointAverage)",
+   "family": "pooling",
+   "kind": "control-table-field",
+   "values": [
+    "OrderPointUnder",
+    "OrderPointOver",
+    "OrderPointAverage"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "PartType.ForecastConsumptionOrder",
+   "family": "mps_consumption",
+   "kind": "control-table-field",
+   "values": [
+    "Normal",
+    "NormalNested",
+    "Forward",
+    "Backward",
+    "AlternatingForward",
+    "AlternatingBackward"
+   ],
+   "our_knob": "PartType.ForecastConsumptionOrder"
+  },
+  {
+   "name": "PartType.FeatureBOMRule",
+   "family": "effectivity",
+   "kind": "control-table-field",
+   "values": [
+    "HighVolume",
+    "Ignore",
+    "Normal"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "BillOfMaterial.FeatureRule",
+   "family": "effectivity",
+   "kind": "bom-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "IndependentDemandFeatureList table / IndependentDemand.FeatureList",
+   "family": "effectivity",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "ScheduledReceiptFeatureList table / ScheduledReceipt.FeatureList",
+   "family": "effectivity",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "Feature table (Name, Description)",
+   "family": "effectivity",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "FeatureMap table (Part, FromRule, ToFeature)",
+   "family": "effectivity",
+   "kind": "control-table-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "AND operator for features (Global Settings > Client category)",
+   "family": "effectivity",
+   "kind": "global-setting",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "Incremental availability forced on (Part.IncrementalRule.ProcessingRule overridden)",
+   "family": "effectivity",
+   "kind": "processing-rule",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "RR_Analytics_FeatureBOM_FeatureRule",
+   "family": "effectivity",
+   "kind": "workbook-parameter",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "RR_Analytics_WhereConsumedHighVolume_BeginDate / RR_Analytics_WhereConsumedHighVolume_EndDate",
+   "family": "effectivity",
+   "kind": "workbook-parameter",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "WhereConsumedToHighVolumeOrder table",
+   "family": "effectivity",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "Lot sizing on configurable end-items",
+   "family": "effectivity",
+   "kind": "processing-rule",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "FeatureBOMRule restricted to make parts",
+   "family": "effectivity",
+   "kind": "processing-rule",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "ScheduledReceipt undefined DueDate with feature mapping",
+   "family": "effectivity",
+   "kind": "processing-rule",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "Interchangeable part groups with Feature BOM",
+   "family": "effectivity",
+   "kind": "processing-rule",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "Safety stock on configurable end-items",
+   "family": "effectivity",
+   "kind": "processing-rule",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "OptimizationConfiguration.ProcessingRule",
+   "family": "optimization",
+   "kind": "control-table-field",
+   "values": [
+    "Use",
+    "Ignore"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "Part.OptimizationConfiguration",
+   "family": "optimization",
+   "kind": "part-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "OptimizationConfiguration.HorizonCalendar / HorizonIntervalCount",
+   "family": "optimization",
+   "kind": "control-table-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "OptimizationConfiguration.IntegerRelaxationHorizon",
+   "family": "optimization",
+   "kind": "control-table-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "OptimizationConfiguration.ObjectiveConfiguration (+ Part/Constraint/BinaryDecision.ObjectiveConfiguration overrides)",
+   "family": "optimization",
+   "kind": "control-table-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "SPOEObjectiveConfigurationDetail.Objective / Weight",
+   "family": "optimization",
+   "kind": "control-table-field",
+   "values": [
+    "Balance",
+    "BinaryDecision",
+    "Lateness",
+    "ProductionCost",
+    "Revenue",
+    "Substitution",
+    "AbsolutePrePlanLimitViolation",
+    "BalanceSlack",
+    "BelowSafetyStock",
+    "LateScheduledReceipt",
+    "MaximumInventoryViolation",
+    "MinimumCapacityViolation",
+    "NegativeBalance",
+    "StorageViolation",
+    "UnsatisfiedDemand",
+    "UnusedScheduledReceipt",
+    "WarmStartViolation"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "SPOEObjectiveConfigurationDetail.ScaleByBucketDuration",
+   "family": "optimization",
+   "kind": "control-table-field",
+   "values": [
+    "Y",
+    "N"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "SPOEObjectiveConfigurationDetail.TimeDiscountingRule",
+   "family": "optimization",
+   "kind": "control-table-field",
+   "values": [
+    "Ignore",
+    "ExponentialCurve"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "OptimizationConfiguration.DemandPriorityRule (+ OrderPriority.OptimizationPriority)",
+   "family": "optimization",
+   "kind": "control-table-field",
+   "values": [
+    "Calculated",
+    "OptimizationPriority"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "OptimizationConfiguration.WarmStartType",
+   "family": "optimization",
+   "kind": "control-table-field",
+   "values": [
+    "Ignore",
+    "Use"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "OptimizationConfiguration.EnforceAbsolutePrePlanLimit + PartSource.AbsolutePrePlanLimit",
+   "family": "optimization",
+   "kind": "control-table-field",
+   "values": [
+    "Y",
+    "N"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "Constraint preplanning (Global Settings > Analytics category)",
+   "family": "optimization",
+   "kind": "global-setting",
+   "values": [
+    "Yes",
+    "No"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "Part.PlanningCalendars.SPOECalendarProfile / Constraint.SPOECalendarProfile / BinaryDecision.SPOECalendarProfile",
+   "family": "optimization",
+   "kind": "control-table-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "BinaryDecision.Cost (+ BinaryDecisionType, BinaryDecisionSource)",
+   "family": "optimization",
+   "kind": "control-table-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "ConstraintType.UsageRule = MinimumCapacity + ConstraintAvailable.Rate",
+   "family": "optimization",
+   "kind": "control-table-field",
+   "values": [
+    "Capacity",
+    "MinimumCapacity",
+    "Storage"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "ConstraintType.UsageRule = Storage + PartConstraint table",
+   "family": "optimization",
+   "kind": "control-table-field",
+   "values": [
+    "Capacity",
+    "MinimumCapacity",
+    "Storage"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "IncrementalRule.ProcessingRule = On + SupplyStatus.IncrementalSplit = FromPart",
+   "family": "optimization",
+   "kind": "control-table-field",
+   "values": [
+    "On",
+    "Off"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "OrderPolicy.LotSizeLastOrder = Y / Part.Type.SupplyAllocationRule = ByAvailable",
+   "family": "optimization",
+   "kind": "control-table-field",
+   "values": [
+    "Y",
+    "N"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "Status.RescheduleRule (Scheduled vs NonReschedulable)",
+   "family": "optimization",
+   "kind": "control-table-field",
+   "values": [
+    "FromOrder",
+    "Reschedulable",
+    "NonReschedulable",
+    "Scheduled",
+    "RecommendOnly",
+    "Received"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "Control tables",
+   "family": "global",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "Algorithm modifiers",
+   "family": "global",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "MUEPoolNetting.PoolRule",
+   "family": "global",
+   "kind": "control-table-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "priority and target percentage (Multi-sourcing)",
+   "family": "global",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "Algorithm compatibility and limitations",
+   "family": "global",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "Time Unit bucket days after run date",
+   "family": "global",
+   "kind": "global-setting",
+   "values": null,
+   "our_knob": "GlobalSetting.TimeUnitBucketDays"
+  },
+  {
+   "name": "Maximum planned orders",
+   "family": "netting",
+   "kind": "global-setting",
+   "values": null,
+   "our_knob": "GlobalSetting.MaxPlannedOrders"
+  },
+  {
+   "name": "OrderPolicy.MaximumUsage",
+   "family": "order_policy",
+   "kind": "control-table-field",
+   "values": [
+    "Ignore",
+    "Use",
+    "OverRideDaysSupply",
+    "Average",
+    "Kanban",
+    "CampaignPlanning"
+   ],
+   "our_knob": "OrderPolicy.MaximumUsage"
+  },
+  {
+   "name": "OrderPolicy.LotSizeLastOrder",
+   "family": "order_policy",
+   "kind": "control-table-field",
+   "values": [
+    "Y",
+    "N"
+   ],
+   "our_knob": "OrderPolicy.LotSizeLastOrder"
+  },
+  {
+   "name": "Calendar (Inventory Analysis category)",
+   "family": "global",
+   "kind": "global-setting",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "Buckets after anchor date",
+   "family": "global",
+   "kind": "global-setting",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "Buckets before anchor date",
+   "family": "global",
+   "kind": "global-setting",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "Periods of coverage calendar",
+   "family": "global",
+   "kind": "global-setting",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "Constraint preplanning",
+   "family": "capacity",
+   "kind": "global-setting",
+   "values": [
+    "No",
+    "Yes"
+   ],
+   "our_knob": "GlobalSetting.ConstraintPreplanning"
+  },
+  {
+   "name": "PartSource.AbsolutePrePlanLimit",
+   "family": "global",
+   "kind": "part-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "Automatically update TransactionSequence",
+   "family": "global",
+   "kind": "global-setting",
+   "values": [
+    "No",
+    "Yes"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "TransactionSequence",
+   "family": "global",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "Project management finish dates",
+   "family": "global",
+   "kind": "global-setting",
+   "values": [
+    "End of day",
+    "Beginning of next day"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "AND operator for features",
+   "family": "global",
+   "kind": "global-setting",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "BillOfMaterial.FeatureRule",
+   "family": "global",
+   "kind": "bom-field",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "RR_Analytics_Activity_IncludeInactiveIDs",
+   "family": "global",
+   "kind": "workbook-parameter",
+   "values": [
+    "true",
+    "false"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "RR_Analytics_Activity_IncludeInactiveSRs",
+   "family": "global",
+   "kind": "workbook-parameter",
+   "values": [
+    "true",
+    "false"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "RR_Analytics_Activity_IncludeInactiveOHs",
+   "family": "global",
+   "kind": "workbook-parameter",
+   "values": [
+    "true",
+    "false"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "RR_Analytics_Activity_DuplicateSRs / RR_Analytics_Activity_DuplicateCPOs / RR_Analytics_Activity_DuplicateIDs / RR_Analytics_Activity_DuplicateDDs",
+   "family": "global",
+   "kind": "workbook-parameter",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "RR_Analytics_FlatBill_MergeIdentical",
+   "family": "global",
+   "kind": "workbook-parameter",
+   "values": [
+    "true",
+    "false"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "RR_Analytics_FlatBill_MultiSourceExplode",
+   "family": "global",
+   "kind": "workbook-parameter",
+   "values": [
+    "False",
+    "True"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "RR_Analytics_FlatBill_SubstituteComponents",
+   "family": "global",
+   "kind": "workbook-parameter",
+   "values": [
+    "True",
+    "False"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "RR_Analytics_FlatBill_AlternatePartsExplode",
+   "family": "global",
+   "kind": "workbook-parameter",
+   "values": [
+    "FromMultiSourceExplode",
+    "Exclude",
+    "Include"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "RR_Analytics_FlatBill_ExplodeNoOrders",
+   "family": "global",
+   "kind": "workbook-parameter",
+   "values": [
+    "False",
+    "True"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "RR_Analytics_FlatBill_ParameterDate",
+   "family": "global",
+   "kind": "workbook-parameter",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "RR_Analytics_FlatBill_Model",
+   "family": "global",
+   "kind": "workbook-parameter",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "RR_Analytics_InventoryAnalysis_Calendar / RR_Analytics_InventoryAnalysis_BucketsBefore / RR_Analytics_InventoryAnalysis_BucketsAfter",
+   "family": "global",
+   "kind": "workbook-parameter",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "RR_Analytics_WhereConsumed_BeginDate / RR_Analytics_WhereConsumed_EndDate",
+   "family": "global",
+   "kind": "workbook-parameter",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "RR_Analytics_WhereConsumedForForecast_BeginDate / RR_Analytics_WhereConsumedForForecast_EndDate",
+   "family": "global",
+   "kind": "workbook-parameter",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "RR_Analytics_WhereConsumedForSupply_BeginDate / RR_Analytics_WhereConsumedForSupply_EndDate",
+   "family": "global",
+   "kind": "workbook-parameter",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "RR_Analytics_WhereConsumedHighVolume_BeginDate / RR_Analytics_WhereConsumedHighVolume_EndDate",
+   "family": "global",
+   "kind": "workbook-parameter",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "RR_Analytics_FeatureBOM_FeatureRule",
+   "family": "global",
+   "kind": "workbook-parameter",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "RR_Analytics_WhereConsumedForSupply_MaxLevel",
+   "family": "pegging",
+   "kind": "workbook-parameter",
+   "values": null,
+   "our_knob": "GlobalSetting.PeggingDepth"
+  },
+  {
+   "name": "Type.ProcessingRule",
+   "family": "netting",
+   "kind": "processing-rule",
+   "values": [
+    "Ignore",
+    "Non-Nettable"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "Status.ProcessingRule",
+   "family": "netting",
+   "kind": "processing-rule",
+   "values": [
+    "Ignore"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "Order.Type.ProcessingRule",
+   "family": "netting",
+   "kind": "processing-rule",
+   "values": [
+    "Ignore"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "Status.IgnoreSupply",
+   "family": "netting",
+   "kind": "control-table-field",
+   "values": [
+    "Y"
+   ],
+   "our_knob": "SupplyStatus.IgnoreSupply"
+  },
+  {
+   "name": "Status.State",
+   "family": "netting",
+   "kind": "control-table-field",
+   "values": [
+    "Historical"
+   ],
+   "our_knob": null
+  },
+  {
+   "name": "Quantity / ShippedQuantity",
+   "family": "netting",
+   "kind": "other",
+   "values": null,
+   "our_knob": null
+  },
+  {
+   "name": "OrderPolicy.OrderGenerationRule",
+   "family": "netting",
+   "kind": "control-table-field",
+   "values": [
+    "NoOrders",
+    "AnyTime",
+    "AfterRunDate",
+    "AfterPTF"
+   ],
+   "our_knob": "OrderPolicy.OrderGenerationRule"
+  },
+  {
+   "name": "BillOfMaterial.Target",
+   "family": "substitution",
+   "kind": "bom-field",
+   "values": null,
+   "our_knob": "BillOfMaterial.Target"
+  },
+  {
+   "name": "Part.PrimaryPartSource",
+   "family": "netting",
+   "kind": "part-field",
+   "values": null,
+   "our_knob": null
+  }
+ ]
+}

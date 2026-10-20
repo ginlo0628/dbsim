@@ -1,0 +1,1621 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>技術架構 · DeltaSim</title>
+<style>
+:root{
+  --bg:#eef2f7; --card:#fff; --line:#dfe6ef; --text:#1f2d3d; --muted:#7a8ca0;
+  --accent:#04699F; --accent2:#03567f; --soft:#e6f1f8; --blue:#4D96C1; --green:#55A4A1;
+  --grid:#e9e9e5; --ghost:#b9b9b2;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;padding:0}
+body{
+  background:var(--bg); color:var(--text);
+  font-family:"Noto Sans TC","Microsoft JhengHei",sans-serif;
+  font-size:15px; line-height:1.65; -webkit-font-smoothing:antialiased;
+  overflow-x:hidden;
+}
+a{color:var(--blue)}
+code{font-family:ui-monospace,"Cascadia Mono",Consolas,monospace;font-size:.92em;
+  background:#f0f0ed;border-radius:4px;padding:1px 4px;word-break:break-word}
+/* ---------- nav ---------- */
+.nav{background:var(--card); border-bottom:1px solid var(--line); position:sticky; top:0; z-index:40}
+.nav .inner{max-width:1120px; margin:0 auto; padding:9px 16px; display:flex; flex-wrap:wrap; align-items:center; gap:4px 2px}
+.nav .brand{font-weight:700; letter-spacing:.04em; margin-right:12px; white-space:nowrap}
+.nav .brand span{color:var(--accent)}
+.nav a{display:inline-block; padding:5px 10px; border-radius:7px; color:var(--muted); text-decoration:none; font-size:14px; white-space:nowrap}
+.nav a:hover{background:var(--bg); color:var(--text)}
+.nav a[aria-current="page"]{background:var(--soft); color:var(--accent2); font-weight:600}
+/* ---------- layout ---------- */
+.wrap{max-width:1120px; margin:0 auto; padding:22px 16px 64px}
+h1{font-size:26px; margin:6px 0 4px; letter-spacing:.01em}
+.lede{color:#55544f; margin:0 0 20px; max-width:64ch; font-size:14px}
+.card{background:var(--card); border:1px solid var(--line); border-radius:10px; padding:18px; margin-bottom:16px}
+.sec-t{font-size:13px;color:var(--muted);letter-spacing:1.4px;text-transform:uppercase;margin:26px 0 10px}
+.sec-title{font-size:16px; margin:0 0 2px}
+.sec-sub{color:var(--muted); font-size:13px; margin:0 0 14px; max-width:70ch}
+.card p{margin:0 0 12px; font-size:14px}
+.card p:last-child{margin-bottom:0}
+.card p.q{max-width:72ch}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+/* ---------- banner / status ---------- */
+#banner{position:sticky; top:48px; z-index:30; margin:0 0 14px; display:flex; gap:10px; align-items:flex-start;
+  background:#fff; border:1px solid var(--accent); border-left:5px solid var(--accent); border-radius:10px; padding:11px 13px}
+#banner .bt{font-weight:700; color:var(--accent2); font-size:13.5px; white-space:nowrap}
+#banner .bm{flex:1; min-width:0; font-size:13.5px; word-break:break-word}
+#banner button.bx{border:0; background:none; color:var(--muted); font-size:18px; line-height:1; padding:0 2px; cursor:pointer}
+.status{font-size:13px; display:flex; align-items:center; gap:10px; flex-wrap:wrap; color:var(--muted)}
+.bar-track{height:4px; background:var(--grid); border-radius:2px; overflow:hidden; flex:1 1 140px; min-width:110px}
+.bar-track i{display:block; height:100%; width:38%; background:var(--accent); border-radius:2px; animation:slide 1.25s ease-in-out infinite}
+@keyframes slide{0%{transform:translateX(-100%)}100%{transform:translateX(300%)}}
+.notice{background:#fbfbfa; border:1px dashed #c9c9c3; border-radius:10px; padding:14px 15px; font-size:13.5px; color:#55544f}
+.notice b{display:block; color:var(--text); margin-bottom:4px}
+button.ghost{font-family:inherit; font-size:13.5px; font-weight:600; color:var(--text); background:var(--card);
+  border:1px solid var(--line); border-radius:8px; padding:8px 15px; cursor:pointer; margin-top:10px}
+button.ghost:hover:not(:disabled){background:#efefed}
+button.ghost:disabled{opacity:.45; cursor:default}
+/* ---------- tiles ---------- */
+.tiles{display:grid; grid-template-columns:repeat(auto-fit,minmax(min(144px,100%),1fr)); gap:10px}
+.tile{background:#fbfbfa; border:1px solid var(--line); border-radius:10px; padding:12px 13px}
+.tile .k{font-size:12px; color:var(--muted)}
+.tile .v{font-size:23px; font-weight:700; line-height:1.25; margin-top:2px; font-variant-numeric:tabular-nums; word-break:break-all}
+.tile .v small{font-size:13px; font-weight:600; color:var(--muted); margin-left:2px}
+.tile .n{font-size:11.5px; color:var(--muted); margin-top:1px}
+.tile.hi{background:var(--soft); border-color:#ecd2cd}
+.tile.hi .v{color:var(--accent2)}
+/* ---------- figures ---------- */
+figure{margin:0 0 4px}
+figure svg{display:block; width:100%; height:auto; max-width:100%}
+figcaption{font-size:12.5px; color:var(--muted); margin-top:10px; border-left:2px solid var(--grid); padding-left:10px; max-width:76ch}
+.fig+.fig{margin-top:22px}
+.legend{display:flex; flex-wrap:wrap; gap:6px 16px; margin:0 0 12px; font-size:12px; color:var(--muted)}
+.legend b{display:inline-flex; align-items:center; gap:6px; font-weight:500; color:var(--text)}
+.legend .sw{width:11px; height:11px; border-radius:3px; display:inline-block; border:1px solid var(--line)}
+.legend .dash{width:16px; height:0; border-top:1px dashed var(--ghost); display:inline-block}
+/* ---------- module list ---------- */
+.mods{margin:16px 0 0; border-top:1px solid var(--grid)}
+.mods .lg{font-size:12px; color:var(--muted); letter-spacing:.06em; margin:14px 0 6px; font-weight:600}
+.mods .m{display:flex; gap:10px; align-items:baseline; padding:6px 0; border-top:1px solid var(--grid); font-size:13.5px}
+.mods .m:first-of-type{border-top:0}
+.mods .m .p{font-family:ui-monospace,Consolas,monospace; font-size:12.5px; color:var(--text); flex:0 0 auto; min-width:0; word-break:break-all}
+.mods .m .l{font-variant-numeric:tabular-nums; color:var(--accent2); font-weight:700; flex:0 0 auto; font-size:12.5px}
+.mods .m .r{color:#55544f; flex:1 1 220px; min-width:0; font-size:13px}
+/* ---------- mechanism grid ---------- */
+.mech{display:grid; gap:14px; grid-template-columns:repeat(auto-fit,minmax(min(282px,100%),1fr))}
+.mech .m{background:#fbfbfa; border:1px solid var(--line); border-radius:10px; padding:14px}
+.mech .m h3{font-size:14.5px; margin:0 0 8px}
+.mech .m h3 i{font-style:normal; display:inline-grid; place-items:center; width:21px; height:21px; border-radius:99px;
+  background:var(--soft); color:var(--accent2); font-size:12px; font-weight:700; border:1px solid #ecd2cd; margin-right:7px; vertical-align:1px}
+.mech .m p{font-size:13px; margin:10px 0 0; color:#55544f}
+.mech .m .cost{margin-top:10px; padding-top:10px; border-top:1px solid var(--grid); font-size:12.5px; color:#55544f}
+.mech .m .cost b{color:var(--accent2); font-weight:700}
+/* ---------- limits ---------- */
+.lim{background:var(--card); border:1px solid var(--line); border-left:3px solid var(--accent); border-radius:10px; padding:18px; margin-bottom:16px}
+.lim h2{font-size:16px; margin:0 0 10px}
+.lim ol{margin:0; padding-left:1.3em}
+.lim li{margin-bottom:14px; font-size:14px}
+.lim li:last-child{margin-bottom:0}
+.lim li b{color:var(--accent2)}
+.lim .kicker{font-size:13px; color:var(--muted); margin:14px 0 0; padding-top:12px; border-top:1px solid var(--grid)}
+.todo{margin:12px 0 0; padding:0; list-style:none; display:grid; gap:4px 14px; grid-template-columns:repeat(auto-fit,minmax(min(224px,100%),1fr)); font-size:12.5px; color:#55544f}
+.todo li{padding-left:16px; position:relative}
+.todo li::before{content:"—"; position:absolute; left:0; color:var(--ghost)}
+/* ---------- next ---------- */
+.nx{display:grid; gap:10px; grid-template-columns:repeat(auto-fit,minmax(min(232px,100%),1fr))}
+.nx a{display:block; background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px; text-decoration:none}
+.nx a:hover{border-color:var(--accent); background:#fffdfd}
+.nx b{display:block; color:var(--text); font-size:14.5px}
+.nx span{display:block; font-size:12.5px; color:var(--muted); margin-top:3px}
+footer{color:var(--muted); font-size:12.5px; padding:22px 0 0; border-top:1px solid var(--line); margin-top:30px}
+@media (max-width:560px){
+  .nav .inner{padding:7px 16px}
+  .nav .brand{margin-right:8px; font-size:14px}
+  .nav a{padding:4px 7px; font-size:13px}
+  h1{font-size:22px}
+  .card{padding:14px}
+  .lim{padding:14px}
+  .mods .m{flex-wrap:wrap; gap:4px 10px}
+}
+</style>
+
+<link rel="stylesheet" href="/static/_theme.css">
+<script src="/static/_theme.js"></script>
+</head>
+<body>
+
+<nav class="nav">
+  <div class="inner">
+    <div class="brand">Delta<span>Sim</span></div>
+    <a href="/overview">總覽</a>
+    <a href="/workbook">儀表板</a>
+    <a href="/demand">需求轉換</a>
+    <a href="/scenarios">情境模擬</a>
+    <a href="/concurrent">併行規劃</a>
+    <a href="/ctp">接單試算</a>
+    <a href="/bench">效能實測</a>
+    <a href="/network">供應網路</a>
+    <a href="/data">資料瀏覽</a>
+    <a href="/arch" aria-current="page">技術架構</a>
+  </div>
+</nav>
+
+<main class="wrap">
+
+  <div id="banner" hidden>
+    <span class="bt">讀取失敗</span>
+    <span class="bm" id="bmsg"></span>
+    <button class="bx" id="bx" type="button" title="關閉" aria-label="關閉">&times;</button>
+  </div>
+
+  <h1>技術架構</h1>
+  <p class="lede">
+    這一頁把 DeltaSim 從外到內拆開：請求打進來以後經過哪幾層、一次 what-if 在裡面走過哪幾步、
+    三個核心機制各自付了什麼代價、六張表怎麼長成一張相依圖、為什麼我們沒有照抄 Kinaxis 的版本鏈，
+    以及這套東西在哪裡會先壞。圖都是現場畫的 SVG，行數與資料列數都向 <code>GET /api/arch</code> 要，
+    取不到就明說取不到，不會拿寫死的數字充當。
+  </p>
+
+  <!-- ============================================================ 規模 -->
+  <div class="sec-t">這套程式有多大</div>
+  <section class="card">
+    <h2 class="sec-title">實際規模</h2>
+    <p class="sec-sub">以下每個數字都是伺服器當場數出來的，不是估的。「約兩千行」這個說法在這裡會被它自己的程式碼校正。</p>
+    <div class="status" id="archLoading"><span>正在向 /api/arch 讀取模組行數與資料列數…</span><span class="bar-track"><i></i></span></div>
+    <div id="archFail" hidden>
+      <div class="notice">
+        <b>行數與資料列數目前讀不到</b>
+        <span id="archFailMsg"></span>
+        這一頁其餘的說明與示意圖都不依賴它，照樣可以讀；但這裡不會顯示任何推測或寫死的數字。
+      </div>
+      <button class="ghost" id="archRetry" type="button">重新讀取</button>
+    </div>
+    <div id="archTiles" hidden>
+      <div class="tiles" id="tilesCode"></div>
+      <h2 class="sec-title" style="margin-top:18px">記憶體裡現在有多少資料</h2>
+      <p class="sec-sub" id="countsSub">六張表的實際列數。這是目前這台伺服器載入的資料集，不是上限。</p>
+      <div class="tiles" id="tilesCounts"></div>
+    </div>
+  </section>
+
+  <!-- ============================================================ 1 分層 -->
+  <div class="sec-t">一 · 分層</div>
+  <section class="card">
+    <h2 class="sec-title">四層，一條直線</h2>
+    <p class="sec-sub">沒有框架、沒有服務匯流排、沒有訊息佇列。一個 uvicorn 行程裡，請求從上往下穿過四層就回來了。</p>
+
+    <div class="fig">
+      <figure>
+        <div id="figLayers"></div>
+        <figcaption id="capLayers">
+          每個模組方塊上的數字是它的實際行數，橫條是同一個數字按最長的模組等比縮放，方便看出重量分布。
+        </figcaption>
+      </figure>
+    </div>
+
+    <div class="mods" id="modList"></div>
+
+    <p class="q" style="margin-top:16px">
+      值得注意的是這張圖裡<b>沒有</b>的東西：沒有資料庫、沒有 ORM、沒有快取伺服器、沒有工作佇列。
+      規劃要用的資料全部在 <code>core/store.py</code> 的那幾條 list 裡，所以 <code>engine/</code> 不需要知道任何 I/O，
+      它只是在記憶體裡走陣列。這是整套設計最便宜的一個決定：
+      因為沒有外部儲存，所以沒有連線池、沒有交易、沒有 N+1 查詢，也沒有「為了少打一次資料庫而做的快取」。
+      代價寫在最後一節——這個世界活在記憶體裡，<code>uvicorn</code> 一停就什麼都不剩。
+    </p>
+  </section>
+
+  <!-- ============================================================ 2 生命週期 -->
+  <div class="sec-t">二 · 一次 what-if 的生命週期</div>
+  <section class="card">
+    <h2 class="sec-title">從一個 HTTP 請求到一個答案</h2>
+    <p class="sec-sub">
+      這是整頁最重要的一段。規劃員在 <a href="/scenarios">情境模擬</a> 把某個料號的 lead time 從 14 天改成 21 天，
+      按下去之後引擎實際做了什麼事——以下兩張圖拆成「寫入」與「重算」兩半，因為它們的成本結構完全不同：
+      寫入的成本與資料量無關，重算的成本只與「改動影響到多少節點」有關。
+    </p>
+
+    <div class="fig">
+      <figure>
+        <div id="figWrite"></div>
+        <figcaption>
+          寫入路徑：五步都是 dict 操作，沒有一步需要掃資料、沒有一步需要複製資料。
+          走完這五步，引擎只知道「有一個節點髒了」，還沒有算任何東西。
+        </figcaption>
+      </figure>
+    </div>
+
+    <p class="q" style="margin-top:18px">
+      第三步是整個設計的核心：<code>Scenario.set</code> 只往 <code>overlay[(表, 欄)][列索引]</code> 塞一個值，
+      base 的欄式 list 一個位元都沒動。這代表同一份 base 資料可以被任意多個情境同時疊著讀，
+      誰都不會污染誰——<a href="/concurrent">併行規劃</a>那頁示範的就是這件事。
+      第四步 <code>node_key_for</code> 則是把「資料的座標」翻譯成「規劃的座標」：
+      改的是 <code>Part</code> 就用它的 <code>id</code>，改的是 <code>BOM</code> 就用 <code>parent@parent_site</code>，
+      改的是 <code>Demand</code>／<code>Supply</code>／<code>PartSource</code> 就用 <code>part@site</code>。
+      改到會影響列身分的欄位（<code>part</code>、<code>site</code>、<code>parent</code>、<code>bom_type</code> 這類）時，
+      舊的節點鍵和新的節點鍵<b>都</b>要進 dirty 種子，否則那一列「搬走」之後，原來的節點會留著一筆不該存在的需求。
+    </p>
+
+    <div class="fig" style="margin-top:22px">
+      <h2 class="sec-title">重算怎麼走，剪枝剪在哪裡</h2>
+      <p class="sec-sub">
+        dirty 種子只有一個節點，但它下游可能有幾千個。引擎不會把下游全部重算——它一邊走一邊問
+        「我展開給子節點的需求，跟上次有沒有不一樣？」沒有不一樣就停在那裡。
+        這裡換一個比上面更極端的例子：改到<b>最上層</b>的 CASDP 預測需求，也就是下游最長、最容易全圖擴散的那一種改動。
+      </p>
+      <div class="legend">
+        <b><i class="sw" style="background:var(--soft);border-color:var(--accent)"></i>被改到的節點（dirty 種子）</b>
+        <b><i class="sw" style="background:#fff;border-color:var(--blue)"></i>實際重算</b>
+        <b><i class="sw" style="background:#fbfbfa;border-color:var(--ghost)"></i>在候選集合裡，但被剪掉</b>
+        <b><i class="dash"></i>展開結果與快取逐筆相同的邊</b>
+      </div>
+      <figure>
+        <div id="figWalk"></div>
+        <figcaption>
+          方塊裡的圈號是全域拓樸序的位置：消費端一定排在供應端前面，所以走到任何一個節點時，
+          它所有上游來源的 dependent demand 都已經齊了，不會算到半套又得重算。
+          這個例子裡候選集合是 9 個節點（種子加它的全部下游），實際只重算 7 個，
+          <code>SNP-00088@F18</code> 與它下游的 <code>TM32-00750@F18</code> 整條被剪掉。
+          真實的數字請看 <a href="/bench">效能實測</a>——那裡每一次改動的候選數、重算數與毫秒都是量出來的。
+        </figcaption>
+      </figure>
+    </div>
+
+    <p class="q" style="margin-top:18px">
+      剪枝的判斷只有一行：<code>if srcs.get(node) != evs: dirty.add(tgt)</code>。
+      <code>evs</code> 是這次重算後要給某個子節點的 dependent demand 事件清單，<code>srcs[node]</code> 是上次給的那一份。
+      比的是整份清單，逐筆比 <b>日期</b>、<b><code>round(qty, 6)</code> 後的數量</b>與 <b>peg</b>（需求來源標籤）。
+      三者都一樣就當作「什麼都沒發生」，子節點不進 dirty，它的整個下游子樹也就不會被碰到。
+      數量一定要 round 再比，否則浮點雜訊會讓每個節點都「有一點點不同」，剪枝就完全失效、增量退化成全量。
+    </p>
+    <p class="q">
+      為什麼這樣剪不會剪錯？因為節點的輸出只取決於兩件事：它自己的參數，以及它收到的 dependent demand。
+      參數變了 → 它自己在 dirty 裡；收到的需求變了 → 上游比對時會把它加進 dirty。
+      兩條路都走不到的節點，答案不可能變。這個推論能成立的前提是「節點彼此獨立」，
+      而那正是最後一節第一條要說的事：一旦引入有限產能，這個前提就不成立了。
+    </p>
+    <p class="q">
+      最後回應裡只有兩個數字真正重要：<code>recomputed</code>（這次碰了幾個節點）與 <code>ms</code>（花了幾毫秒）。
+      前者解釋後者。看到 <code>recomputed</code> 很大而 <code>ms</code> 很小，是因為大部分節點的事件很少；
+      看到 <code>recomputed</code> 很小而 <code>ms</code> 偏大，通常是改到了一個事件極多的 config 層節點。
+    </p>
+  </section>
+
+  <!-- ============================================================ 3 三個機制 -->
+  <div class="sec-t">三 · 三個機制，以及它們的代價</div>
+  <section class="card">
+    <h2 class="sec-title">每一個優點都是一筆交易</h2>
+    <p class="sec-sub">
+      這三件事是「模擬為什麼可以便宜」的全部理由。但三者都不是免費的，而且都有一個明確的規模會讓它停止有效。
+      下面每一格都把代價寫在底下——一個只講好處的架構說明不值得信。
+    </p>
+    <div class="mech">
+      <div class="m">
+        <h3><i>1</i>欄式 in-memory 儲存</h3>
+        <div id="figCol"></div>
+        <p>
+          每張表是 <code>dict[欄名] → list[值]</code>。一列的身分就是它在 list 裡的索引，
+          所以一格的地址是 <code>(表, 欄, 索引)</code> 這個三元組——這正是機制 2 能定位到單一 cell 的前提。
+          唯一的索引結構是 <code>id_index</code>（主鍵字串 → 列索引）。
+        </p>
+        <div class="cost">
+          <b>代價：</b>除了主鍵以外沒有任何索引，所以「找出所有 lead time 大於 30 的料號」只能整欄掃描。
+          值是 Python 物件而不是緊實的數值陣列，記憶體密度比 NumPy 差一個檔次。
+          <br><b>會在哪裡停止擴展：</b>全部資料必須進得了一台機器的記憶體。再往上一個量級
+          （十萬級節點、百萬級 BOM），全量規劃就會從「可以等」變成「不能等」，而 GIL 讓多核沒有免費的出路；
+          出路是把淨算搬到 C 擴充或改成陣列化批次運算，而那會跟現在「一個節點一次呼叫」的結構正面衝突。
+        </div>
+      </div>
+      <div class="m">
+        <h3><i>2</i>情境只存差異</h3>
+        <div id="figOv"></div>
+        <p>
+          情境是一棵樹，<code>s0</code> 是 base。子情境不複製任何資料，只帶一本
+          <code>overlay: {(表, 欄): {索引: 值}}</code> 和一個 parent 指標。讀值沿 parent 鏈往上找，
+          第一個命中的 overlay 就是答案，都沒命中就落到 base 的 list。
+          開一個情境是 O(1)，與資料量完全無關。
+        </p>
+        <div class="cost">
+          <b>代價：</b>讀變貴了。深度 <code>d</code> 的情境，每讀一格最壞要查 <code>d</code> 本 dict 才落到 base。
+          我們選的是「寫便宜、讀較貴」，前提是樹很淺。
+          <br><b>會在哪裡停止擴展：</b>情境樹一深就線性退化。真要做到幾十層的分支鏈，
+          或被 <a href="/ctp">接單試算</a>那種「開暫時分支 → 算 → 丟掉」的模式反覆堆疊，
+          就會需要合併視圖快取或位元陣列式的可見性過濾——也就是繞回 Kinaxis 原本那套設計。
+        </div>
+      </div>
+      <div class="m">
+        <h3><i>3</i>增量重算</h3>
+        <div id="figInc" ></div>
+        <p>
+          相依圖的節點是 <code>part@site</code>，邊只有兩種來源。改一格 → 推出它牽涉的節點 → 標記 dirty →
+          取 <code>dirty ∪ descendants(dirty)</code>，沿全域拓樸序掃過去，
+          每個節點把展開結果與快取逐筆比對，有變才往下傳。
+        </p>
+        <div class="cost">
+          <b>代價：</b>要多維護一份快取（<code>dep[目標節點][來源節點] = 事件清單</code>），
+          而且每次重算都要付「逐筆比對」的成本——改到真的會全圖擴散的參數時，增量比全量還慢一點。
+          <br><b>會在哪裡停止擴展：</b>高 fan-in 節點。被幾十、上百個母件共用的 <code>RAW-*</code>，
+          反過來說就是「改一個上層 config 參數可能弄髒半張圖」。所以
+          <a href="/bench">效能實測</a>該被當成「增量在什麼樣的改動上有效」的分布來看，
+          報一個平均倍數其實是在掩蓋這個分布。
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================================ 4 資料模型 -->
+  <div class="sec-t">四 · 資料模型</div>
+  <section class="card">
+    <h2 class="sec-title">六張表，兩種邊</h2>
+    <p class="sec-sub">
+      欄位命名照廠商 Data Spec 的精神，但只留了六張表。主鍵欄一律叫 <code>id</code>，
+      日期一律是 ISO 字串，cell 的值只會是 str／int／float／None——沒有巢狀結構、沒有物件。
+    </p>
+
+    <div class="fig">
+      <figure>
+        <div id="figTables"></div>
+        <figcaption>
+          上半：每張表都能被對應回一個 <code>part@site</code> 節點，這是 <code>node_key_for</code> 做的事，
+          也是「改一格資料」能變成「弄髒哪幾個節點」的唯一通道。
+          下半：相依圖的邊只有這兩種來源，沒有第三種。方向一律是消費端 → 供應端，
+          因為需求是從上往下展開的，拓樸序也就把消費端排在前面。
+        </figcaption>
+      </figure>
+    </div>
+
+    <p class="q" style="margin-top:18px">
+      <code>Calendar</code> 那一格是刻意畫成虛線的：合成器確實把 400 天的行事曆（週末標成非工作日）載進記憶體，
+      但 <code>engine/mrp.py</code> 從頭到尾沒有讀它一次。所有 lead time 都是直接減日曆日。
+      這不只是功能缺口，它還讓所有既有測試的預期日期都建立在「每天都是工作日」之上——
+      換成真工作日曆的那天，<code>release_date</code> 的每一處推算與每一個測試的預期值都要一起改。
+    </p>
+
+    <div class="fig" style="margin-top:22px">
+      <h2 class="sec-title">網路的形狀：CASDP → JDP → SNP → 晶圓 → 製程站別 → 原材料</h2>
+      <p class="sec-sub">
+        合成資料的形狀刻意照台積電的規劃階層長。每個料號有一個整數層級，邊只從低層級指向嚴格更高的層級，
+        所以產生出來的網路在結構上保證無環。名字全是合成的，不含任何真實資料。
+      </p>
+      <figure>
+        <div id="figLadder"></div>
+        <figcaption>
+          CASDP 與 JDP 這兩層是 <code>Config</code>，它們之間用 <code>bom_type="Planning"</code> ＋
+          <code>option_ratio</code> 做比例展開（同一母件的子件比例是整數且合計恰好 100）；
+          其餘都是 <code>Normal</code>。顆到片的換算是 <code>qty_per = 1/GDPW</code>，良率放在 <code>Part.yield</code>。
+          客戶訂單落在 L2／L3 的 SNP 層，長期預測落在 L0／L1 並按 28 天分桶——
+          分桶是為了讓每個節點的短缺日期數（也就是計畫訂單數）接近真實，而不是每天開一張單。
+          在 <a href="/network">供應網路</a>那頁可以從任一節點往下展開真正的拓樸。
+        </figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- ============================================================ 5 為什麼不照抄 -->
+  <div class="sec-t">五 · 為什麼不照抄 Kinaxis 的做法</div>
+  <section class="card">
+    <h2 class="sec-title">那套複雜度服務的不是 MRP</h2>
+    <p class="sec-sub">
+      這一節是整個專案最容易被誤讀的地方，所以講清楚：Kinaxis 的設計不是過度工程，它每一個部件都在解一個真實問題。
+      只是那些問題不是我們的問題。
+    </p>
+
+    <div class="fig">
+      <figure>
+        <div id="figVs"></div>
+        <figcaption>
+          左邊是版本鏈：每一筆記錄是一條鏈，每次變更在鏈上多一個節點，而每個節點是該筆記錄的
+          <b>完整拷貝</b>（含沒改的欄位）；子 scenario 只保存指向鏈上特定節點的差異清單。
+          讀取由 version manager 沿鏈從新往舊走，取第一個「創建版本屬於這個 plan 可見版本集合」的節點。
+          右邊是我們的做法：base 一份欄式 list，每個情境一本 cell 級的 overlay dict 加一個 parent 指標。
+          下半把差別畫成一筆改動的實際儲存成本。
+        </figcaption>
+      </figure>
+    </div>
+
+    <p class="q" style="margin-top:18px">
+      左邊每一個部件都有它要解決的問題。<b>節點存整筆完整拷貝</b>，是為了讓任意版本的讀取都是一次指標跳轉，
+      不必沿鏈合併欄位；代價是改一個欄位要複製整列，但換到的是極短的讀取路徑。
+      <b>位元陣列可見性</b>，是把「這個版本在這個 plan 看得見嗎」從集合查詢變成一次位元測試——
+      只有在同時存在上千個 plan、每次解引用都要過濾可見性時，這個優化才值得做。
+      <b>磁碟結構與記憶體 overlay 分離</b>（磁碟上只有 <code>_id</code>／<code>_cv</code>／<code>_idx</code>／<code>_deleted</code> 這類普通欄位，
+      後端資料庫完全不懂版本概念），是為了讓冷資料留在磁碟、讓指標化的代價延到載入時才付，
+      這是 TB 級資料與多租戶共用一台引擎才需要的分工。
+      <b>8,192 的版本上限與持續 collapse</b>，則是版本號空間（位元陣列的寬度）與回收機制的必然結果。
+    </p>
+    <p class="q">
+      關鍵的判斷是：<b>這些複雜度服務的是「上千租戶、TB 級資料、單一引擎多 plan 併發」這個場景，而不是 MRP 本身。</b>
+      我們是單租戶、單機、約一萬三千個料號、六張表、幾十萬個 cell。在這個尺度上，
+      資料全部進得了記憶體（不需要冷熱分層，也就不需要磁碟與記憶體兩套結構）；
+      同時存在的情境是個位數到幾十個而不是上千個（不需要位元陣列，沿 parent 鏈往上查幾層就是答案，
+      而樹本來就只有兩三層深）；版本號空間根本不會用盡（不需要上限，也不需要 collapse）。
+      把這三項拿掉之後，剩下的就是最樸素的形式——而它的語意與版本鏈是一樣的：
+      子情境看不到的值就往母情境拿，母情境改了子情境跟著改，除非子情境自己蓋過那一格。
+    </p>
+    <p class="q">
+      有一個實質差異值得講明白：<b>我們的 delta 粒度是 cell，版本鏈的是整列。</b>
+      改一個料號的 lead time，我們多存一個 dict entry（一個 key 加一個值），版本鏈多存一整列的拷貝。
+      交換條件是我們的讀取要查深度次 dict，而不是一次指標跳轉。
+      情境樹淺的時候這筆交易明顯對我們有利；真要做到樹很深、分支上千，這個決定就該重新檢討——
+      那正是版本鏈勝出的地方。所以這不是「我們的設計比較好」，而是
+      <b>「同樣的語意，在我們的尺度上可以用少兩個數量級的程式碼換到」</b>。
+      這個差距有多大，上面第一節那幾個行數就是答案。
+    </p>
+  </section>
+
+  <!-- ============================================================ 6 限制 -->
+  <div class="sec-t">六 · 限制與邊界</div>
+  <section class="lim">
+    <h2>這套東西哪裡會先壞</h2>
+    <ol>
+      <li>
+        <b>單一行程，所以重算是序列化的。</b>
+        整個世界住在一個 uvicorn 行程裡。端點都是同步函式，FastAPI 會把它們丟到執行緒池，
+        但 GIL 讓 CPU 密集的重算實際上還是一個一個跑。更誠實一點說：共用的
+        <code>Store</code>／<code>Scenario</code>／planner <b>沒有任何鎖</b>，
+        兩個請求同時改同一個情境的行為是未定義的——這不只是慢，是不安全。
+        <div class="fig" style="margin-top:12px">
+          <figure>
+            <div id="figThru"></div>
+            <figcaption>
+              為什麼序列化在這個用途上不要緊：以每日約兩千張訂單估算，平均每 43 秒才來一張，
+              而一次增量重算是百毫秒量級——約 0.23% 的佔用率，排不出隊。
+              這張圖是量級論證，不是量測；<a href="/bench">效能實測</a>那頁才有真正量到的毫秒數。
+              會被感覺到的不是這個平均值，而是突發：十個人同時在同一秒按下重算，
+              或有人在大型資料集上觸發一次全量規劃（那是秒級的）。
+            </figcaption>
+          </figure>
+        </div>
+      </li>
+      <li>
+        <b>狀態活在記憶體裡，重啟就歸零。</b>
+        沒有任何持久化。<code>uvicorn</code> 一停，資料、情境樹、所有 what-if 全部消失，重開就是重新合成一份。
+        這代表我們完全沒有觸碰到快照格式、載入時間、overlay log 壓實、版本相容這些問題——
+        而這些恰好是真實系統裡最花時間的部分。把這份 PoC 的量測結果外推到「我們可以蓋一套系統」時，
+        這是最大的那段未知。
+      </li>
+      <li>
+        <b>lead time 是日曆日。</b>
+        <code>release_date = receipt_date − lead_time</code>，直接減日曆日，不跳週末也不跳假日。
+        <code>Calendar</code> 表載進來了但沒有任何運算讀它。沒有班別、沒有產能日曆、沒有跨時區。
+      </li>
+      <li>
+        <b>遇到環只是跳過回邊。</b>
+        建圖時用 DFS 灰名單偵測回邊，跳過並記在 <code>Graph.cycles</code> 裡，不中止執行。
+        這會給出一個答案，但那個答案的規劃語意是未定義的。
+        （合成資料靠層級設計保證無環，所以這條在 PoC 裡不會觸發；真實資料裡的循環供應會。）
+      </li>
+      <li>
+        <b>記憶體數字是估算，不是量測。</b>
+        <code>mem_bytes()</code> 是按欄位型別與筆數推算的估計值（長表還會抽樣），
+        不是 <code>tracemalloc</code> 或 RSS 的實測。它足以呈現「情境差異比完整副本小兩三個數量級」這個級數差異，
+        但不該被當成精確數字引用。
+      </li>
+      <li>
+        <b>真正的缺口不在引擎，在規劃語意。</b>
+        上面五條是工程邊界，而下面這十項是能力邊界——它們是商用引擎有、DeltaSim 沒有的東西，
+        也是讓商用引擎昂貴的真正原因。完整的說明與「要補大概得做什麼」寫在
+        <code>README.md</code> 第 7 節〈未實作清單〉，請連著這一頁一起讀：
+        <ul class="todo">
+          <li>有限產能／限制式排程</li>
+          <li>替代料與替代群組</li>
+          <li>生效日期（date effectivity）</li>
+          <li>效期與保存期限</li>
+          <li>多階搜尋（MLS）</li>
+          <li>預測消耗與時間柵欄</li>
+          <li>配量與公平分配</li>
+          <li>真正的日曆與班別運算</li>
+          <li>多使用者與權限</li>
+          <li>耐久保存</li>
+        </ul>
+      </li>
+    </ol>
+    <p class="kicker">
+      這一節存在的理由：一個 PoC 的可信度不是來自它能做什麼，而是來自它對自己邊界的描述有多精確。
+      這份東西能支持的結論只有一句——<b>「核心引擎做不出來」這個理由不成立</b>。
+      要不要自建，取決於上面那張表值不值得我們自己扛，而那是另一場討論。
+    </p>
+  </section>
+
+  <div class="sec-t">接著往下看</div>
+  <div class="nx">
+    <a href="/scenarios"><b>情境模擬 · What-if</b><span>把第二節那張圖實際走一遍：改一格，看它只重算幾個節點。</span></a>
+    <a href="/concurrent"><b>併行規劃</b><span>同一份 base，多位規劃員各開自己的情境，互不干擾。</span></a>
+    <a href="/bench"><b>效能實測</b><span>全量 vs 增量的實測倍數，以及情境數對記憶體的斜率。</span></a>
+    <a href="/network"><b>供應網路</b><span>從任一節點往下展開真實的 BOM／Transfer 拓樸。</span></a>
+  </div>
+
+  <footer>
+    DeltaSim PoC · 純原生前端，零外部資源（無 CDN、無網路字型、圖表與示意圖全部自繪 SVG）·
+    本頁的行數、模組清單與資料列數來自 <code>GET /api/arch</code>；文字說明以
+    <code>CONTRACTS.md</code>、<code>docs/DESIGN.md</code> 與原始碼為準。
+  </footer>
+</main>
+
+<script>
+"use strict";
+/* ==================================================================
+   DeltaSim / arch page.
+   Pure native JS, no external resources. Every diagram is inline SVG
+   built here by hand. Palette is fixed by CONTRACTS.md section 9.
+   Numbers come from GET /api/arch only -- when it is unavailable the
+   page says so instead of showing invented figures.
+   ================================================================== */
+
+const C = {
+  text:'#1f2d3d', muted:'#7a8ca0', line:'#dfe6ef', grid:'#e9e9e5',
+  accent:'#04699F', accent2:'#03567f', soft:'#e6f1f8', blue:'#4D96C1',
+  green:'#55A4A1', ghost:'#b9b9b2', card:'#ffffff', wash:'#fbfbfa'
+};
+const NS = 'http://www.w3.org/2000/svg';
+const MONO = 'ui-monospace,"Cascadia Mono",Consolas,monospace';
+
+const $ = id => document.getElementById(id);
+const state = { arch:null, busy:false };
+
+/* ---------------------------------------------------------- formatting */
+function fmtInt(x){
+  if (x === null || x === undefined || !isFinite(x)) return '—';
+  return Math.round(x).toLocaleString('zh-TW');
+}
+/* rough text width for our CJK/latin mix at a given px size */
+function textW(s, size){
+  let w = 0;
+  for (const ch of String(s)) w += (ch.charCodeAt(0) > 0x2e80 ? 1.0 : 0.56) * size;
+  return w;
+}
+function monoW(s, size){ return String(s).length * size * 0.58; }
+/* truncate to fit, keeping an ellipsis */
+function fitText(s, size, maxW, mono){
+  const W = mono ? monoW : textW;
+  s = String(s);
+  if (W(s, size) <= maxW) return s;
+  let out = s;
+  while (out.length > 1 && W(out + '…', size) > maxW) out = out.slice(0, -1);
+  return out + '…';
+}
+
+/* ---------------------------------------------------------- svg helpers */
+let uidSeq = 0;
+function sv(tag, attrs){
+  const e = document.createElementNS(NS, tag);
+  if (attrs) for (const k in attrs) if (attrs[k] !== null && attrs[k] !== undefined) e.setAttribute(k, attrs[k]);
+  return e;
+}
+function tx(x, y, s, o){
+  o = o || {};
+  const t = sv('text', {
+    x:x, y:y, fill:o.fill || C.muted, 'font-size':o.size || 12,
+    'text-anchor':o.anchor || 'start', 'font-weight':o.weight || 400,
+    'dominant-baseline':o.baseline || 'middle'
+  });
+  t.style.fontFamily = o.mono ? MONO : 'inherit';
+  if (o.tabular) t.style.fontVariantNumeric = 'tabular-nums';
+  t.textContent = s;
+  return t;
+}
+function rbox(x, y, w, h, o){
+  o = o || {};
+  const r = sv('rect', {x:x, y:y, width:Math.max(0,w), height:Math.max(0,h),
+    rx:(o.r === undefined ? 8 : o.r), fill:o.fill || C.card,
+    stroke:o.stroke || C.line, 'stroke-width':o.sw || 1});
+  if (o.dash) r.setAttribute('stroke-dasharray', o.dash === true ? '5 4' : o.dash);
+  return r;
+}
+const MK = {line:C.muted, accent:C.accent, blue:C.blue, ghost:C.ghost, green:C.green};
+function mkSvg(W, H, label){
+  const uid = 'a' + (++uidSeq);
+  const s = sv('svg', {viewBox:'0 0 ' + W + ' ' + H, role:'img', 'aria-label':label});
+  s.style.fontFamily = 'inherit';
+  const defs = sv('defs');
+  for (const k in MK){
+    const m = sv('marker', {id:uid + '-' + k, viewBox:'0 0 10 10', refX:8.5, refY:5,
+      markerWidth:8, markerHeight:8, markerUnits:'userSpaceOnUse', orient:'auto'});
+    m.appendChild(sv('path', {d:'M0.5,0.8 L9.2,5 L0.5,9.2 z', fill:MK[k]}));
+    defs.appendChild(m);
+  }
+  s.appendChild(defs);
+  s.__uid = uid;
+  return s;
+}
+function arrow(s, x1, y1, x2, y2, o){
+  o = o || {};
+  const kind = o.kind || 'line';
+  const e = sv('line', {x1:x1, y1:y1, x2:x2, y2:y2, stroke:MK[kind],
+    'stroke-width':o.sw || (kind === 'ghost' ? 1 : 1.3),
+    'marker-end':'url(#' + s.__uid + '-' + kind + ')'});
+  if (o.dash) e.setAttribute('stroke-dasharray', '5 4');
+  s.appendChild(e);
+  return e;
+}
+function polyArrow(s, pts, o){
+  o = o || {};
+  const kind = o.kind || 'line';
+  const d = pts.map((p, i) => (i ? 'L' : 'M') + p[0] + ',' + p[1]).join(' ');
+  const e = sv('path', {d:d, fill:'none', stroke:MK[kind],
+    'stroke-width':o.sw || 1.3, 'stroke-linejoin':'round',
+    'marker-end':'url(#' + s.__uid + '-' + kind + ')'});
+  if (o.dash) e.setAttribute('stroke-dasharray', '5 4');
+  s.appendChild(e);
+  return e;
+}
+function mount(hostId, s){
+  const host = $(hostId);
+  while (host.firstChild) host.removeChild(host.firstChild);
+  host.appendChild(s);
+  return host;
+}
+function hostW(hostId){
+  const h = $(hostId);
+  const w = h ? h.clientWidth : 0;
+  return w > 40 ? w : 700;
+}
+</script>
+
+<script>
+"use strict";
+/* ==================================================================
+   Module metadata. Layer titles and the one-line role sentences are
+   facts about this repository (verified against the source), used to
+   label whatever /api/arch returns and -- when it returns nothing --
+   to keep the layer diagram readable with every line count blank.
+   ================================================================== */
+
+const LAYER_META = {
+  /* the backend labels its layers in Chinese; the latin keys stay as a fallback */
+  '介面層':{t:'介面層', d:'接住請求、回傳 JSON、送出七個靜態頁', rank:0, stack:true},
+  '介面':{t:'介面層', d:'接住請求、回傳 JSON、送出七個靜態頁', rank:0, stack:true},
+  '應用層':{t:'介面層', d:'接住請求、回傳 JSON、送出七個靜態頁', rank:0, stack:true},
+  '引擎層':{t:'引擎層', d:'淨算、展開、增量重算、接單可承諾', rank:1, stack:true},
+  '引擎':{t:'引擎層', d:'淨算、展開、增量重算、接單可承諾', rank:1, stack:true},
+  '核心層':{t:'核心層', d:'欄式儲存、情境 overlay、相依圖', rank:2, stack:true},
+  '核心':{t:'核心層', d:'欄式儲存、情境 overlay、相依圖', rank:2, stack:true},
+  '資料層':{t:'資料層', d:'六張表的欄位，以及決定性的合成資料', rank:3, stack:true},
+  '資料':{t:'資料層', d:'六張表的欄位，以及決定性的合成資料', rank:3, stack:true},
+  '前端':{t:'前端', d:'七頁純原生 HTML／CSS／JS，零外部資源', rank:10, stack:false},
+  '前端層':{t:'前端', d:'七頁純原生 HTML／CSS／JS，零外部資源', rank:10, stack:false},
+  '靜態頁':{t:'前端', d:'七頁純原生 HTML／CSS／JS，零外部資源', rank:10, stack:false},
+  '測試':{t:'測試', d:'各模組測試，加上增量與全量的等價測試', rank:11, stack:false},
+  '測試層':{t:'測試', d:'各模組測試，加上增量與全量的等價測試', rank:11, stack:false},
+  '文件':{t:'文件', d:'設計理由與邊界說明', rank:12, stack:false},
+  http:{t:'HTTP／API', d:'接住請求、回傳 JSON、送出七個靜態頁', rank:0, stack:true},
+  api:{t:'HTTP／API', d:'接住請求、回傳 JSON、送出七個靜態頁', rank:0, stack:true},
+  httpapi:{t:'HTTP／API', d:'接住請求、回傳 JSON、送出七個靜態頁', rank:0, stack:true},
+  app:{t:'HTTP／API', d:'接住請求、回傳 JSON、送出七個靜態頁', rank:0, stack:true},
+  server:{t:'HTTP／API', d:'接住請求、回傳 JSON、送出七個靜態頁', rank:0, stack:true},
+  engine:{t:'engine · 規劃引擎', d:'淨算、展開、增量重算、接單可承諾', rank:1, stack:true},
+  core:{t:'core · 核心資料結構', d:'欄式儲存、情境 overlay、相依圖', rank:2, stack:true},
+  data:{t:'data · 資料定義與產生', d:'六張表的欄位，以及決定性的合成資料', rank:3, stack:true},
+  static:{t:'static · 前端', d:'七頁純原生 HTML／CSS／JS，零外部資源', rank:10, stack:false},
+  frontend:{t:'static · 前端', d:'七頁純原生 HTML／CSS／JS，零外部資源', rank:10, stack:false},
+  ui:{t:'static · 前端', d:'七頁純原生 HTML／CSS／JS，零外部資源', rank:10, stack:false},
+  tests:{t:'tests · 測試', d:'各模組測試，加上增量與全量的等價測試', rank:11, stack:false},
+  test:{t:'tests · 測試', d:'各模組測試，加上增量與全量的等價測試', rank:11, stack:false},
+  docs:{t:'docs · 文件', d:'設計理由與邊界說明', rank:12, stack:false}
+};
+
+const ROLE = {
+  'app.py':'FastAPI：JSON 端點與七個靜態頁的路由；持有唯一一份 Store、情境樹，以及每個情境一台暖的 planner。',
+  'engine/mrp.py':'compute_node 單節點淨算、plan 全量計畫、PlanResult 彙總與 pegging、節點期別表。',
+  'engine/incremental.py':'IncrementalPlanner：dirty 標記、沿拓樸序往下游走、把展開結果與快取逐筆比對後剪枝。',
+  'engine/ctp.py':'ctp()：開暫時分支 → 插一張需求 → 增量重算 → 讀承諾日與瓶頸 → 丟掉分支。',
+  'core/store.py':'Table／Store：欄式儲存、id_index 主鍵索引、情境新增列的全域索引配發、記憶體估算。',
+  'core/scenario.py':'Scenario：overlay 差異、沿 parent 鏈讀取、branch／commit／discard、node_key_for 與 touched_nodes。',
+  'core/graph.py':'Graph：(part, site) 節點、BOM 與 Transfer 兩種邊、DFS 拓樸序與回邊偵測。',
+  'data/schema.py':'SCHEMA：六張表的欄位定義與欄位型別約定，create_tables 一次把表開好。',
+  'data/synth.py':'決定性的合成資料產生器：PRESETS 與 generate()，同一個 seed 必定同一份資料。'
+};
+
+/* Structural skeleton: used only when /api/arch is unavailable, and it
+   carries NO line counts -- every loc stays null so the diagram shows "—". */
+const SKELETON = [
+  {layer:'介面層', name:'app.py', path:'app.py', loc:null},
+  {layer:'引擎層', name:'mrp.py', path:'engine/mrp.py', loc:null},
+  {layer:'引擎層', name:'incremental.py', path:'engine/incremental.py', loc:null},
+  {layer:'引擎層', name:'ctp.py', path:'engine/ctp.py', loc:null},
+  {layer:'核心層', name:'store.py', path:'core/store.py', loc:null},
+  {layer:'核心層', name:'scenario.py', path:'core/scenario.py', loc:null},
+  {layer:'核心層', name:'graph.py', path:'core/graph.py', loc:null},
+  {layer:'資料層', name:'schema.py', path:'data/schema.py', loc:null},
+  {layer:'資料層', name:'synth.py', path:'data/synth.py', loc:null}
+];
+
+const DOWN_LABEL = {
+  1:'呼叫 plan／recompute／ctp',
+  2:'讀寫 Scenario、建 Graph',
+  3:'依 SCHEMA 建表、生成資料'
+};
+
+/* strip separators only -- CJK layer names must survive intact */
+function normLayer(k){
+  return String(k === null || k === undefined ? '' : k).trim().toLowerCase()
+    .replace(/[\s_\-\/·.、。]/g, '');
+}
+function pathOf(m){ return String(m.path || m.name || '').replace(/\\/g, '/'); }
+function roleOf(m){
+  const r = String(m.role === null || m.role === undefined ? '' : m.role).trim();
+  if (r) return r;
+  const p = pathOf(m);
+  return ROLE[p] || ROLE[p.split('/').pop()] || '';
+}
+function groupByLayer(mods){
+  const map = new Map();
+  mods.forEach((m, i) => {
+    const raw = String(m.layer === null || m.layer === undefined || m.layer === '' ? '其他' : m.layer);
+    if (!map.has(raw)) map.set(raw, {raw:raw, items:[], first:i});
+    map.get(raw).items.push(m);
+  });
+  const out = [];
+  map.forEach(g => {
+    const meta = LAYER_META[normLayer(g.raw)];
+    out.push({
+      raw:g.raw,
+      title:meta ? meta.t : g.raw,
+      desc:meta ? meta.d : '',
+      rank:meta ? meta.rank : (40 + g.first),
+      stack:meta ? meta.stack : false,
+      items:g.items
+    });
+  });
+  out.sort((a, b) => a.rank - b.rank);
+  return out;
+}
+function currentMods(){
+  const a = state.arch;
+  if (a && Array.isArray(a.modules) && a.modules.length) return a.modules;
+  return SKELETON;
+}
+</script>
+
+<script>
+"use strict";
+/* ================================================================== */
+/*  Figure 1 -- the layer stack                                        */
+/* ================================================================== */
+function drawLayers(){
+  const w = hostW('figLayers');
+  const narrow = w < 560;
+  const W = narrow ? 384 : 760;
+  const GUT = narrow ? 0 : 108;
+  const PX = 12;
+  const chipH = 42, chipGap = 9;
+  const padT = narrow ? 28 : 11, padB = 11;
+  const gap = 40, topH = 42;
+
+  const mods = currentMods();
+  const groups = groupByLayer(mods);
+  let maxLoc = 0;
+  mods.forEach(m => { const v = Number(m.loc); if (isFinite(v) && v > maxLoc) maxLoc = v; });
+
+  const bands = groups.map(g => {
+    const n = g.items.length || 1;
+    const perRow = narrow ? 1 : (n >= 3 ? 3 : n);
+    const rows = Math.ceil(n / perRow);
+    return {g:g, perRow:perRow, rows:rows, h:padT + rows * chipH + (rows - 1) * chipGap + padB};
+  });
+
+  let H = topH + gap;
+  bands.forEach((b, i) => { b.y = H; H += b.h + gap; });
+  H = H - gap + 8;
+
+  const s = mkSvg(W, H, 'DeltaSim 的分層架構：瀏覽器之下是 HTTP／API、engine、core、data 四層，每個模組標示實際行數');
+  const ax = narrow ? 26 : 54;
+  const bx = W - 24;
+
+  /* browser box */
+  s.appendChild(rbox(0, 0, W, topH, {fill:C.soft, stroke:'#ecd2cd', r:10}));
+  s.appendChild(tx(PX + 2, topH / 2, fitText('瀏覽器 · 七頁純原生 HTML／CSS／JS，零外部資源', 12, W - 2 * PX - 4),
+    {size:12, weight:600, fill:C.accent2}));
+
+  /* request / response pair in the first gap */
+  arrow(s, ax, topH + 7, ax, topH + gap - 7, {kind:'accent'});
+  s.appendChild(tx(ax + 9, topH + gap / 2, 'GET／POST /api/*', {size:10.5, fill:C.accent2, mono:true}));
+  arrow(s, bx, topH + gap - 7, bx, topH + 7, {kind:'line'});
+  s.appendChild(tx(bx - 9, topH + gap / 2, 'JSON 回應', {size:10.5, anchor:'end'}));
+
+  bands.forEach((b, i) => {
+    const g = b.g, by = b.y;
+    /* link from the band above */
+    if (i > 0){
+      const prev = bands[i - 1];
+      const y1 = prev.y + prev.h + 7, y2 = by - 7;
+      if (g.stack){
+        arrow(s, ax, y1, ax, y2, {kind:'line'});
+        s.appendChild(tx(ax + 9, (y1 + y2) / 2, fitText(DOWN_LABEL[g.rank] || '呼叫', 10.5, W - ax - 20), {size:10.5}));
+      } else {
+        s.appendChild(sv('line', {x1:ax, y1:y1, x2:ax, y2:y2, stroke:C.ghost, 'stroke-width':1, 'stroke-dasharray':'4 4'}));
+        s.appendChild(tx(ax + 9, (y1 + y2) / 2, '同一個 repo，不在請求路徑上', {size:10.5, fill:C.ghost}));
+      }
+    }
+    s.appendChild(rbox(0, by, W, b.h, {fill:g.stack ? C.wash : '#f7f7f5', stroke:g.stack ? C.line : C.grid, r:10,
+      dash:g.stack ? false : true}));
+
+    if (narrow){
+      s.appendChild(tx(PX, by + 15, fitText(g.title, 12, W - 2 * PX - 56), {size:12, weight:600, fill:C.text}));
+      s.appendChild(tx(W - PX, by + 15, g.items.length + ' 個模組', {size:10.5, anchor:'end'}));
+    } else {
+      s.appendChild(tx(PX, by + b.h / 2 - 8, fitText(g.title, 12, GUT - PX - 6), {size:12, weight:600, fill:C.text}));
+      s.appendChild(tx(PX, by + b.h / 2 + 8, g.items.length + ' 個模組', {size:10.5}));
+    }
+
+    const cx0 = GUT + PX;
+    const aw = W - cx0 - PX;
+    const cw = (aw - (b.perRow - 1) * chipGap) / b.perRow;
+    g.items.forEach((m, j) => {
+      const r = Math.floor(j / b.perRow), c = j % b.perRow;
+      const x = cx0 + c * (cw + chipGap);
+      const y = by + padT + r * (chipH + chipGap);
+      s.appendChild(rbox(x, y, cw, chipH, {fill:C.card, stroke:C.line, r:7}));
+      const loc = Number(m.loc);
+      const hasLoc = isFinite(loc) && loc > 0;
+      const locTxt = state.busy ? '…' : (hasLoc ? fmtInt(loc) : '—');
+      const locW = monoW(locTxt, 12) + 14;
+      s.appendChild(tx(x + 10, y + 15, fitText(pathOf(m), 11.5, cw - 20 - locW, true),
+        {size:11.5, fill:C.text, mono:true}));
+      s.appendChild(tx(x + cw - 10, y + 15, locTxt,
+        {size:12, anchor:'end', weight:700, tabular:true, fill:hasLoc ? C.accent2 : C.ghost}));
+      /* loc bar: same number, scaled against the longest module */
+      const tw = cw - 20;
+      s.appendChild(sv('line', {x1:x + 10, y1:y + 30, x2:x + 10 + tw, y2:y + 30, stroke:C.grid, 'stroke-width':3.5}));
+      if (hasLoc && maxLoc > 0){
+        s.appendChild(sv('line', {x1:x + 10, y1:y + 30, x2:x + 10 + Math.max(2, tw * loc / maxLoc), y2:y + 30,
+          stroke:C.blue, 'stroke-width':3.5}));
+      }
+    });
+  });
+
+  mount('figLayers', s);
+}
+
+/* module list below the figure */
+function drawModList(){
+  const host = $('modList');
+  while (host.firstChild) host.removeChild(host.firstChild);
+  groupByLayer(currentMods()).forEach(g => {
+    const h = document.createElement('div');
+    h.className = 'lg';
+    h.textContent = g.title + (g.desc ? ' — ' + g.desc : '');
+    host.appendChild(h);
+    g.items.forEach(m => {
+      const row = document.createElement('div');
+      row.className = 'm';
+      const p = document.createElement('span'); p.className = 'p'; p.textContent = pathOf(m);
+      const l = document.createElement('span'); l.className = 'l';
+      const loc = Number(m.loc);
+      l.textContent = (isFinite(loc) && loc > 0) ? fmtInt(loc) + ' 行' : '行數未知';
+      if (!(isFinite(loc) && loc > 0)) l.style.color = C.ghost;
+      const r = document.createElement('span'); r.className = 'r'; r.textContent = roleOf(m);
+      row.append(p, l, r);
+      host.appendChild(row);
+    });
+  });
+}
+</script>
+
+<script>
+"use strict";
+/* ================================================================== */
+/*  Figure 2a -- the write path                                        */
+/* ================================================================== */
+const WRITE_STEPS = [
+  {t:'請求進來',
+   c:'POST /api/scenario/s1/change',
+   n:'body 只有四個欄位：table／key／col／value。一次 what-if 的全部輸入就是這樣。'},
+  {t:'主鍵換成列索引',
+   c:'idx = sc.idx_of("Part", "TM32-00412@F15")  →  4821',
+   n:'id_index 是全系統唯一的索引結構：主鍵字串 → 列索引。一次 dict 查詢。'},
+  {t:'寫一格進 overlay',
+   c:'overlay[("Part","lead_time")][4821] = 21.0',
+   n:'base 的欄式 list 一個位元都沒動。s1 只是多了一個 dict entry。'},
+  {t:'那一列屬於哪個節點',
+   c:'node_key_for("Part", 4821)  →  "TM32-00412@F15"',
+   n:'改 BOM 時母件與子件節點都進種子；改到會影響列身分的欄位時，舊鍵與新鍵都要進。'},
+  {t:'標記 dirty',
+   c:'invalidate({"TM32-00412@F15"})',
+   n:'到這裡還沒算任何東西。寫入的成本是一格 dict，與資料量完全無關。'}
+];
+const WRITE_LINK = ['查 id_index', '寫一格', '對應回節點', '標記髒節點'];
+
+function drawWrite(){
+  const w = hostW('figWrite');
+  const narrow = w < 560;
+  const W = narrow ? 384 : 760;
+  const railX = 19, boxX = 44, boxW = W - boxX - 4;
+  const boxH = 66, gapY = 32;
+  const H = WRITE_STEPS.length * boxH + (WRITE_STEPS.length - 1) * gapY + 8;
+  const s = mkSvg(W, H, '一次 what-if 的寫入路徑：請求進來、主鍵換成列索引、寫一格進 overlay、對應回節點、標記 dirty');
+
+  WRITE_STEPS.forEach((st, i) => {
+    const y = 4 + i * (boxH + gapY);
+    s.appendChild(rbox(boxX, y, boxW, boxH, {fill:i === 2 ? C.soft : C.card,
+      stroke:i === 2 ? C.accent : C.line, r:9}));
+    /* step badge on the rail */
+    s.appendChild(sv('circle', {cx:railX, cy:y + 19, r:11, fill:i === 2 ? C.soft : C.wash,
+      stroke:i === 2 ? C.accent : C.line, 'stroke-width':1}));
+    s.appendChild(tx(railX, y + 19, String(i + 1), {size:11.5, anchor:'middle', weight:700,
+      fill:i === 2 ? C.accent2 : C.muted}));
+    const iw = boxW - 24;
+    s.appendChild(tx(boxX + 12, y + 18, st.t, {size:12.5, weight:600, fill:C.text}));
+    s.appendChild(tx(boxX + 12, y + 38, fitText(st.c, 11.5, iw, true),
+      {size:11.5, mono:true, fill:i === 2 ? C.accent2 : C.blue}));
+    s.appendChild(tx(boxX + 12, y + 55, fitText(st.n, 11, iw), {size:11}));
+    if (i < WRITE_STEPS.length - 1){
+      const ny = 4 + (i + 1) * (boxH + gapY);
+      arrow(s, railX, y + 32, railX, ny + 19 - 12, {kind:'line'});
+      s.appendChild(tx(boxX + 2, (y + boxH + ny) / 2, WRITE_LINK[i], {size:10.5}));
+    }
+  });
+  mount('figWrite', s);
+}
+
+/* ================================================================== */
+/*  Figure 2b -- the recompute walk, with pruning                      */
+/* ================================================================== */
+function drawWalk(){
+  const w = hostW('figWalk');
+  const narrow = w < 600;
+  const W = narrow ? 392 : 760;
+  const bw = narrow ? 168 : 254, bh = 44;
+  const lvGap = narrow ? 54 : 58;
+  const top = 26;
+  const xL = narrow ? 22 : 44;
+  const xR = W - bw - (narrow ? 22 : 44);
+  const xC = (W - bw) / 2;
+  const LV = 6;
+  const H = top + LV * bh + (LV - 1) * lvGap + 10;
+  const yOf = l => top + l * (bh + lvGap);
+  const fid = narrow ? 10.5 : 11.5;
+
+  const N = {
+    n1:{x:xC, l:0, id:'CASDP-0007@CORP', t:'Config', st:'seed', k:1},
+    n2:{x:xC, l:1, id:'JDP-00031@TW', t:'Config', st:'re', k:2},
+    n3:{x:xL, l:2, id:'SNP-00210@F15', t:'Make', st:'re', k:3},
+    n4:{x:xR, l:2, id:'SNP-00088@DC-TW', t:'Transfer', st:'re', k:4},
+    n5:{x:xL, l:3, id:'TM32-00412@F15', t:'Make', st:'re', k:5},
+    n6:{x:xR, l:3, id:'SNP-00088@F18', t:'Make', st:'skip', k:6},
+    n7:{x:xL, l:4, id:'TM32-00412-SORT@F15', t:'Make', st:'re', k:7},
+    n8:{x:xR, l:4, id:'TM32-00750@F18', t:'Make', st:'skip', k:8},
+    n9:{x:xC, l:5, id:'RAW-01204@F15', t:'Buy', st:'re', k:9}
+  };
+  const SK = {
+    seed:{fill:C.soft, stroke:C.accent, sw:1.7, fg:C.text, bg:C.soft, bs:C.accent, bf:C.accent2},
+    re:{fill:C.card, stroke:C.blue, sw:1.3, fg:C.text, bg:'#eef1f6', bs:C.blue, bf:C.blue},
+    skip:{fill:C.wash, stroke:C.ghost, sw:1, fg:C.ghost, bg:'#f2f2ef', bs:C.ghost, bf:C.ghost, dash:true}
+  };
+  const E = [
+    ['n1','n2', narrow ? 'Planning 35' : 'BOM Planning · 35%', 0],
+    ['n2','n3', narrow ? 'Planning 60' : 'Planning · 60%', 0],
+    ['n2','n4', narrow ? 'Planning 40' : 'Planning · 40%', 0],
+    ['n3','n5', narrow ? '1/GDPW' : 'Normal · qty_per = 1/GDPW', 0],
+    ['n4','n6', narrow ? '相同 → 剪枝' : '展開與快取逐筆相同 → 不弄髒', 1],
+    ['n5','n7', narrow ? '1.0' : 'Normal · qty_per = 1.0', 0],
+    ['n6','n8', narrow ? '' : '連帶略過', 1],
+    ['n7','n9', 'Normal', 0],
+    ['n8','n9', '', 1]
+  ];
+
+  const s = mkSvg(W, H, '增量重算的走法：dirty 種子沿拓樸序往下游走，展開結果與快取相同的分支整條被剪掉');
+
+  s.appendChild(tx(xC + bw / 2, 11,
+    fitText(narrow ? '改一格：最上層的預測需求' : '改一格：這個節點的預測需求 Demand.qty 120000 → 160000',
+      10.5, W - 20),
+    {size:10.5, anchor:'middle', fill:C.accent2, weight:600}));
+
+  /* edges first so boxes sit on top */
+  E.forEach(e => {
+    const a = N[e[0]], b = N[e[1]];
+    const x1 = a.x + bw / 2, y1 = yOf(a.l) + bh;
+    const x2 = b.x + bw / 2, y2 = yOf(b.l);
+    const pruned = e[3] === 1;
+    arrow(s, x1, y1, x2, y2 - 2, {kind:pruned ? 'ghost' : 'blue', dash:pruned});
+    if (!e[2]) return;
+    const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+    const o = {size:10.5, fill:pruned ? C.ghost : C.muted};
+    if (Math.abs(x1 - x2) < 2){
+      s.appendChild(tx(mx + 7, my, fitText(e[2], 10.5, W - mx - 14), o));
+    } else if (x2 < x1){
+      o.anchor = 'end';
+      s.appendChild(tx(mx - 7, my, fitText(e[2], 10.5, mx - 14), o));
+    } else {
+      s.appendChild(tx(mx + 7, my, fitText(e[2], 10.5, W - mx - 14), o));
+    }
+  });
+
+  for (const key in N){
+    const n = N[key], y = yOf(n.l), k = SK[n.st];
+    s.appendChild(rbox(n.x, y, bw, bh, {fill:k.fill, stroke:k.stroke, sw:k.sw, r:8, dash:k.dash}));
+    s.appendChild(sv('circle', {cx:n.x + 17, cy:y + bh / 2, r:10, fill:k.bg, stroke:k.bs, 'stroke-width':1}));
+    s.appendChild(tx(n.x + 17, y + bh / 2, String(n.k), {size:11, anchor:'middle', weight:700, fill:k.bf}));
+    const iw = bw - 40;
+    s.appendChild(tx(n.x + 32, y + 16, fitText(n.id, fid, iw, true), {size:fid, mono:true, fill:k.fg}));
+    s.appendChild(tx(n.x + 32, y + 32, n.t + (n.st === 'skip' ? ' · 沒被碰到' : ''),
+      {size:10, fill:n.st === 'skip' ? C.ghost : C.muted}));
+  }
+  mount('figWalk', s);
+}
+</script>
+
+<script>
+"use strict";
+/* ================================================================== */
+/*  Figure 3a -- columnar store                                        */
+/* ================================================================== */
+function drawCol(){
+  const W = 322, H = 192;
+  const s = mkSvg(W, H, '欄式儲存示意：每個欄位是一條 list，一列的身分就是它在 list 裡的索引');
+  const cols = ['id', 'lead_time', 'onhand', '…'];
+  const idxs = ['4819', '4820', '4821', '4822', '4823'];
+  const cw = 64, ch = 20, x0 = 36, y0 = 26, gx = 4, gy = 4;
+
+  cols.forEach((c, j) => {
+    s.appendChild(tx(x0 + j * (cw + gx) + cw / 2, 14, c, {size:10, anchor:'middle', mono:true, fill:C.text}));
+  });
+  idxs.forEach((r, i) => {
+    const y = y0 + i * (ch + gy);
+    s.appendChild(tx(30, y + ch / 2, r, {size:9.5, anchor:'end', tabular:true,
+      fill:i === 2 ? C.accent2 : C.ghost, weight:i === 2 ? 700 : 400}));
+    cols.forEach((c, j) => {
+      const hit = (i === 2 && j === 1);
+      s.appendChild(rbox(x0 + j * (cw + gx), y, cw, ch, {
+        fill:hit ? C.soft : C.card, stroke:hit ? C.accent : C.grid, sw:hit ? 1.5 : 1, r:3}));
+    });
+  });
+  const hx = x0 + 1 * (cw + gx), hy = y0 + 2 * (ch + gy);
+  arrow(s, hx + cw / 2, hy + ch + 3, hx + cw / 2, 152, {kind:'accent'});
+  s.appendChild(tx(W - 2, 160, '("Part","lead_time")[4821]', {size:10, anchor:'end', mono:true, fill:C.accent2}));
+  s.appendChild(tx(2, 160, '一格的地址', {size:10}));
+  s.appendChild(tx(2, 180, '一列的身分 = 它在 list 裡的索引；主鍵字串只在 id_index 存一份', {size:9.5}));
+  mount('figCol', s);
+}
+
+/* ================================================================== */
+/*  Figure 3b -- scenario overlay chain                                */
+/* ================================================================== */
+function drawOv(){
+  const W = 322, H = 196;
+  const s = mkSvg(W, H, '情境差異示意：base 在上，子情境各帶一本 overlay dict，讀值沿 parent 鏈往上找');
+  const bw = 224, bh = 42;
+  const rows = [
+    {y:6, k:'s0 base', v:'欄式 list · 六張表', hi:true},
+    {y:72, k:'s1 · overlay', v:'("Part","lead_time") → {4821: 21.0}', hi:false},
+    {y:138, k:'s2 · overlay', v:'("Part","onhand") → {777: 0.0}', hi:false}
+  ];
+  rows.forEach((r, i) => {
+    s.appendChild(rbox(0, r.y, bw, bh, {fill:r.hi ? C.soft : C.card, stroke:r.hi ? C.accent : C.line,
+      sw:r.hi ? 1.5 : 1, r:8}));
+    s.appendChild(tx(10, r.y + 15, r.k, {size:11, weight:600, fill:r.hi ? C.accent2 : C.text}));
+    s.appendChild(tx(10, r.y + 31, fitText(r.v, 9.5, bw - 20, true), {size:9.5, mono:true}));
+    if (i > 0){
+      arrow(s, 28, r.y - 3, 28, rows[i - 1].y + bh + 3, {kind:'line'});
+      s.appendChild(tx(36, r.y - 13, 'parent', {size:9.5, mono:true}));
+    }
+  });
+  /* two reads walking up */
+  const rail = [{x:bw + 24, hit:1, lab:'命中 s1'}, {x:bw + 66, hit:0, lab:'落到 base'}];
+  rail.forEach(r => {
+    const yTop = rows[r.hit].y + bh / 2;
+    arrow(s, r.x, rows[2].y + bh / 2, r.x, yTop, {kind:'green'});
+    for (let i = 2; i > r.hit; i--){
+      const y = rows[i].y + bh / 2;
+      s.appendChild(sv('path', {d:'M' + (r.x - 4) + ',' + (y - 4) + 'l8,8M' + (r.x + 4) + ',' + (y - 4) + 'l-8,8',
+        stroke:C.ghost, 'stroke-width':1.2}));
+    }
+    s.appendChild(sv('circle', {cx:r.x, cy:yTop, r:3.6, fill:C.green}));
+  });
+  s.appendChild(tx(bw + 10, H - 26, '讀：沿 parent 鏈', {size:9.5}));
+  s.appendChild(tx(bw + 10, H - 12, '× = 沒命中', {size:9.5, fill:C.ghost}));
+  s.appendChild(tx(2, H - 12, '寫只動自己那本 overlay', {size:9.5}));
+  mount('figOv', s);
+}
+
+/* ================================================================== */
+/*  Figure 3c -- incremental cone + pruning                            */
+/* ================================================================== */
+function drawInc(){
+  const W = 322, H = 196;
+  const s = mkSvg(W, H, '增量重算示意：只有被改到的節點與其下游被碰到，展開結果相同的分支被剪掉');
+  const ys = [26, 72, 118, 164];
+  const L = [
+    [40, 160, 282],
+    [28, 94, 160, 226, 292],
+    [24, 82, 140, 198, 256, 300],
+    [60, 140, 220, 292]
+  ];
+  const seed = '0-1';
+  const re = {'1-2':1, '1-3':1, '2-2':1, '2-3':1, '2-4':1, '3-1':1};
+  const skip = {'3-2':1, '3-3':1};
+  const EDGES = [
+    ['0-1','1-2','hot'], ['0-1','1-3','hot'],
+    ['1-2','2-2','hot'], ['1-2','2-3','hot'], ['1-3','2-4','hot'],
+    ['2-2','3-1','hot'], ['2-3','3-2','cut'], ['2-4','3-3','cut'],
+    ['0-0','1-0','cold'], ['0-0','1-1','cold'], ['0-2','1-4','cold'],
+    ['1-0','2-0','cold'], ['1-1','2-1','cold'], ['1-4','2-5','cold'],
+    ['2-0','3-0','cold'], ['2-5','3-3','cold']
+  ];
+  const pos = k => { const p = k.split('-'); return [L[+p[0]][+p[1]], ys[+p[0]]]; };
+  EDGES.forEach(e => {
+    const a = pos(e[0]), b = pos(e[1]);
+    const col = e[2] === 'hot' ? C.blue : e[2] === 'cut' ? C.ghost : C.grid;
+    const ln = sv('line', {x1:a[0], y1:a[1] + 7, x2:b[0], y2:b[1] - 7, stroke:col,
+      'stroke-width':e[2] === 'hot' ? 1.4 : 1});
+    if (e[2] === 'cut') ln.setAttribute('stroke-dasharray', '4 3');
+    s.appendChild(ln);
+  });
+  for (let l = 0; l < L.length; l++){
+    for (let i = 0; i < L[l].length; i++){
+      const k = l + '-' + i, p = pos(k);
+      let fill = C.card, stroke = C.grid, r = 6, sw = 1;
+      if (k === seed){ fill = C.soft; stroke = C.accent; r = 7.5; sw = 1.8; }
+      else if (re[k]){ fill = C.blue; stroke = C.blue; }
+      else if (skip[k]){ fill = C.wash; stroke = C.ghost; }
+      const c = sv('circle', {cx:p[0], cy:p[1], r:r, fill:fill, stroke:stroke, 'stroke-width':sw});
+      if (skip[k]) c.setAttribute('stroke-dasharray', '3 2.5');
+      s.appendChild(c);
+    }
+  }
+  s.appendChild(tx(L[0][1] + 12, ys[0] - 12, '改到這裡', {size:9.5, fill:C.accent2, weight:600}));
+  s.appendChild(tx(2, H - 26, '藍 = 實際重算 · 虛線空心 = 比對相同，整條剪掉', {size:9.5}));
+  s.appendChild(tx(2, H - 10, '灰 = 全圖的其餘節點，一個都沒被碰到', {size:9.5, fill:C.ghost}));
+  mount('figInc', s);
+}
+</script>
+
+<script>
+"use strict";
+/* ================================================================== */
+/*  Figure 4a -- six tables, two kinds of edge                         */
+/* ================================================================== */
+const SRC_TABLES = [
+  {n:'BOM', cols:'id, parent, parent_site, component, component_site, qty_per, bom_type, option_ratio, scrap',
+   k:'parent@parent_site'},
+  {n:'PartSource', cols:'id, part, site, source_type, source_site, lead_time, yield, priority',
+   k:'part@site'},
+  {n:'Demand', cols:'id, part, site, qty, due_date, priority, demand_type, customer',
+   k:'part@site'},
+  {n:'Supply', cols:'id, part, site, qty, due_date, supply_type',
+   k:'part@site'}
+];
+
+function drawTables(){
+  const w = hostW('figTables');
+  const narrow = w < 620;
+  const W = narrow ? 384 : 760;
+  const busX = W - 22;
+  const rowW = W - 52, rowH = narrow ? 50 : 42, gap = 9;
+  const top = 4;
+  const gridH = SRC_TABLES.length * rowH + (SRC_TABLES.length - 1) * gap;
+  const partY = top + gridH + 34, partH = narrow ? 70 : 60;
+  const calY = partY + partH + 24, calH = narrow ? 50 : 42;
+  const edgeTop = calY + calH + 30;
+  const ebH = narrow ? 36 : 38;
+  const edgeH = 22 + (ebH + 26) + ebH + 18;   // two edge rows + the note under the last one
+  const H = edgeTop + edgeH + 6;
+
+  const s = mkSvg(W, H, '六張表如何對應到 part@site 節點，以及相依圖的兩種邊：BOM 的母件到子件、PartSource 的 Transfer 目的站到來源站');
+
+  /* source rows + bus */
+  SRC_TABLES.forEach((t, i) => {
+    const y = top + i * (rowH + gap);
+    s.appendChild(rbox(0, y, rowW, rowH, {fill:C.card, stroke:C.line, r:8}));
+    if (narrow){
+      s.appendChild(tx(10, y + 15, t.n, {size:12, weight:700, fill:C.text}));
+      s.appendChild(tx(rowW - 10, y + 15, '→ ' + t.k, {size:10, anchor:'end', mono:true, fill:C.accent2}));
+      s.appendChild(tx(10, y + 34, fitText(t.cols, 9.5, rowW - 20, true), {size:9.5, mono:true}));
+    } else {
+      s.appendChild(tx(10, y + rowH / 2, t.n, {size:12.5, weight:700, fill:C.text}));
+      s.appendChild(tx(104, y + rowH / 2, fitText(t.cols, 10, rowW - 104 - 140, true), {size:10, mono:true}));
+      s.appendChild(tx(rowW - 10, y + rowH / 2, '→ ' + t.k, {size:10.5, anchor:'end', mono:true, fill:C.accent2}));
+    }
+    s.appendChild(sv('line', {x1:rowW, y1:y + rowH / 2, x2:busX, y2:y + rowH / 2, stroke:C.muted, 'stroke-width':1}));
+  });
+  const busTop = top + rowH / 2, busBot = top + gridH - rowH / 2;
+  s.appendChild(sv('line', {x1:busX, y1:busTop, x2:busX, y2:busBot, stroke:C.muted, 'stroke-width':1}));
+  polyArrow(s, [[busX, busBot], [busX, partY - 16], [W / 2, partY - 16], [W / 2, partY - 4]], {kind:'accent'});
+  s.appendChild(tx(W / 2 - 8, partY - 25, 'node_key_for()', {size:10.5, anchor:'end', mono:true, fill:C.accent2}));
+
+  /* Part box */
+  s.appendChild(rbox(0, partY, W, partH, {fill:C.soft, stroke:C.accent, sw:1.6, r:9}));
+  s.appendChild(tx(12, partY + 17, 'Part', {size:13, weight:700, fill:C.accent2}));
+  s.appendChild(tx(narrow ? 12 : 104, partY + (narrow ? 36 : 17),
+    fitText('id, part, site, type, lead_time, yield, min_qty, multiple_qty, safety_stock, onhand, uom, family',
+      10, (narrow ? W - 24 : W - 116), true), {size:10, mono:true, fill:'#55544f'}));
+  s.appendChild(tx(12, partY + partH - 14,
+    fitText('id = part@site，同時就是相依圖的節點鍵；型別 Make / Buy / Transfer / Config', 10.5, W - 24),
+    {size:10.5, fill:C.accent2}));
+
+  /* Calendar, dashed */
+  s.appendChild(rbox(0, calY, W, calH, {fill:C.wash, stroke:C.ghost, r:9, dash:true}));
+  s.appendChild(tx(12, calY + (narrow ? 15 : calH / 2), 'Calendar', {size:12, weight:600, fill:C.ghost}));
+  s.appendChild(tx(narrow ? 12 : 104, calY + (narrow ? 34 : calH / 2),
+    fitText('id, date, workday — 載入 400 天，週末標為非工作日，但 mrp.py 從未讀取它', 10.5,
+      (narrow ? W - 24 : W - 116)), {size:10.5, fill:C.ghost}));
+  s.appendChild(sv('line', {x1:W / 2, y1:partY + partH + 3, x2:W / 2, y2:calY - 3,
+    stroke:C.ghost, 'stroke-width':1, 'stroke-dasharray':'3 3'}));
+
+  /* the two edge kinds */
+  s.appendChild(sv('line', {x1:0, y1:edgeTop - 14, x2:W, y2:edgeTop - 14, stroke:C.grid, 'stroke-width':1}));
+  s.appendChild(tx(0, edgeTop + 2, '相依圖的邊，全部來源只有這兩種（方向一律是消費端 → 供應端）',
+    {size:11.5, weight:600, fill:C.text}));
+  const ebW = narrow ? 152 : 236;
+  const pairs = [
+    {lab:'BOM · 母件 → 子件', a:'parent@parent_site', b:'component@component_site', note:'Normal 與 Planning 都算邊'},
+    {lab:'PartSource · source_type="Transfer"', a:'part@site（目的站）', b:'part@source_site（來源站）', note:'只有 Transfer 這一種來源成邊'}
+  ];
+  pairs.forEach((p, i) => {
+    const y = edgeTop + 22 + i * (ebH + 26);
+    s.appendChild(rbox(0, y, ebW, ebH, {fill:C.card, stroke:C.blue, r:7}));
+    s.appendChild(tx(ebW / 2, y + ebH / 2, fitText(p.a, 9.5, ebW - 12, true),
+      {size:9.5, anchor:'middle', mono:true, fill:C.text}));
+    s.appendChild(rbox(W - ebW, y, ebW, ebH, {fill:C.card, stroke:C.blue, r:7}));
+    s.appendChild(tx(W - ebW / 2, y + ebH / 2, fitText(p.b, 9.5, ebW - 12, true),
+      {size:9.5, anchor:'middle', mono:true, fill:C.text}));
+    arrow(s, ebW + 6, y + ebH / 2, W - ebW - 6, y + ebH / 2, {kind:'blue'});
+    const mid = W / 2;
+    s.appendChild(tx(mid, y - 7, fitText(p.lab, 10, W - 2 * ebW - 24 > 90 ? W - 24 : W - 24),
+      {size:10, anchor:'middle', fill:C.blue, weight:600}));
+    s.appendChild(tx(mid, y + ebH + 11, fitText(p.note, 9.5, W - 24), {size:9.5, anchor:'middle'}));
+  });
+  mount('figTables', s);
+}
+
+/* ================================================================== */
+/*  Figure 4c -- the network shape, L0 .. L10                          */
+/* ================================================================== */
+const LADDER = [
+  {k:'n', lv:'L0', p:'CASDP-*@CORP', t:'Config', u:'EA', note:'企業彙總需求計畫；Forecast 需求落在 28 天桶'},
+  {k:'e', lab:'BOM · bom_type="Planning" ＋ option_ratio（整數，同母件合計恰好 100）'},
+  {k:'n', lv:'L1', p:'JDP-*@TW／US／JP／EU／CN', t:'Config', u:'EA', note:'區域聯合需求計畫；Forecast 需求'},
+  {k:'e', lab:'BOM · Planning（JDP 的子件同時落在 L2 與 L3）'},
+  {k:'n', lv:'L2', p:'SNP-*@DC-*', t:'Transfer', u:'EA', note:'區域倉的鏡像料號；客戶訂單落在這裡'},
+  {k:'e', lab:'PartSource · source_type="Transfer" → source_site（目的站拉來源站）'},
+  {k:'n', lv:'L3', p:'SNP-*@F12…F22', t:'Make', u:'EA', note:'廠區規劃料號，以顆為單位；客戶訂單也落在這裡'},
+  {k:'e', lab:'BOM · Normal · qty_per = 1/GDPW（顆 → 片），良率在 Part.yield'},
+  {k:'n', lv:'L4', p:'TM32-*@F12…F22', t:'Make', u:'WFR', note:'晶圓料號，廠區週期時間 40–75 日'},
+  {k:'e', lab:'BOM · Normal · qty_per = 1.0 ＋ scrap（同一片流過每個站別）'},
+  {k:'n', lv:'L5', p:'TM32-*-SORT', t:'Make', u:'WFR', note:'留在廠區'},
+  {k:'n', lv:'L6', p:'TM32-*-BUMP', t:'Make', u:'WFR', note:'凸塊／先進封裝站'},
+  {k:'n', lv:'L7', p:'TM32-*-ASSY', t:'Make', u:'WFR', note:'封裝站'},
+  {k:'n', lv:'L8', p:'TM32-*-TEST', t:'Make', u:'WFR', note:'測試站'},
+  {k:'e', lab:'BOM · Normal（晶圓與每一個站別各自吃原材料）'},
+  {k:'n', lv:'L9', p:'RAW-*@廠區 ／ RAWX-*@廠區', t:'Buy／Transfer', u:'KG·L·EA…', note:'原材料；高 fan-in，常被幾十個母件共用'},
+  {k:'e', lab:'PartSource · Transfer → HUB'},
+  {k:'n', lv:'L10', p:'RAWX-*@HUB', t:'Buy', u:'KG·L·EA…', note:'中央庫存'}
+];
+const TBADGE = {
+  'Config':{f:'#eef1f6', s:C.blue, c:C.blue},
+  'Make':{f:'#eef4ef', s:C.green, c:C.green},
+  'Buy':{f:C.soft, s:'#ecd2cd', c:C.accent2},
+  'Transfer':{f:'#f2f2ef', s:C.ghost, c:C.muted},
+  'Buy／Transfer':{f:C.soft, s:'#ecd2cd', c:C.accent2}
+};
+
+function drawLadder(){
+  const w = hostW('figLadder');
+  const narrow = w < 620;
+  const W = narrow ? 384 : 760;
+  const rowH = narrow ? 44 : 36, edgeH = 26, railX = 17;
+  let H = 4;
+  LADDER.forEach(it => { H += (it.k === 'n' ? rowH : edgeH); });
+  H += 6;
+
+  const s = mkSvg(W, H, '合成網路的層級形狀：CASDP 到 JDP 到 SNP 到晶圓、製程站別，最後到原材料與中央庫');
+  let y = 4;
+  LADDER.forEach((it, i) => {
+    if (it.k === 'e'){
+      arrow(s, railX, y + 3, railX, y + edgeH - 3, {kind:'line'});
+      s.appendChild(tx(railX + 12, y + edgeH / 2, fitText(it.lab, 10.5, W - railX - 20), {size:10.5}));
+      y += edgeH;
+      return;
+    }
+    s.appendChild(rbox(0, y, W, rowH, {fill:C.wash, stroke:C.line, r:7}));
+    s.appendChild(rbox(8, y + (narrow ? 7 : rowH / 2 - 9), 34, 18, {fill:C.card, stroke:C.line, r:5}));
+    s.appendChild(tx(25, y + (narrow ? 16 : rowH / 2), it.lv,
+      {size:10, anchor:'middle', weight:700, fill:C.text, tabular:true}));
+    const b = TBADGE[it.t] || TBADGE['Transfer'];
+    const bwid = Math.max(44, textW(it.t, 9.5) + 14);
+    if (narrow){
+      s.appendChild(tx(50, y + 16, fitText(it.p, 11, W - 60, true), {size:11, mono:true, fill:C.text}));
+      s.appendChild(rbox(50, y + 25, bwid, 15, {fill:b.f, stroke:b.s, r:7}));
+      s.appendChild(tx(50 + bwid / 2, y + 32.5, it.t, {size:9.5, anchor:'middle', fill:b.c, weight:600}));
+      s.appendChild(tx(50 + bwid + 8, y + 32.5, fitText(it.note, 9.5, W - 66 - bwid), {size:9.5}));
+    } else {
+      s.appendChild(tx(50, y + rowH / 2, fitText(it.p, 11.5, 196, true), {size:11.5, mono:true, fill:C.text}));
+      s.appendChild(rbox(252, y + rowH / 2 - 8, bwid, 16, {fill:b.f, stroke:b.s, r:8}));
+      s.appendChild(tx(252 + bwid / 2, y + rowH / 2, it.t, {size:9.5, anchor:'middle', fill:b.c, weight:600}));
+      s.appendChild(tx(252 + bwid + 10, y + rowH / 2, it.u, {size:9.5, mono:true, fill:C.ghost}));
+      const nx = 252 + bwid + 76;
+      s.appendChild(tx(nx, y + rowH / 2, fitText(it.note, 10, W - nx - 10), {size:10}));
+    }
+    y += rowH;
+  });
+  mount('figLadder', s);
+}
+</script>
+
+<script>
+"use strict";
+/* ================================================================== */
+/*  Figure 5 -- version chain vs overlay dict                          */
+/* ================================================================== */
+function drawVs(){
+  const w = hostW('figVs');
+  const narrow = w < 680;
+  const W = narrow ? 384 : 760;
+  const pw = narrow ? W : (W - 20) / 2;
+  const ph = narrow ? 246 : 234;
+  const bandH = narrow ? 112 : 78;
+  const H = (narrow ? ph * 2 + 14 : ph) + 22 + bandH;
+
+  const s = mkSvg(W, H, 'Kinaxis 的版本鏈與 DeltaSim 的 overlay dict 並排比較，以及同一筆改動在兩邊的實際儲存成本');
+
+  /* ---------- left: version chain ---------- */
+  const lx = 0, ly = 0;
+  s.appendChild(rbox(lx, ly, pw, ph, {fill:C.wash, stroke:C.line, r:10}));
+  s.appendChild(tx(lx + 12, ly + 18, 'Kinaxis Maestro：版本鏈', {size:12.5, weight:600, fill:C.text}));
+  s.appendChild(tx(lx + 12, ly + 36, 'Part 第 4821 列的一條鏈', {size:10, fill:C.muted}));
+  const cbw = Math.min(104, (pw - 40) / 3), cbh = 40;
+  ['_cv=19', '_cv=12', '_cv=7'].forEach((v, i) => {
+    const x = lx + 10 + i * (cbw + 8);
+    s.appendChild(rbox(x, ly + 46, cbw, cbh, {fill:C.card, stroke:C.line, r:6}));
+    s.appendChild(tx(x + cbw / 2, ly + 60, v, {size:10, anchor:'middle', mono:true, fill:C.text}));
+    s.appendChild(tx(x + cbw / 2, ly + 75, '整列拷貝', {size:9.5, anchor:'middle'}));
+    if (i < 2) arrow(s, x + cbw + 1, ly + 66, x + cbw + 7, ly + 66, {kind:'line', sw:1});
+  });
+  s.appendChild(tx(lx + 12, ly + 100, fitText('version manager 沿鏈從新往舊走，取第一個可見的版本', 10, pw - 24), {size:10}));
+  const bsN = 16, bsW = Math.min(13, (pw - 30) / bsN), bsG = 2.4;
+  const vis = [1,0,1,1,0,1,0,0,1,1,1,0,1,0,1,1];
+  vis.forEach((v, i) => {
+    const x = lx + 12 + i * (bsW + bsG);
+    s.appendChild(rbox(x, ly + 112, bsW, 12, {fill:v ? C.blue : C.card, stroke:v ? C.blue : C.line, r:2}));
+  });
+  s.appendChild(tx(lx + 12, ly + 138, fitText('VNL 可見版本集合 = 位元陣列，一次位元測試', 10, pw - 24), {size:10}));
+  s.appendChild(tx(lx + 12, ly + 155, fitText('版本上限 8,192 · 引擎持續 collapse 回收', 10, pw - 24), {size:10}));
+  s.appendChild(rbox(lx + 10, ly + 166, pw - 20, 38, {fill:C.card, stroke:C.line, r:6, dash:true}));
+  s.appendChild(tx(lx + 20, ly + 180, fitText('磁碟：(_id, _cv, _idx, _deleted)', 10, pw - 40, true), {size:10, mono:true, fill:C.text}));
+  s.appendChild(tx(lx + 20, ly + 194, fitText('後端資料庫完全不懂版本概念', 9.5, pw - 40), {size:9.5}));
+  s.appendChild(tx(lx + 12, ly + ph - 14, fitText('為什麼要這樣：上千租戶 × TB 級資料 × 單引擎多 plan', 10, pw - 24),
+    {size:10, fill:C.accent2}));
+
+  /* ---------- right: overlay dict ---------- */
+  const rx = narrow ? 0 : pw + 20;
+  const ry = narrow ? ph + 14 : 0;
+  s.appendChild(rbox(rx, ry, pw, ph, {fill:C.soft, stroke:'#ecd2cd', r:10}));
+  s.appendChild(tx(rx + 12, ry + 18, 'DeltaSim：overlay dict ＋ parent 指標', {size:12.5, weight:600, fill:C.accent2}));
+  s.appendChild(tx(rx + 12, ry + 36, 'Part 第 4821 列只有一個值被蓋過', {size:10, fill:C.muted}));
+  s.appendChild(rbox(rx + 10, ry + 46, pw - 20, 40, {fill:C.card, stroke:C.line, r:6}));
+  s.appendChild(tx(rx + 20, ry + 61, 's0 base', {size:11, weight:600, fill:C.text}));
+  s.appendChild(tx(rx + 20, ry + 76, fitText('欄式 list · 六張表 · 只存一份', 9.5, pw - 40), {size:9.5}));
+  s.appendChild(rbox(rx + 10, ry + 112, pw - 20, 40, {fill:C.card, stroke:C.accent, r:6}));
+  s.appendChild(tx(rx + 20, ry + 127, 's1 · overlay', {size:11, weight:600, fill:C.accent2}));
+  s.appendChild(tx(rx + 20, ry + 142, fitText('("Part","lead_time") → {4821: 21.0}', 9.5, pw - 40, true),
+    {size:9.5, mono:true, fill:C.text}));
+  arrow(s, rx + 34, ry + 109, rx + 34, ry + 89, {kind:'line'});
+  s.appendChild(tx(rx + 42, ry + 99, 'parent', {size:9.5, mono:true}));
+  s.appendChild(tx(rx + 12, ry + 170, fitText('讀取 = 沿 parent 鏈查 dict，第一個命中就是答案', 10, pw - 24), {size:10}));
+  s.appendChild(tx(rx + 12, ry + 187, fitText('沒有版本號、沒有 8,192 上限、沒有磁碟層', 10, pw - 24), {size:10}));
+  s.appendChild(tx(rx + 12, ry + 204, fitText('代價：深度 d 的情境，每讀一格最壞查 d 本 dict', 10, pw - 24), {size:10}));
+  s.appendChild(tx(rx + 12, ry + ph - 14, fitText('為什麼夠用：單租戶 × 全進記憶體 × 情境樹兩三層', 10, pw - 24),
+    {size:10, fill:C.accent2}));
+
+  /* ---------- punchline band ---------- */
+  const by = (narrow ? ph * 2 + 14 : ph) + 22;
+  s.appendChild(sv('line', {x1:0, y1:by - 11, x2:W, y2:by - 11, stroke:C.grid, 'stroke-width':1}));
+  s.appendChild(tx(0, by + 6, '同一個改動（把一個料號的 lead time 從 14 改成 21），兩邊各多存了什麼',
+    {size:11.5, weight:600, fill:C.text}));
+  const barW = narrow ? W - 20 : Math.min(300, pw - 20);
+  s.appendChild(rbox(0, by + 22, barW, 16, {fill:C.card, stroke:C.blue, r:3}));
+  for (let i = 1; i < 12; i++){
+    const x = barW * i / 12;
+    s.appendChild(sv('line', {x1:x, y1:by + 22, x2:x, y2:by + 38, stroke:C.grid, 'stroke-width':1}));
+  }
+  s.appendChild(tx(0, by + 50, '版本鏈：一整列的完整拷貝（12 欄，含沒改的欄位）', {size:10.5, fill:C.blue}));
+  const sx = narrow ? 0 : pw + 20;
+  const sy = narrow ? by + 68 : by + 22;
+  s.appendChild(rbox(sx, sy, 16, 16, {fill:C.soft, stroke:C.accent, sw:1.6, r:3}));
+  s.appendChild(tx(sx + 24, sy + 8, 'overlay dict：一個 entry（一格）', {size:10.5, fill:C.accent2}));
+  s.appendChild(tx(sx, sy + 34, fitText('交換條件：寫便宜了，讀要多查幾本 dict', 10, (narrow ? W : pw) - 4), {size:10}));
+  mount('figVs', s);
+}
+
+/* ================================================================== */
+/*  Figure 6 -- replan cost against order arrival rate                 */
+/* ================================================================== */
+function drawThru(){
+  const w = hostW('figThru');
+  const narrow = w < 560;
+  const W = narrow ? 372 : 720;
+  const H = 158;
+  const px = 10, pw = W - px - 10;
+  const s = mkSvg(W, H, '量級論證：平均每 43 秒來一張訂單，一次增量重算約 100 毫秒，佔用率約 0.23%');
+
+  s.appendChild(tx(px, 12, fitText('一張訂單到下一張訂單之間的平均間隔（以每日約 2,000 張估算）', 11, pw),
+    {size:11, fill:C.text}));
+  s.appendChild(rbox(px, 26, pw, 22, {fill:C.wash, stroke:C.line, r:4}));
+  const slW = Math.max(2.5, pw * 0.1 / 43);
+  s.appendChild(rbox(px, 26, slW, 22, {fill:C.accent, stroke:C.accent, r:1}));
+  s.appendChild(tx(px, 58, '0 秒', {size:10, tabular:true}));
+  s.appendChild(tx(px + pw, 58, '43 秒', {size:10, anchor:'end', tabular:true}));
+
+  const zx = px + 40, zw = pw - 40;
+  s.appendChild(sv('path', {d:'M' + px + ',50 L' + zx + ',82', stroke:C.ghost, 'stroke-width':1, 'stroke-dasharray':'3 3'}));
+  s.appendChild(sv('path', {d:'M' + (px + slW) + ',50 L' + (zx + zw) + ',82', stroke:C.ghost, 'stroke-width':1, 'stroke-dasharray':'3 3'}));
+  s.appendChild(tx(px, 74, '放大', {size:9.5, fill:C.ghost}));
+  s.appendChild(rbox(zx, 82, zw, 32, {fill:C.soft, stroke:C.accent, r:6}));
+  s.appendChild(tx(zx + 10, 98, fitText('一次增量重算 ≈ 100 毫秒', 11, zw - 120), {size:11, weight:600, fill:C.accent2}));
+  s.appendChild(tx(zx + zw - 10, 98, '佔用率 ≈ 0.23%', {size:11, anchor:'end', weight:600, fill:C.accent2, tabular:true}));
+  s.appendChild(tx(px, 128, fitText('單一行程 → 重算是序列化的；只要平均到達間隔遠大於單次重算，就排不出隊', 10.5, pw),
+    {size:10.5}));
+  s.appendChild(tx(px, 146, fitText('會被感覺到的是突發，以及大型資料集上秒級的全量規劃，不是這個平均值', 10.5, pw),
+    {size:10.5, fill:C.ghost}));
+  mount('figThru', s);
+}
+</script>
+
+<script>
+"use strict";
+/* ================================================================== */
+/*  arch numbers: tiles + banner + fetch                               */
+/* ================================================================== */
+const TABLE_LABEL = {
+  Part:'Part · 料號節點', PartSource:'PartSource · 供應來源', BOM:'BOM · 用料結構',
+  Demand:'Demand · 需求', Supply:'Supply · 在途供給', Calendar:'Calendar · 行事曆'
+};
+const TABLE_NOTE = {
+  Part:'節點 = part@site', PartSource:'Transfer 的那幾條成邊', BOM:'母件 → 子件的邊',
+  Demand:'Forecast ＋ Order', Supply:'PO／WO／XFER', Calendar:'載入但未參與運算'
+};
+
+let banTimer = null;
+function showErr(msg){
+  $('bmsg').textContent = msg;
+  $('banner').hidden = false;
+  clearTimeout(banTimer);
+  banTimer = setTimeout(() => { $('banner').hidden = true; }, 20000);
+}
+$('bx').addEventListener('click', () => { $('banner').hidden = true; });
+
+function tile(box, k, v, unit, note, hi){
+  const d = document.createElement('div');
+  d.className = 'tile' + (hi ? ' hi' : '');
+  const a = document.createElement('div'); a.className = 'k'; a.textContent = k;
+  const b = document.createElement('div'); b.className = 'v'; b.textContent = v;
+  if (unit){ const u = document.createElement('small'); u.textContent = unit; b.appendChild(u); }
+  d.append(a, b);
+  if (note){ const n = document.createElement('div'); n.className = 'n'; n.textContent = note; d.appendChild(n); }
+  box.appendChild(d);
+}
+function clearBox(el){ while (el.firstChild) el.removeChild(el.firstChild); }
+
+function renderArch(){
+  const a = state.arch;
+  if (!a) return;
+  const t = a.totals || {}, rt = a.runtime || {}, counts = a.counts || {};
+
+  const box = $('tilesCode');
+  clearBox(box);
+  const mods = Array.isArray(a.modules) ? a.modules : [];
+  let sumLoc = 0, haveSum = false;
+  mods.forEach(m => { const v = Number(m.loc); if (isFinite(v) && v > 0){ sumLoc += v; haveSum = true; } });
+  const pyLoc = isFinite(Number(t.python_loc)) ? Number(t.python_loc) : (haveSum ? sumLoc : null);
+
+  tile(box, '引擎 Python 行數', pyLoc === null ? '—' : fmtInt(pyLoc), '行',
+    mods.length ? mods.length + ' 個模組加總' : '', true);
+  tile(box, '前端行數', isFinite(Number(t.html_loc)) ? fmtInt(t.html_loc) : '—', '行', '七頁，零外部資源');
+  tile(box, '測試數', isFinite(Number(t.tests)) ? fmtInt(t.tests) : '—', '項', '含增量與全量的等價測試');
+  tile(box, '外部相依', Array.isArray(rt.deps) ? String(rt.deps.length) : '—', '個',
+    Array.isArray(rt.deps) && rt.deps.length ? rt.deps.join('、') : '');
+  tile(box, 'Python', rt.python ? String(rt.python) : '—', '', '單一行程 uvicorn');
+  tile(box, '連接埠', rt.port !== undefined && rt.port !== null ? String(rt.port) : '—', '',
+    rt.today ? '基準日 ' + rt.today : '');
+
+  const cbox = $('tilesCounts');
+  clearBox(cbox);
+  const order = ['Part', 'PartSource', 'BOM', 'Demand', 'Supply', 'Calendar'];
+  const names = Object.keys(counts);
+  const sorted = names.slice().sort((x, y) => {
+    const ix = order.indexOf(x), iy = order.indexOf(y);
+    return (ix < 0 ? 99 : ix) - (iy < 0 ? 99 : iy);
+  });
+  const loaded = a.loaded !== undefined ? !!a.loaded
+    : sorted.some(k => Number(counts[k]) > 0);
+  if (!loaded || !sorted.length){
+    $('countsSub').textContent = '目前伺服器還沒載入任何資料集。到 總覽 選一個規模載入之後，這裡才會有列數。';
+  } else {
+    let total = 0;
+    sorted.forEach(k => { total += Number(counts[k]) || 0; });
+    let sub = '六張表的實際列數，共 ' + fmtInt(total) + ' 列';
+    if (a.preset) sub += '（資料集 ' + a.preset + '）';
+    if (isFinite(Number(a.base_mem_mb)) && Number(a.base_mem_mb) > 0){
+      sub += '，base 常駐記憶體估計 ' + Number(a.base_mem_mb).toFixed(1) + ' MB';
+    }
+    $('countsSub').textContent = sub + '。這是目前這台伺服器載入的資料集，不是上限。';
+    sorted.forEach(k => {
+      tile(cbox, TABLE_LABEL[k] || k, fmtInt(counts[k]), '列', TABLE_NOTE[k] || '', k === 'Part');
+    });
+  }
+
+  $('archTiles').hidden = false;
+  $('archFail').hidden = true;
+  drawLayers();
+  drawModList();
+}
+
+async function loadArch(){
+  if (state.busy) return;
+  state.busy = true;
+  $('archLoading').hidden = false;
+  $('archFail').hidden = true;
+  $('archRetry').disabled = true;
+  drawLayers();                               // chips show "…" while loading
+  let res, txtBody;
+  try {
+    res = await fetch('/api/arch', {headers:{'Accept':'application/json'}});
+    txtBody = await res.text();
+  } catch (e){
+    state.busy = false;
+    failArch('連線失敗 /api/arch — ' + ((e && e.message) || e));
+    return;
+  }
+  state.busy = false;
+  if (!res.ok){
+    let detail = '';
+    try { const j = JSON.parse(txtBody); detail = j && (j.detail || j.error || j.message) ? ' — ' + JSON.stringify(j.detail || j.error || j.message) : ''; }
+    catch (_){ detail = txtBody ? ' — ' + txtBody.slice(0, 160) : ''; }
+    failArch('/api/arch 回應 HTTP ' + res.status + ' ' + res.statusText + detail);
+    return;
+  }
+  let body = null;
+  try { body = JSON.parse(txtBody); } catch (_){ body = null; }
+  if (!body || typeof body !== 'object'){
+    failArch('/api/arch 回傳的不是 JSON 物件。');
+    return;
+  }
+  state.arch = body;
+  $('archLoading').hidden = true;
+  $('archRetry').disabled = false;
+  renderArch();
+}
+
+function failArch(msg){
+  state.arch = null;
+  $('archLoading').hidden = true;
+  $('archTiles').hidden = true;
+  $('archFail').hidden = false;
+  $('archRetry').disabled = false;
+  $('archFailMsg').textContent = msg + '　（若後端的 /api/arch 還沒上線，這是預期的回應。）';
+  showErr(msg);
+  drawLayers();
+  drawModList();
+}
+
+$('archRetry').addEventListener('click', loadArch);
+
+/* ---------------------------------------------------------- render all */
+function drawAll(){
+  drawLayers();
+  drawWrite();
+  drawWalk();
+  drawCol();
+  drawOv();
+  drawInc();
+  drawTables();
+  drawLadder();
+  drawVs();
+  drawThru();
+}
+
+let rt = null;
+window.addEventListener('resize', () => {
+  clearTimeout(rt);
+  rt = setTimeout(drawAll, 160);
+});
+
+drawAll();
+drawModList();
+loadArch();
+</script>
+</body>
+</html>

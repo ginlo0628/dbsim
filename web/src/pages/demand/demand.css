@@ -1,0 +1,10 @@
+/* Demand Conversion workspace: allocation-grid highlighting on top of the
+ * shared workbook styles (pending cells stay yellow via slds.css).
+ */
+.ag-cell.ds-cell-cut { color: var(--ds-warning); font-weight: 600; }
+.ag-cell.ds-cell-over { color: var(--ds-success); font-weight: 600; }
+.ag-cell.ds-cell-shifted { background: var(--ds-warning-soft) !important; }
+.ds-demand-legend { font-size: 12px; color: var(--ds-text2); padding: 6px 12px; border-bottom: 1px solid var(--ds-line); }
+.ds-demand-legend .ds-swatch {
+  display: inline-block; width: 10px; height: 10px; border-radius: 2px; vertical-align: -1px; margin: 0 4px 0 10px;
+}

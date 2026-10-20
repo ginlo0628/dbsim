@@ -1,0 +1,30 @@
+{
+ "presets": {
+  "large": {
+   "events": 1992650,
+   "events_sha256": "0b15a0cf117cbf54e2e051314fe0a0359025b94bcfcd10118c91c45f4baf9dc8",
+   "late": 128108,
+   "nodes": 13020,
+   "planned": 531949,
+   "planned_sha256": "b2e97ea34e66442e32d5161af65fd35a6aec8eb07a340876ebeb62e5b8fa7d35"
+  },
+  "medium": {
+   "events": 393545,
+   "events_sha256": "89ef58f84fec4caf65327aa94b8127b037c5b2b250447cf7dd5ca7fdc7597fbf",
+   "late": 25567,
+   "nodes": 2604,
+   "planned": 106411,
+   "planned_sha256": "750de96beb6cec501bb3be0f1bf6e9b7b82f08c1900303e8541ffa2e40670a04"
+  },
+  "small": {
+   "events": 44754,
+   "events_sha256": "0bf9802334ac4566fb9de6a66e52feec8820ffa00df6963d98da76b9b5d7fb40",
+   "late": 2870,
+   "nodes": 261,
+   "planned": 11595,
+   "planned_sha256": "361e2b63179538e87f165bb2935dfb2789d0338e4bbce547e5a72df1da668c55"
+  }
+ },
+ "seed": 42,
+ "today": "2026-10-08"
+}

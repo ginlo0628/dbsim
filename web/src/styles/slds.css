@@ -1,0 +1,245 @@
+/* Lightning-style shell for DeltaSim (CONTRACTS.md §40.2).
+ * Tokens here mirror app/theme.ts; components use the --ds-* variables so a
+ * palette change happens in two files, not forty.
+ */
+:root {
+  --ds-canvas: #F3F3F3;
+  --ds-card: #FFFFFF;
+  --ds-head: #FAFAF9;
+  --ds-line: #E5E5E5;
+  --ds-line-strong: #C9C9C9;
+  --ds-text: #181818;
+  --ds-text2: #444444;
+  --ds-muted: #747474;
+  --ds-brand: #0176D3;
+  --ds-brand-hover: #014486;
+  --ds-brand-soft: #EEF4FF;
+  --ds-link: #0B5CAB;
+  --ds-success: #2E844A;
+  --ds-success-soft: #EBF7E6;
+  --ds-warning: #DD7A01;
+  --ds-warning-soft: #FEF4E6;
+  --ds-error: #BA0517;
+  --ds-error-soft: #FEF1EE;
+  --ds-pending: #FFF7D6;
+  --ds-radius: 4px;
+  --ds-shadow: 0 2px 2px rgba(0, 0, 0, .05);
+  --ds-font: "Segoe UI", "Noto Sans TC", "Microsoft JhengHei", system-ui, -apple-system, Roboto, sans-serif;
+  --ds-header-h: 50px;
+  --ds-nav-h: 40px;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body, #root { height: 100%; margin: 0; }
+body {
+  font-family: var(--ds-font);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ds-text);
+  background: var(--ds-canvas);
+  -webkit-font-smoothing: antialiased;
+}
+a { color: var(--ds-link); text-decoration: none; }
+a:hover { text-decoration: underline; }
+[hidden] { display: none !important; }
+.num { font-variant-numeric: tabular-nums; }
+.muted { color: var(--ds-muted); }
+.text2 { color: var(--ds-text2); }
+.truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ------------------------------------------------------------- shell */
+/* The shell is exactly the viewport and the main area scrolls inside it, so
+   every flex size below is definite and a grid's height:100% resolves. */
+.ds-shell { height: 100%; display: flex; flex-direction: column; }
+.ds-main { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; }
+.ds-page { padding: 16px 20px 32px; max-width: 1600px; width: 100%; margin: 0 auto; }
+.ds-page--fluid { max-width: none; }
+.ds-page--fill { flex: 1; display: flex; flex-direction: column; min-height: 0; padding-bottom: 16px; }
+
+.ds-header {
+  height: var(--ds-header-h); background: var(--ds-card); border-bottom: 1px solid var(--ds-line);
+  display: flex; align-items: center; gap: 16px; padding: 0 16px; position: sticky; top: 0; z-index: 20;
+}
+.ds-brand { display: flex; align-items: center; gap: 10px; color: var(--ds-text); font-weight: 600; font-size: 15px; }
+.ds-brand:hover { text-decoration: none; }
+.ds-brand__mark {
+  width: 30px; height: 30px; border-radius: 6px; background: var(--ds-brand); color: #fff;
+  display: grid; place-items: center; font-weight: 700; font-size: 14px; letter-spacing: -.5px;
+}
+.ds-brand__sub { color: var(--ds-muted); font-weight: 400; font-size: 12px; margin-left: 2px; }
+.ds-header__search { flex: 1; display: flex; justify-content: center; }
+.ds-header__search .ant-input-affix-wrapper { max-width: 520px; width: 100%; border-radius: 16px; }
+.ds-header__right { display: flex; align-items: center; gap: 6px; }
+.ds-header__icon {
+  width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
+  color: var(--ds-text2); font-size: 16px; cursor: pointer; border: 0; background: transparent;
+}
+.ds-header__icon:hover { background: var(--ds-canvas); }
+.ds-avatar {
+  width: 30px; height: 30px; border-radius: 50%; background: var(--ds-brand); color: #fff;
+  display: grid; place-items: center; font-weight: 600; font-size: 12px; cursor: pointer;
+}
+
+.ds-scenario-chip {
+  display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px 0 8px;
+  border: 1px solid var(--ds-line-strong); border-radius: 16px; background: var(--ds-card); cursor: pointer;
+  max-width: 320px;
+}
+.ds-scenario-chip:hover { background: var(--ds-canvas); }
+.ds-scenario-chip__label { font-size: 11px; color: var(--ds-muted); }
+.ds-scenario-chip__name { font-weight: 600; }
+.ds-scenario-chip .ant-select { min-width: 220px; }
+
+.ds-nav {
+  height: var(--ds-nav-h); background: var(--ds-card); border-bottom: 1px solid var(--ds-line);
+  display: flex; align-items: stretch; padding: 0 16px; gap: 4px; position: sticky; top: var(--ds-header-h); z-index: 19;
+}
+.ds-nav__app {
+  display: flex; align-items: center; font-weight: 700; font-size: 15px; padding-right: 16px; margin-right: 8px;
+  border-right: 1px solid var(--ds-line); color: var(--ds-text);
+}
+.ds-nav__item {
+  display: flex; align-items: center; padding: 0 14px; color: var(--ds-text2); position: relative;
+  font-size: 13px; white-space: nowrap;
+}
+.ds-nav__item:hover { text-decoration: none; color: var(--ds-text); background: var(--ds-canvas); }
+.ds-nav__item.active { color: var(--ds-text); font-weight: 600; }
+.ds-nav__item.active::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 3px; background: var(--ds-brand);
+}
+
+/* --------------------------------------------------------- page header */
+.ds-page-header {
+  background: var(--ds-card); border: 1px solid var(--ds-line); border-radius: var(--ds-radius);
+  box-shadow: var(--ds-shadow); padding: 12px 16px; margin-bottom: 12px;
+}
+.ds-page-header__row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.ds-page-header__icon {
+  width: 36px; height: 36px; border-radius: 6px; color: #fff; display: grid; place-items: center; font-size: 18px; flex: none;
+}
+/* the title block keeps a real basis so a wide action row (Convert / Publish /
+   Simulate / Discard) wraps under it instead of squeezing the title to one word */
+.ds-page-header__titles { min-width: 0; flex: 1 1 360px; }
+.ds-page-header__object { font-size: 12px; color: var(--ds-muted); line-height: 1.2; }
+.ds-page-header__title { font-size: 18px; font-weight: 700; line-height: 1.3; margin: 0; }
+.ds-page-header__meta { font-size: 12px; color: var(--ds-text2); margin-top: 2px; }
+.ds-page-header__actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.ds-highlights {
+  display: flex; flex-wrap: wrap; gap: 8px 32px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--ds-line);
+}
+.ds-highlight { min-width: 120px; }
+.ds-highlight__label { font-size: 12px; color: var(--ds-muted); }
+.ds-highlight__value { font-size: 13px; font-weight: 600; margin-top: 2px; }
+
+/* ----------------------------------------------------------------- card */
+.ds-card {
+  background: var(--ds-card); border: 1px solid var(--ds-line); border-radius: var(--ds-radius);
+  box-shadow: var(--ds-shadow); display: flex; flex-direction: column; min-width: 0;
+}
+.ds-card__head {
+  display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-bottom: 1px solid var(--ds-line); min-height: 44px;
+}
+.ds-card__title { font-weight: 700; font-size: 13px; margin: 0; flex: 1; min-width: 0; }
+.ds-card__count { color: var(--ds-muted); font-weight: 400; margin-left: 6px; }
+.ds-card__body { padding: 16px; }
+.ds-card__body--flush { padding: 0; }
+.ds-card__foot { padding: 8px 16px; border-top: 1px solid var(--ds-line); text-align: center; font-size: 12px; }
+.ds-card--fill { flex: 1; min-height: 0; }
+.ds-card--fill .ds-card__body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+
+/* ---------------------------------------------------------------- grids */
+.ds-grid-2-1 { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 12px; align-items: start; }
+.ds-grid-1-1 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
+.ds-stack { display: flex; flex-direction: column; gap: 12px; }
+.ds-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr)); gap: 12px; }
+@media (max-width: 900px) {
+  .ds-grid-2-1, .ds-grid-1-1 { grid-template-columns: 1fr; }
+  .ds-page { padding: 12px 16px 24px; }
+}
+
+/* ------------------------------------------------------------- kpi tile */
+.ds-kpi { padding: 14px 16px; }
+.ds-kpi__label { font-size: 12px; color: var(--ds-muted); }
+.ds-kpi__value { font-size: 26px; font-weight: 700; line-height: 1.2; margin-top: 4px; font-variant-numeric: tabular-nums; }
+.ds-kpi__delta { font-size: 12px; margin-top: 4px; display: inline-flex; align-items: center; gap: 4px; }
+.ds-kpi__delta--good { color: var(--ds-success); }
+.ds-kpi__delta--bad { color: var(--ds-error); }
+.ds-kpi__delta--flat { color: var(--ds-muted); }
+
+/* ---------------------------------------------------------- badges/lamps */
+.ds-badge {
+  display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 10px;
+  font-size: 12px; font-weight: 600; line-height: 1; white-space: nowrap;
+}
+.ds-badge--active { background: var(--ds-brand-soft); color: var(--ds-link); }
+.ds-badge--committed { background: var(--ds-success-soft); color: var(--ds-success); }
+.ds-badge--base { background: #F3F3F3; color: var(--ds-text2); }
+.ds-badge--admin { background: #EEE9FF; color: #5867E8; }
+.ds-badge--planner { background: var(--ds-brand-soft); color: var(--ds-link); }
+.ds-badge--pending { background: var(--ds-pending); color: #8A6100; }
+.ds-badge--input { background: var(--ds-brand-soft); color: var(--ds-link); }
+.ds-badge--control { background: #EEE9FF; color: #5867E8; }
+.ds-badge--calculated { background: #F3F3F3; color: var(--ds-text2); }
+.ds-badge--derived { background: var(--ds-success-soft); color: var(--ds-success); }
+.ds-lamp { display: inline-flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
+.ds-lamp__dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.ds-lamp--ok .ds-lamp__dot { background: var(--ds-success); }
+.ds-lamp--warn .ds-lamp__dot { background: var(--ds-warning); }
+.ds-lamp--late .ds-lamp__dot { background: var(--ds-error); }
+
+/* ------------------------------------------------------------ list view */
+.ds-listview .ant-table-thead > tr > th { font-size: 12px; font-weight: 600; text-transform: none; }
+.ds-listview .ant-table-tbody > tr > td { font-size: 13px; }
+.ds-listview .ant-table-cell a { font-weight: 600; }
+.ds-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ds-toolbar__spacer { flex: 1; }
+
+/* ---------------------------------------------------------------- empty */
+.ds-empty { padding: 40px 16px; text-align: center; color: var(--ds-text2); }
+.ds-empty__icon { font-size: 36px; color: var(--ds-line-strong); margin-bottom: 8px; }
+.ds-empty h4 { margin: 0 0 4px; font-size: 14px; }
+.ds-empty p { margin: 0 0 12px; color: var(--ds-muted); }
+
+/* ---------------------------------------------------------------- login */
+.ds-login { min-height: 100%; display: grid; place-items: center; background: var(--ds-canvas); padding: 24px; }
+.ds-login__card {
+  width: min(400px, 100%); background: var(--ds-card); border: 1px solid var(--ds-line); border-radius: 8px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, .08); padding: 32px;
+}
+.ds-login__brand { display: flex; align-items: center; gap: 10px; justify-content: center; margin-bottom: 24px; font-size: 18px; font-weight: 700; }
+
+/* ------------------------------------------------------------ worksheets */
+.ds-sheet { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.ds-sheet__bar { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--ds-line); flex-wrap: wrap; }
+/* AG-Grid sizes itself as height:100% of its parent. Chrome will not treat a
+   nested flex item's size as definite for that percentage, so the grid's
+   outer div is absolutely positioned to fill the box instead — an abs-pos
+   containing block is always definite. Same trick for dashboard tiles. */
+/* flex-basis auto so a height the user drags in (resize handle, bottom-right
+   corner) becomes the basis; the box still grows to fill spare space, and a
+   taller drag simply makes the page scroll. */
+.ds-sheet__grid { flex: 1 1 auto; min-height: 360px; position: relative; resize: vertical; overflow: hidden; }
+.ds-sheet__grid--compact { resize: none; }
+
+/* whole workbook (tabs + sheet) over the viewport — the escape hatch when a
+   network graph or a wide table needs the room */
+.ds-wb-fs { position: fixed; inset: 0; z-index: 40; background: var(--ds-canvas); padding: 12px 16px; display: flex; flex-direction: column; }
+.ds-wb-fs > .ds-wb-tabs { flex: 1; min-height: 0; }
+.ds-sheet__grid > * { position: absolute; inset: 0; }
+.ds-tile-body > * { position: absolute; inset: 0; }
+/* React Flow forces position:relative inline on its root, so NetworkSheet
+   wraps it in .ds-net-fill, which takes the absolute-fill rule above. */
+.ds-net-fill { position: absolute; inset: 0; }
+.ds-sheet__foot { display: flex; align-items: center; gap: 12px; padding: 6px 12px; border-top: 1px solid var(--ds-line); font-size: 12px; color: var(--ds-muted); }
+.ag-cell.ds-cell-pending { background: var(--ds-pending) !important; }
+.ag-cell.ds-cell-neg { color: var(--ds-error); }
+.ag-cell.ds-cell-zero { color: var(--ds-muted); }
+.ag-cell.ds-cell-num, .ag-header-cell.ds-head-num .ag-header-cell-label { justify-content: flex-end; }
+
+/* ------------------------------------------------------------ dashboards */
+.ds-dash { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-auto-rows: 120px; gap: 12px; }
+.ds-dash__tile { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.ds-dash__tile .ds-card__body { flex: 1; min-height: 0; overflow: hidden; }
+@media (max-width: 900px) { .ds-dash { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ds-dash__tile { grid-column: span 2 !important; } }
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

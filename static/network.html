@@ -1,0 +1,883 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>供應網路 · DeltaSim</title>
+<style>
+[hidden]{display:none!important}
+:root{
+  --bg:#eef2f7; --card:#fff; --line:#dfe6ef; --text:#1f2d3d; --muted:#7a8ca0;
+  --accent:#04699F; --accent2:#03567f; --soft:#e6f1f8; --blue:#4D96C1; --green:#55A4A1;
+  --grid:#e9e9e5; --ghost:#b9b9b2;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  background:var(--bg); color:var(--text);
+  font-family:"Noto Sans TC","Microsoft JhengHei",sans-serif;
+  font-size:15px; line-height:1.65; -webkit-font-smoothing:antialiased;
+  overflow-x:hidden;
+}
+.nav{background:var(--card); border-bottom:1px solid var(--line); position:sticky; top:0; z-index:40}
+.nav .inner{max-width:1280px; margin:0 auto; padding:9px 16px; display:flex; flex-wrap:wrap; align-items:center; gap:4px 2px}
+.nav .brand{font-weight:700; letter-spacing:.04em; margin-right:12px; white-space:nowrap}
+.nav .brand span{color:var(--accent)}
+.nav a{display:inline-block; padding:5px 10px; border-radius:7px; color:var(--muted); text-decoration:none; font-size:14px; white-space:nowrap}
+.nav a:hover{background:var(--bg); color:var(--text)}
+.nav a[aria-current="page"]{background:var(--soft); color:var(--accent2); font-weight:600}
+
+.wrap{max-width:1280px; margin:0 auto; padding:22px 16px 64px}
+h1{font-size:26px; margin:6px 0 4px}
+.lede{color:var(--muted); margin:0 0 20px; max-width:62ch; font-size:14px}
+.card{background:var(--card); border:1px solid var(--line); border-radius:10px; padding:18px; margin-bottom:16px}
+.card h2{font-size:16px; margin:0 0 4px}
+.card .sub{color:var(--muted); font-size:13px; margin:0 0 14px}
+
+.form{display:flex; flex-wrap:wrap; gap:12px; align-items:flex-end}
+.field{display:flex; flex-direction:column; gap:5px; min-width:0; position:relative}
+.field label{font-size:12px; color:var(--muted); letter-spacing:.03em}
+.field.grow{flex:1 1 240px}
+select,input[type=number],input[type=text],input[type=search]{
+  font-family:inherit; font-size:14px; color:var(--text); background:var(--card);
+  border:1px solid var(--line); border-radius:8px; padding:9px 11px; width:100%; min-width:0;
+}
+select:focus,input:focus{outline:2px solid var(--blue); outline-offset:1px}
+#depth,#zoom{width:112px}
+#hl{width:158px}
+button{
+  font-family:inherit; font-size:14px; font-weight:600; color:#fff; background:var(--accent);
+  border:0; border-radius:8px; padding:10px 20px; cursor:pointer; white-space:nowrap;
+}
+button:hover:not(:disabled){background:var(--accent2)}
+button:disabled{background:var(--ghost); cursor:not-allowed}
+
+.picker{
+  position:absolute; top:100%; left:0; right:0; z-index:30; margin-top:4px;
+  background:var(--card); border:1px solid var(--line); border-radius:8px;
+  max-height:240px; overflow:auto; box-shadow:0 6px 18px rgba(44,44,42,.08);
+}
+.picker .it{display:flex; align-items:center; gap:9px; padding:7px 10px; cursor:pointer; border-bottom:1px solid var(--grid)}
+.picker .it:last-child{border-bottom:0}
+.picker .it:hover,.picker .it:focus{background:var(--bg); outline:none}
+.picker .it .id{font-size:13px; flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.picker .it .fam{font-size:11px; color:var(--muted); white-space:nowrap}
+.pickmsg{font-size:12px; color:var(--muted); padding:10px}
+.glyph{flex:0 0 auto; display:inline-block}
+
+.statline{display:flex; flex-wrap:wrap; gap:6px 18px; font-size:12px; color:var(--muted); margin-top:14px}
+.statline b{color:var(--text); font-weight:600; font-variant-numeric:tabular-nums}
+.err{background:var(--soft); border:1px solid var(--accent); color:var(--accent2); border-radius:8px; padding:11px 13px; font-size:13px; margin-top:12px}
+.status{font-size:13px; color:var(--muted); display:flex; align-items:center; gap:10px; margin-top:12px}
+.bar-track{height:4px; background:var(--grid); border-radius:2px; overflow:hidden; flex:1 1 120px}
+.bar-track i{display:block; height:100%; width:38%; background:var(--accent); border-radius:2px; animation:slide 1.25s ease-in-out infinite}
+@keyframes slide{0%{transform:translateX(-100%)}100%{transform:translateX(300%)}}
+
+.layout{display:grid; grid-template-columns:minmax(0,1fr) 288px; gap:16px; align-items:start}
+@media (max-width:900px){ .layout{grid-template-columns:minmax(0,1fr)} }
+
+.legend{display:flex; flex-wrap:wrap; gap:6px 10px; margin-bottom:12px}
+.legend button.lg{
+  display:inline-flex; align-items:center; gap:7px; font-size:12px; font-weight:500;
+  background:var(--card); color:var(--text); border:1px solid var(--line);
+  border-radius:20px; padding:4px 11px; cursor:pointer; width:auto;
+}
+.legend button.lg:hover{background:var(--bg)}
+.legend button.lg[aria-pressed="false"]{color:var(--ghost); background:var(--bg)}
+.legend button.lg[aria-pressed="false"] .glyph{opacity:.3}
+.legend .n{color:var(--muted); font-variant-numeric:tabular-nums}
+.legend .edgekey{display:inline-flex; align-items:center; gap:7px; font-size:12px; color:var(--muted); padding:4px 2px}
+.legend .edgekey i{width:18px; height:0; border-top:1.6px solid var(--ghost); display:inline-block}
+.legend .edgekey.cyc i{border-top-color:var(--accent); border-top-style:dashed}
+
+.graphbox{
+  border:1px solid var(--line); border-radius:8px; background:var(--card);
+  overflow:auto; max-height:72vh; -webkit-overflow-scrolling:touch;
+}
+.graphbox svg{display:block}
+.tt{
+  position:fixed; pointer-events:none; opacity:0; transition:opacity .08s;
+  background:var(--text); color:#fff; font-size:12px; line-height:1.5; padding:6px 9px;
+  border-radius:6px; white-space:nowrap; z-index:60; transform:translate(-50%,-115%);
+}
+.hintline{font-size:12px; color:var(--muted); margin-top:10px; border-left:2px solid var(--grid); padding-left:10px}
+
+.panel{background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; position:sticky; top:66px}
+.panel h2{font-size:15px; margin:0 0 2px}
+.panel .pid{font-size:15px; font-weight:700; word-break:break-all; line-height:1.4}
+.panel .ptype{display:inline-flex; align-items:center; gap:6px; font-size:12px; color:var(--muted); margin-top:3px}
+.kv{margin-top:14px; border-top:1px solid var(--grid)}
+.kv div{display:flex; justify-content:space-between; gap:10px; padding:7px 0; border-bottom:1px solid var(--grid); font-size:13px}
+.kv div:last-child{border-bottom:0}
+.kv .k{color:var(--muted); white-space:nowrap}
+.kv .v{font-weight:600; font-variant-numeric:tabular-nums; text-align:right; word-break:break-all}
+.panel .empty{color:var(--muted); font-size:13px; padding:18px 0}
+.panel .rel{margin-top:14px; border-top:1px solid var(--grid); padding-top:12px}
+.panel .rel h3{font-size:12px; color:var(--muted); margin:0 0 6px; font-weight:600}
+.panel .rel ul{list-style:none; margin:0; padding:0; max-height:150px; overflow:auto}
+.panel .rel li{font-size:12px; padding:3px 0; display:flex; align-items:center; gap:6px; cursor:pointer; border-radius:4px}
+.panel .rel li:hover{background:var(--bg)}
+.panel .rel li span{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.panel .rel .none{color:var(--ghost); font-size:12px}
+.empty{color:var(--muted); font-size:13px; text-align:center; padding:28px 12px; border:1px dashed var(--line); border-radius:8px}
+@media (max-width:560px){
+  .nav .inner{padding:7px 16px}
+  .nav .brand{margin-right:8px; font-size:14px}
+  .nav a{padding:4px 7px; font-size:13px}
+  h1{font-size:22px}
+  .field{flex:1 1 calc(50% - 6px)}
+  .field.grow{flex:1 1 100%}
+  #depth,#zoom,#hl{width:100%}
+  button{width:100%}
+  .graphbox{max-height:62vh}
+  .panel{position:static}
+}
+</style>
+
+<link rel="stylesheet" href="/static/_theme.css">
+<script src="/static/_theme.js"></script>
+</head>
+<body>
+
+<nav class="nav">
+  <div class="inner">
+    <div class="brand">Delta<span>Sim</span></div>
+    <a href="/overview">總覽</a>
+    <a href="/workbook">儀表板</a>
+    <a href="/demand">需求轉換</a>
+    <a href="/scenarios">情境模擬</a>
+    <a href="/concurrent">併行規劃</a>
+    <a href="/ctp">接單試算</a>
+    <a href="/bench">效能實測</a>
+    <a href="/network" aria-current="page">供應網路</a>
+    <a href="/data">資料瀏覽</a>
+    <a href="/arch">技術架構</a>
+  </div>
+</nav>
+
+<main class="wrap">
+  <h1>供應網路</h1>
+  <p class="lede">
+    從任一個節點往下展開供應結構：規劃層 → 自製 → 製程站別 → 採購件，含跨廠轉撥。
+    左邊是消費端、右邊是供應端；點任何節點可以看它的前置時間、良率與現有庫存。
+  </p>
+
+  <section class="card">
+    <h2>展開設定</h2>
+    <p class="sub">選一個根節點，再決定往下展幾層。</p>
+    <div class="form">
+      <div class="field grow">
+        <label for="q">根節點（料號搜尋）</label>
+        <input id="q" type="search" placeholder="輸入料號關鍵字，例如 CASDP、JDP、TM32" autocomplete="off">
+        <div class="picker" id="picker" hidden></div>
+      </div>
+      <div class="field">
+        <label for="depth">展開層數</label>
+        <select id="depth">
+          <option value="1">1 層</option>
+          <option value="2">2 層</option>
+          <option value="3" selected>3 層</option>
+          <option value="4">4 層</option>
+          <option value="5">5 層</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="zoom">顯示比例</label>
+        <select id="zoom">
+          <option value="0.6">60%</option>
+          <option value="0.8">80%</option>
+          <option value="1" selected>100%</option>
+          <option value="1.25">125%</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="hl">高亮關鍵字</label>
+        <input id="hl" type="search" placeholder="例如 BUMP" autocomplete="off">
+      </div>
+      <div class="field">
+        <button id="go" type="button" disabled>展開</button>
+      </div>
+    </div>
+    <div class="statline" id="statline" hidden></div>
+    <div class="status" id="status" hidden><span id="statusText">展開中…</span><span class="bar-track"><i></i></span></div>
+    <div class="err" id="errBox" hidden></div>
+  </section>
+
+  <div class="layout">
+    <section class="card" style="padding:14px">
+      <div class="legend" id="legend" hidden></div>
+      <div class="graphbox" id="graphbox">
+        <div class="empty" id="graphEmpty" style="border:0">上方選一個根節點後，供應網路會畫在這裡。</div>
+      </div>
+      <p class="hintline" id="hintline" hidden></p>
+    </section>
+
+    <aside class="panel">
+      <h2>節點明細</h2>
+      <div id="pEmpty" class="empty">點圖上任一個節點。</div>
+      <div id="pBody" hidden>
+        <div class="pid" id="pId">—</div>
+        <div class="ptype" id="pType"></div>
+        <div class="kv" id="pKv"></div>
+        <div class="rel">
+          <h3>往下供應（子節點）</h3>
+          <ul id="pDown"></ul>
+          <div class="none" id="pDownNone" hidden>無（這是最底層或已到展開邊界）</div>
+        </div>
+        <div class="rel">
+          <h3>往上被誰用（母節點）</h3>
+          <ul id="pUp"></ul>
+          <div class="none" id="pUpNone" hidden>無（這是根節點）</div>
+        </div>
+      </div>
+    </aside>
+  </div>
+</main>
+<div class="tt" id="tt"></div>
+
+<script>
+"use strict";
+/* ============================================================
+   DeltaSim / supply network viewer.
+   Native HTML/CSS/JS only, inline SVG, no external resources.
+
+   Identity note: CONTRACTS.md s9 fixes a low-chroma Morandi palette
+   that cannot separate four categories by hue alone (green/accent sit
+   at dE ~4 under deuteranopia). Node type is therefore carried by
+   GLYPH SHAPE + a visible text label + the legend + the detail panel,
+   with hue only reinforcing it. The legend doubles as a per-type
+   filter so type is always recoverable without colour.
+   ============================================================ */
+
+const NS = 'http://www.w3.org/2000/svg';
+const $ = id => document.getElementById(id);
+const C = {
+  text:'#1f2d3d', muted:'#7a8ca0', line:'#dfe6ef', grid:'#e9e9e5',
+  accent:'#04699F', soft:'#e6f1f8', blue:'#4D96C1', green:'#55A4A1',
+  ghost:'#b9b9b2', card:'#ffffff', bg:'#eef2f7'
+};
+const TYPES = {
+  Config:   {zh:'規劃層', color:C.blue,   glyph:'diamond'},
+  Make:     {zh:'自製',   color:C.accent, glyph:'square'},
+  Buy:      {zh:'採購',   color:C.green,  glyph:'circle'},
+  Transfer: {zh:'轉撥',   color:C.muted,  glyph:'tri'}
+};
+const TYPE_ORDER = ['Config','Make','Buy','Transfer'];
+function typeOf(t){ return TYPES[t] || {zh:(t || '其他'), color:C.ghost, glyph:'square'}; }
+
+let picked = null;                       // chosen root part object
+let graph = null;                        // {nodes, links}
+let layout = null;                       // computed geometry
+let selected = null;                     // selected node id
+let hiddenTypes = new Set();
+let busy = false;
+const partCache = new Map();
+
+/* ---------- helpers ---------- */
+function fmt(x, d){
+  if (x === null || x === undefined || x === '' || !isFinite(x)) return null;
+  const n = Number(x);
+  const f = (d === undefined) ? (Math.abs(n) >= 100 ? 0 : Math.abs(n) >= 1 ? 2 : 4) : d;
+  return n.toLocaleString('zh-TW', {minimumFractionDigits:f, maximumFractionDigits:f});
+}
+function fmtInt(x){
+  if (x === null || x === undefined || !isFinite(x)) return '—';
+  return Math.round(Number(x)).toLocaleString('zh-TW');
+}
+function clear(n){ while (n.firstChild) n.removeChild(n.firstChild); }
+function svgEl(tag, attrs){
+  const e = document.createElementNS(NS, tag);
+  if (attrs) for (const k in attrs) if (attrs[k] !== null && attrs[k] !== undefined) e.setAttribute(k, attrs[k]);
+  return e;
+}
+function textW(s, size){
+  let w = 0;
+  for (const ch of String(s)) w += (ch.charCodeAt(0) > 0x2e80 ? 1.0 : 0.56) * size;
+  return w;
+}
+function ellipsize(s, size, maxW){
+  s = String(s);
+  if (textW(s, size) <= maxW) return s;
+  let out = s;
+  while (out.length > 1 && textW(out + '…', size) > maxW) out = out.slice(0, -1);
+  return out + '…';
+}
+/* glyph as an SVG shape -- the primary (non-colour) identity channel */
+function glyphShape(type, cx, cy, r){
+  const t = typeOf(type);
+  if (t.glyph === 'diamond')
+    return svgEl('polygon', {points:[cx+','+(cy-r), (cx+r)+','+cy, cx+','+(cy+r), (cx-r)+','+cy].join(' '), fill:t.color});
+  if (t.glyph === 'circle')
+    return svgEl('circle', {cx:cx, cy:cy, r:r*0.92, fill:t.color});
+  if (t.glyph === 'tri')
+    return svgEl('polygon', {points:[(cx-r)+','+(cy-r), (cx+r)+','+cy, (cx-r)+','+(cy+r)].join(' '), fill:t.color});
+  return svgEl('rect', {x:cx-r, y:cy-r, width:r*2, height:r*2, rx:1.6, fill:t.color});
+}
+function glyphDom(type, size){
+  size = size || 10;
+  const s = document.createElementNS(NS, 'svg');
+  s.setAttribute('viewBox', '0 0 12 12');
+  s.setAttribute('width', size); s.setAttribute('height', size);
+  s.setAttribute('class', 'glyph'); s.setAttribute('aria-hidden', 'true');
+  s.appendChild(glyphShape(type, 6, 6, 5));
+  return s;
+}
+function showErr(msg){ $('errBox').textContent = msg; $('errBox').hidden = false; }
+const tt = $('tt');
+function tipOn(el, html){
+  el.addEventListener('mouseenter', ev => { tt.innerHTML = html; tt.style.opacity = 1; move(ev); });
+  el.addEventListener('mousemove', move);
+  el.addEventListener('mouseleave', () => { tt.style.opacity = 0; });
+  function move(ev){ tt.style.left = ev.clientX + 'px'; tt.style.top = ev.clientY + 'px'; }
+}
+
+/* ============================================================
+   root search
+   ============================================================ */
+let searchTimer = null, searchSeq = 0;
+$('q').addEventListener('input', () => {
+  clearTimeout(searchTimer);
+  const q = $('q').value.trim();
+  if (!q){ $('picker').hidden = true; return; }
+  searchTimer = setTimeout(() => doSearch(q), 220);
+});
+document.addEventListener('click', ev => {
+  if (!$('picker').contains(ev.target) && ev.target !== $('q')) $('picker').hidden = true;
+});
+
+async function doSearch(q){
+  const box = $('picker');
+  box.hidden = false; clear(box);
+  const m = document.createElement('div');
+  m.className = 'pickmsg'; m.textContent = '搜尋中…';
+  box.appendChild(m);
+  const seq = ++searchSeq;
+  try {
+    const res = await fetch('/api/parts?q=' + encodeURIComponent(q) + '&limit=50');
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const list = await res.json();
+    if (seq !== searchSeq) return;
+    clear(box);
+    if (!Array.isArray(list) || !list.length){
+      const e = document.createElement('div');
+      e.className = 'pickmsg'; e.textContent = '找不到符合「' + q + '」的料號。';
+      box.appendChild(e);
+      return;
+    }
+    list.forEach(p => {
+      if (p && p.id) partCache.set(p.id, p);
+      const it = document.createElement('div');
+      it.className = 'it'; it.tabIndex = 0;
+      it.appendChild(glyphDom(p.type, 10));
+      const id = document.createElement('div');
+      id.className = 'id'; id.textContent = p.id || (p.part + '@' + p.site);
+      const fam = document.createElement('div');
+      fam.className = 'fam';
+      fam.textContent = typeOf(p.type).zh + (p.family ? ' · ' + p.family : '');
+      it.append(id, fam);
+      const pick = () => { choose(p); load(); };
+      it.addEventListener('click', pick);
+      it.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' '){ ev.preventDefault(); pick(); } });
+      box.appendChild(it);
+    });
+  } catch (e) {
+    if (seq !== searchSeq) return;
+    clear(box);
+    const err = document.createElement('div');
+    err.className = 'pickmsg'; err.textContent = '搜尋失敗：' + e.message;
+    box.appendChild(err);
+  }
+}
+function choose(p){
+  picked = p;
+  $('picker').hidden = true;
+  $('q').value = p.id || (p.part + '@' + p.site);
+  $('go').disabled = false;
+}
+
+/* ============================================================
+   load network
+   ============================================================ */
+function setBusy(on){
+  busy = on;
+  $('go').disabled = on || !picked;
+  $('status').hidden = !on;
+  $('go').textContent = on ? '展開中…' : '展開';
+}
+
+async function load(){
+  if (busy || !picked) return;
+  $('errBox').hidden = true;
+  const root = picked.id || (picked.part + '@' + picked.site);
+  const depth = $('depth').value;
+  setBusy(true);
+  $('statusText').textContent = '展開 ' + root + '，往下 ' + depth + ' 層…';
+  try {
+    const res = await fetch('/api/network?root=' + encodeURIComponent(root) + '&depth=' + encodeURIComponent(depth));
+    if (!res.ok){
+      let d = '';
+      try { const j = await res.json(); d = j.detail ? (' — ' + JSON.stringify(j.detail)) : ''; } catch(e){}
+      throw new Error('伺服器回應 HTTP ' + res.status + d);
+    }
+    const data = await res.json();
+    if (!data || !Array.isArray(data.nodes)) throw new Error('回傳內容不完整：缺少 nodes。');
+    graph = {nodes:data.nodes, links:Array.isArray(data.links) ? data.links : [], root:root};
+    hiddenTypes = new Set();
+    selected = root;
+    buildLayout();
+    renderLegend();
+    renderStats();
+    draw();
+    showDetails(root);
+  } catch (e) {
+    showErr('展開失敗：' + (e && e.message ? e.message : String(e))
+      + '　請確認後端已啟動並已載入資料。');
+  } finally {
+    setBusy(false);
+  }
+}
+
+/* ============================================================
+   layout: level -> column, nodes stacked within the column
+   ============================================================ */
+function buildLayout(){
+  const nodes = graph.nodes;
+  const byId = new Map();
+  nodes.forEach(n => byId.set(n.id, n));
+
+  // bucket by level (fall back to 0 for anything the API left blank)
+  const levels = new Map();
+  nodes.forEach(n => {
+    const lv = isFinite(n.level) ? Number(n.level) : 0;
+    if (!levels.has(lv)) levels.set(lv, []);
+    levels.get(lv).push(n);
+  });
+  const lvKeys = [...levels.keys()].sort((a,b) => a - b);
+  lvKeys.forEach(k => levels.get(k).sort((a,b) => String(a.id).localeCompare(String(b.id))));
+
+  const NW = 176, NH = 26, VG = 8, CG = 56, SG = 12, PAD = 18, HEAD = 30;
+
+  // A level with hundreds of nodes would otherwise become one unreadable
+  // 10,000px column, so wrap it into sub-columns inside the level's band.
+  // Vertical scrolling is natural, so keep a single column until ~30 rows, then
+  // wrap -- but never into more than 8 sub-columns, or the level band gets wider
+  // than the screen.
+  const widest = Math.max(...lvKeys.map(k => levels.get(k).length));
+  const rowsCap = Math.max(30, Math.ceil(widest / 8));
+
+  const band = new Map();      // level -> {x, subcols, width}
+  let cursor = PAD;
+  lvKeys.forEach(k => {
+    const subcols = Math.max(1, Math.ceil(levels.get(k).length / rowsCap));
+    const width = subcols * NW + (subcols - 1) * SG;
+    band.set(k, {x:cursor, subcols:subcols, width:width});
+    cursor += width + CG;
+  });
+
+  const colX = new Map();
+  lvKeys.forEach(k => colX.set(k, band.get(k).x));
+
+  const pos = new Map();
+  let maxRows = 0;
+  lvKeys.forEach(k => {
+    const list = levels.get(k);
+    const b = band.get(k);
+    const rows = Math.ceil(list.length / b.subcols);
+    maxRows = Math.max(maxRows, rows);
+    list.forEach((n, i) => {
+      const sc = Math.floor(i / rows), row = i % rows;
+      pos.set(n.id, {
+        x: b.x + sc * (NW + SG),
+        y: PAD + HEAD + row * (NH + VG),
+        lv: k, row: row, sub: sc
+      });
+    });
+  });
+
+  const W = cursor - CG + PAD;
+  const H = PAD * 2 + HEAD + maxRows * (NH + VG);
+
+  // adjacency for the detail panel
+  const down = new Map(), up = new Map();
+  graph.links.forEach(l => {
+    if (!down.has(l.source)) down.set(l.source, []);
+    if (!up.has(l.target)) up.set(l.target, []);
+    down.get(l.source).push(l);
+    up.get(l.target).push(l);
+  });
+
+  layout = {byId, levels, lvKeys, pos, colX, band, rowsCap, NW, NH, VG, SG, PAD, HEAD, W, H, down, up};
+}
+
+/* ============================================================
+   draw
+   ============================================================ */
+function visible(n){
+  return !hiddenTypes.has(n.type);
+}
+function matchHl(id){
+  const q = $('hl').value.trim().toUpperCase();
+  if (!q) return null;              // no filter active
+  return String(id).toUpperCase().indexOf(q) >= 0;
+}
+
+function draw(){
+  const box = $('graphbox');
+  clear(box);
+  if (!graph || !graph.nodes.length){
+    const e = document.createElement('div');
+    e.className = 'empty'; e.style.border = '0';
+    e.textContent = '這個根節點底下沒有展開到任何節點。';
+    box.appendChild(e);
+    return;
+  }
+  const L = layout;
+  const z = parseFloat($('zoom').value) || 1;
+  const s = svgEl('svg', {
+    viewBox:'0 0 ' + L.W + ' ' + L.H,
+    width:Math.round(L.W * z), height:Math.round(L.H * z),
+    role:'img', 'aria-label':'供應網路分層圖'
+  });
+  s.style.fontFamily = 'inherit';
+
+  const gEdges = svgEl('g', {});
+  const gNodes = svgEl('g', {});
+  s.append(gEdges, gNodes);
+
+  // column headers spanning each level's band
+  L.lvKeys.forEach(k => {
+    const b = L.band.get(k);
+    const count = L.levels.get(k).length;
+    const shownCount = L.levels.get(k).filter(visible).length;
+    const t = svgEl('text', {x:b.x, y:L.PAD + 10, fill:C.muted, 'font-size':11, 'dominant-baseline':'middle'});
+    t.style.fontFamily = 'inherit';
+    t.textContent = (k === L.lvKeys[0] ? '第 ' + k + ' 層（根）' : '第 ' + k + ' 層')
+      + ' · ' + (shownCount === count ? count + ' 個' : shownCount + ' / ' + count + ' 個')
+      + (b.subcols > 1 ? '（分 ' + b.subcols + ' 欄排）' : '');
+    gNodes.appendChild(t);
+    gEdges.appendChild(svgEl('line', {x1:b.x, y1:L.PAD + 19, x2:b.x + b.width, y2:L.PAD + 19,
+      stroke:C.grid, 'stroke-width':1}));
+  });
+
+  const showQty = graph.links.length <= 120;
+  const incident = new Set();
+  if (selected){
+    (L.down.get(selected) || []).forEach(l => incident.add(l));
+    (L.up.get(selected) || []).forEach(l => incident.add(l));
+  }
+
+  // ---- edges ----
+  graph.links.forEach(l => {
+    const a = L.pos.get(l.source), b = L.pos.get(l.target);
+    if (!a || !b) return;
+    const na = L.byId.get(l.source), nb = L.byId.get(l.target);
+    if (!na || !nb || !visible(na) || !visible(nb)) return;
+
+    const x1 = a.x + L.NW, y1 = a.y + L.NH/2;
+    const x2 = b.x,        y2 = b.y + L.NH/2;
+    const back = b.lv <= a.lv;         // same level or a cycle back-edge (by LEVEL, not x:
+    const rev  = x2 <= x1;             // sub-column wrapping can reverse x on a forward edge)
+    const dx = rev ? 46 : Math.max(22, (x2 - x1) / 2);
+    const d = 'M' + x1 + ',' + y1
+            + 'C' + (x1 + dx) + ',' + y1 + ' ' + (x2 - dx) + ',' + y2 + ' ' + x2 + ',' + y2;
+    const hot = incident.has(l);
+    const p = svgEl('path', {
+      d:d, fill:'none',
+      stroke: back ? C.accent : (hot ? C.blue : C.ghost),
+      'stroke-width': hot ? 2 : 1.2,
+      'stroke-opacity': selected ? (hot ? 1 : 0.42) : 0.72,
+      'stroke-linecap':'round'
+    });
+    if (back) p.setAttribute('stroke-dasharray', '5 4');
+    gEdges.appendChild(p);
+
+    if (showQty && l.qty_per !== undefined && l.qty_per !== null){
+      const lab = fmt(l.qty_per);
+      if (lab !== null){
+        const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+        const t = svgEl('text', {x:mx, y:my, fill:C.muted, 'font-size':9.5,
+          'text-anchor':'middle', 'dominant-baseline':'middle',
+          stroke:C.card, 'stroke-width':3, 'paint-order':'stroke'});
+        t.style.fontFamily = 'inherit';
+        t.style.fontVariantNumeric = 'tabular-nums';
+        t.textContent = '×' + lab;
+        gEdges.appendChild(t);
+      }
+    }
+  });
+
+  // ---- nodes ----
+  graph.nodes.forEach(n => {
+    if (!visible(n)) return;
+    const p = L.pos.get(n.id);
+    if (!p) return;
+    const t = typeOf(n.type);
+    const isSel = n.id === selected;
+    const hl = matchHl(n.id);
+    const dim = hl === false;
+
+    const g = svgEl('g', {});
+    g.style.cursor = 'pointer';
+    if (dim) g.setAttribute('opacity', 0.26);
+
+    g.appendChild(svgEl('rect', {
+      x:p.x, y:p.y, width:L.NW, height:L.NH, rx:5,
+      fill:t.color, 'fill-opacity': isSel ? 0.26 : 0.10,
+      stroke: isSel ? t.color : C.line, 'stroke-width': isSel ? 2 : 1
+    }));
+    // type bar on the leading edge
+    g.appendChild(svgEl('path', {
+      d:'M' + (p.x+1) + ',' + (p.y+4) + 'h2.4v' + (L.NH-8) + 'h-2.4z',
+      fill:t.color
+    }));
+    g.appendChild(glyphShape(n.type, p.x + 15, p.y + L.NH/2, 4.2));
+
+    const part = String(n.id).split('@')[0];
+    const site = String(n.id).indexOf('@') >= 0 ? String(n.id).split('@')[1] : '';
+    const siteW = site ? textW(site, 9.5) + 8 : 0;
+    const labMax = L.NW - 26 - siteW - 8;
+    const lt = svgEl('text', {x:p.x + 25, y:p.y + L.NH/2, fill:C.text,
+      'font-size':11.5, 'dominant-baseline':'middle', 'font-weight':isSel ? 600 : 400});
+    lt.style.fontFamily = 'inherit';
+    lt.textContent = ellipsize(part, 11.5, labMax);
+    g.appendChild(lt);
+    if (site){
+      const st = svgEl('text', {x:p.x + L.NW - 7, y:p.y + L.NH/2, fill:C.muted,
+        'font-size':9.5, 'text-anchor':'end', 'dominant-baseline':'middle'});
+      st.style.fontFamily = 'inherit';
+      st.textContent = site;
+      g.appendChild(st);
+    }
+
+    const nDown = (L.down.get(n.id) || []).length;
+    const nUp = (L.up.get(n.id) || []).length;
+    tipOn(g, '<b>' + n.id + '</b><br>' + t.zh + '（' + (n.type || '?') + '）· 第 ' + p.lv + ' 層'
+      + '<br>往下 ' + nDown + ' 個子節點 · 往上 ' + nUp + ' 個母節點');
+    g.addEventListener('click', () => { selected = n.id; draw(); showDetails(n.id); });
+    gNodes.appendChild(g);
+  });
+
+  box.appendChild(s);
+
+  const shown = graph.nodes.filter(visible).length;
+  $('hintline').hidden = false;
+  $('hintline').textContent = '圖上顯示 ' + shown + ' / ' + graph.nodes.length + ' 個節點。'
+    + '左右可以捲動；點節點看明細，點上方圖例可以只看某一類。'
+    + (showQty ? '邊上的 ×N 是單位用量（qty_per）。' : '節點太多，邊上的用量標示已隱藏，改用滑過節點或明細面板查看。')
+    + (graph.links.some(l => { const a = layout.pos.get(l.source), b = layout.pos.get(l.target);
+        return a && b && b.lv <= a.lv; }) ? ' 紅色虛線是同層或回邊（迴圈），引擎偵測到後會跳過回邊。' : '')
+    + (layout.lvKeys.some(k => layout.band.get(k).subcols > 1)
+        ? ' 節點很多的那幾層已自動拆成多欄排，同一層的節點仍在同一個區塊裡。' : '');
+}
+
+/* ============================================================
+   legend (also a per-type filter -> identity without colour)
+   ============================================================ */
+function renderLegend(){
+  const box = $('legend');
+  box.hidden = false; clear(box);
+  const counts = new Map();
+  graph.nodes.forEach(n => counts.set(n.type, (counts.get(n.type) || 0) + 1));
+  const order = TYPE_ORDER.filter(t => counts.has(t))
+    .concat([...counts.keys()].filter(t => TYPE_ORDER.indexOf(t) < 0));
+  order.forEach(t => {
+    const b = document.createElement('button');
+    b.className = 'lg'; b.type = 'button';
+    b.setAttribute('aria-pressed', hiddenTypes.has(t) ? 'false' : 'true');
+    b.appendChild(glyphDom(t, 11));
+    const lab = document.createElement('span');
+    lab.textContent = typeOf(t).zh + '（' + t + '）';
+    const n = document.createElement('span');
+    n.className = 'n'; n.textContent = counts.get(t);
+    b.append(lab, n);
+    b.addEventListener('click', () => {
+      if (hiddenTypes.has(t)) hiddenTypes.delete(t); else hiddenTypes.add(t);
+      renderLegend(); draw();
+    });
+    box.appendChild(b);
+  });
+  const k1 = document.createElement('span');
+  k1.className = 'edgekey';
+  k1.innerHTML = '<i></i>消費端 → 供應端';
+  box.appendChild(k1);
+  const k2 = document.createElement('span');
+  k2.className = 'edgekey cyc';
+  k2.innerHTML = '<i></i>同層／回邊';
+  box.appendChild(k2);
+}
+
+function renderStats(){
+  const line = $('statline');
+  line.hidden = false; clear(line);
+  const counts = new Map();
+  graph.nodes.forEach(n => counts.set(n.type, (counts.get(n.type) || 0) + 1));
+  const bits = [
+    ['根節點', graph.root],
+    ['節點數', fmtInt(graph.nodes.length)],
+    ['連線數', fmtInt(graph.links.length)],
+    ['層數', fmtInt(layout.lvKeys.length)],
+    ['最寬一層', fmtInt(Math.max(...layout.lvKeys.map(k => layout.levels.get(k).length)))+' 個']
+  ];
+  TYPE_ORDER.forEach(t => { if (counts.has(t)) bits.push([typeOf(t).zh, fmtInt(counts.get(t))]); });
+  bits.forEach(([k, v]) => {
+    const s = document.createElement('span');
+    s.appendChild(document.createTextNode(k + '　'));
+    const b = document.createElement('b');
+    b.textContent = v;
+    s.appendChild(b);
+    line.appendChild(s);
+  });
+}
+
+/* ============================================================
+   detail panel -- GET /api/parts, enriched from the node endpoint
+   ============================================================ */
+/* merge b into a without letting undefined/null overwrite a real value */
+function merge(a, b){
+  const out = Object.assign({}, a || {});
+  if (b) for (const k in b) if (b[k] !== undefined && b[k] !== null) out[k] = b[k];
+  return out;
+}
+/* what we show straight away: the graph node already carries type/level, and in
+   this engine lead_time / yield / onhand as well */
+function seedOf(id){
+  return merge(layout && layout.byId.get(id), partCache.get(id));
+}
+
+async function fetchPart(id){
+  let rec = seedOf(id);
+  if (rec.__full) return rec;
+  const part = String(id).split('@')[0];
+
+  try {
+    const res = await fetch('/api/parts?q=' + encodeURIComponent(part) + '&limit=50');
+    if (res.ok){
+      const list = await res.json();
+      if (Array.isArray(list)){
+        list.forEach(p => { if (p && p.id) partCache.set(p.id, merge(partCache.get(p.id), p)); });
+        const hit = list.find(p => p && p.id === id);
+        if (hit) rec = merge(rec, hit);
+      }
+    }
+  } catch (e) { /* keep whatever we already have */ }
+
+  // /api/parts is only contracted to return id/part/site/type/family; the node
+  // endpoint carries the whole Part row, so top up what is still missing.
+  if (rec.safety_stock === undefined || rec.lead_time === undefined || rec.onhand === undefined){
+    try {
+      const res = await fetch('/api/scenario/s0/node?node=' + encodeURIComponent(id) + '&bucket=week');
+      if (res.ok){
+        const j = await res.json();
+        if (j && j.part && typeof j.part === 'object') rec = merge(rec, j.part);
+      }
+    } catch (e) { /* optional enrichment */ }
+  }
+  rec.__full = true;
+  partCache.set(id, rec);
+  return rec;
+}
+
+/* paint the key/value block from whatever record we have so far */
+function paintKv(id, rec, pending){
+  const kv = $('pKv'); clear(kv);
+  const node = layout.byId.get(id);
+  const t = typeOf(node ? node.type : null);
+  const num = v => (v === undefined || v === null || v === '') ? null
+                 : (Number(v) === 0 ? '0' : fmt(v));
+  const dash = pending ? '讀取中…' : '—';
+  const yieldPct = (rec.yield !== undefined && rec.yield !== null && isFinite(rec.yield))
+    ? fmt(Number(rec.yield) * 100, 2) + '%' : null;
+  const rows = [
+    ['類型',     (node && node.type) ? t.zh + '（' + node.type + '）' : '—'],
+    ['料號',     rec.part || String(id).split('@')[0]],
+    ['廠區',     rec.site || (String(id).indexOf('@') >= 0 ? String(id).split('@')[1] : '—')],
+    ['族群',     rec.family || dash],
+    ['前置時間', rec.lead_time !== undefined && rec.lead_time !== null ? fmtInt(rec.lead_time) + ' 天' : dash],
+    ['良率',     yieldPct || dash],
+    ['現有庫存', num(rec.onhand) || dash],
+    ['安全庫存', num(rec.safety_stock) || dash],
+    ['最小批量', num(rec.min_qty) || dash],
+    ['批量倍數', num(rec.multiple_qty) || dash],
+    ['單位',     rec.uom || dash]
+  ];
+  rows.forEach(([k, v]) => {
+    const d = document.createElement('div');
+    const ke = document.createElement('span'); ke.className = 'k'; ke.textContent = k;
+    const ve = document.createElement('span'); ve.className = 'v'; ve.textContent = v;
+    if (v === '讀取中…') ve.style.color = 'var(--ghost)';
+    d.append(ke, ve);
+    kv.appendChild(d);
+  });
+}
+
+async function showDetails(id){
+  $('pEmpty').hidden = true;
+  $('pBody').hidden = false;
+  $('pId').textContent = id;
+  const node = layout.byId.get(id);
+  const t = typeOf(node ? node.type : null);
+  const tp = $('pType'); clear(tp);
+  tp.appendChild(glyphDom(node ? node.type : null, 10));
+  tp.appendChild(document.createTextNode(t.zh + '（' + ((node && node.type) || '?') + '）'
+    + '　第 ' + (layout.pos.get(id) ? layout.pos.get(id).lv : '?') + ' 層'));
+
+  // paint instantly from the graph node, then re-paint when the full row lands
+  paintKv(id, seedOf(id), true);
+
+  // relations come straight from the graph we already have
+  const mkList = (ulId, noneId, links, keyField) => {
+    const ul = $(ulId); clear(ul);
+    const list = links || [];
+    $(noneId).hidden = list.length > 0;
+    list.slice(0, 60).forEach(l => {
+      const other = l[keyField];
+      const on = layout.byId.get(other);
+      const li = document.createElement('li');
+      li.appendChild(glyphDom(on ? on.type : null, 9));
+      const s = document.createElement('span');
+      s.textContent = other + (l.qty_per !== undefined && l.qty_per !== null && fmt(l.qty_per) !== null
+        ? '　×' + fmt(l.qty_per) : '');
+      li.appendChild(s);
+      li.addEventListener('click', () => { selected = other; draw(); showDetails(other); });
+      ul.appendChild(li);
+    });
+  };
+  mkList('pDown', 'pDownNone', layout.down.get(id), 'target');
+  mkList('pUp', 'pUpNone', layout.up.get(id), 'source');
+
+  const rec = await fetchPart(id);
+  if (selected !== id) return;                 // user clicked elsewhere meanwhile
+  paintKv(id, rec, false);
+}
+
+/* ============================================================
+   wiring + a useful default root
+   ============================================================ */
+$('go').addEventListener('click', load);
+$('depth').addEventListener('change', () => { if (picked) load(); });
+$('zoom').addEventListener('change', () => { if (graph) draw(); });
+let hlTimer = null;
+$('hl').addEventListener('input', () => {
+  clearTimeout(hlTimer);
+  hlTimer = setTimeout(() => { if (graph) draw(); }, 180);
+});
+
+(async function boot(){
+  // pick a sensible starting root so the page is useful on first load
+  for (const q of ['CASDP', 'JDP', '']){
+    try {
+      const res = await fetch('/api/parts?q=' + encodeURIComponent(q) + '&limit=1');
+      if (!res.ok) continue;
+      const list = await res.json();
+      if (Array.isArray(list) && list.length){
+        choose(list[0]);
+        load();
+        return;
+      }
+    } catch (e) { /* try the next candidate */ }
+  }
+  showErr('讀不到料號清單 —— 請先在總覽頁載入資料（POST /api/load），再回來展開。');
+})();
+</script>
+</body>
+</html>

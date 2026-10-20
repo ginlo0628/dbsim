@@ -1,0 +1,108 @@
+/* BOM × BOP structure page (CONTRACTS.md §69.6): two-column grid — tree on
+ * the left, node details on the right — collapsing to one column on narrow
+ * screens. Node titles are inline chips on top of antd's Tree. */
+
+.ds-bop { display: grid; grid-template-columns: minmax(360px, 2fr) 3fr; gap: 12px; align-items: start; }
+@media (max-width: 900px) {
+  .ds-bop { grid-template-columns: 1fr; }
+}
+
+/* ---- left: toolbar + tree ---- */
+.ds-bop__tools { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--ds-line); background: var(--ds-head); }
+.ds-bop__tools-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.ds-bop__tools-row > .ant-select { flex: 1; min-width: 200px; }
+.ds-bop__label { font-size: 12px; color: var(--ds-text2); white-space: nowrap; }
+.ds-bop__meta { font-size: 12px; color: var(--ds-muted); display: flex; gap: 12px; flex-wrap: wrap; }
+.ds-bop__tree { padding: 8px 6px; overflow: auto; max-height: calc(100vh - 300px); min-height: 240px; }
+.ds-bop__tree .ant-tree-node-content-wrapper { padding: 0 4px; }
+.ds-bop__alert { border-radius: 0; border-left: 0; border-right: 0; border-top: 0; }
+.ds-bop__center { display: grid; place-items: center; min-height: 200px; padding: 24px; }
+
+/* ---- node title chips ---- */
+.ds-bop-title { display: inline-flex; align-items: center; gap: 6px; line-height: 22px; white-space: nowrap; }
+.ds-bop-title--virtual { border: 1px dashed var(--ds-line-strong); border-radius: var(--ds-radius); padding: 0 6px; background: var(--ds-canvas); }
+.ds-bop-title__star { color: var(--ds-warning); font-size: 11px; }
+.ds-bop-title__part { font-family: ui-monospace, Consolas, "SFMono-Regular", Menlo, monospace; font-size: 12.5px; }
+.ds-bop-title__qty { color: var(--ds-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.ds-bop-title .ant-tag { margin-inline-end: 0; line-height: 18px; font-size: 11px; padding-inline: 5px; }
+.ds-bop-title .ant-tag.ds-bop-tag--inactive { color: var(--ds-muted); background: var(--ds-canvas); border-color: var(--ds-line); }
+.ds-bop-title .ant-tag.ds-bop-tag--segment { font-family: ui-monospace, Consolas, Menlo, monospace; }
+/* §69.8 reached through SrcPartMappingToSNP, not a BOM row */
+.ds-bop-title--link { border-left: 3px dotted var(--ds-line-strong); padding-left: 6px; color: var(--ds-text2); }
+.ant-tag.ds-bop-tag--link { color: var(--ds-muted); background: var(--ds-canvas); border-style: dotted; }
+
+/* ---- §69.8 trunk mapping block ---- */
+.ds-bop-panel__map-value { display: inline-flex; align-items: center; gap: 8px; }
+.ds-bop-panel__map-value .ant-btn-link { padding: 0; height: auto; font-family: ui-monospace, Consolas, Menlo, monospace; font-size: 12.5px; }
+.ds-bop-panel__map-root { font-size: 11.5px; color: var(--ds-muted); }
+
+/* ---- right: panel ---- */
+.ds-bop-panel { display: flex; flex-direction: column; gap: 14px; }
+.ds-bop-panel__head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ds-bop-panel__id { font-family: ui-monospace, Consolas, Menlo, monospace; font-size: 15px; font-weight: 600; }
+.ds-bop-panel__head .ant-tag { margin-inline-end: 0; }
+.ds-bop-panel__spacer { flex: 1; }
+.ds-bop-panel h3 { margin: 0 0 6px; font-size: 13px; font-weight: 600; color: var(--ds-text2); }
+.ds-bop-panel__muted { font-size: 12px; color: var(--ds-muted); margin-top: 6px; }
+.ds-bop-panel__alts { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 8px; font-size: 12px; color: var(--ds-text2); }
+.ds-bop-panel__alts .ant-tag { margin-inline-end: 0; font-family: ui-monospace, Consolas, Menlo, monospace; }
+.ds-bop-panel__chain .ant-steps-item-title { font-family: ui-monospace, Consolas, Menlo, monospace; font-size: 12.5px; }
+.ds-bop-panel__chain .ant-steps-item-description { font-size: 11.5px; }
+.ds-bop-panel__tables { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 1200px) {
+  .ds-bop-panel__tables { grid-template-columns: 1fr; }
+}
+.ds-bop-panel__table .ant-table { font-size: 12px; }
+.ds-bop-panel__table .ant-table-thead > tr > th { padding: 4px 8px !important; font-size: 11.5px; white-space: nowrap; }
+.ds-bop-panel__table .ant-table-tbody > tr > td { padding: 3px 8px !important; white-space: nowrap; }
+.ds-bop-panel__more { font-size: 11.5px; color: var(--ds-muted); padding: 4px 8px; }
+.ds-bop-panel__empty-rows { font-size: 12px; color: var(--ds-muted); padding: 8px; border: 1px dashed var(--ds-line); border-radius: var(--ds-radius); text-align: center; }
+.ds-bop-panel__stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; }
+.ds-bop-panel__stat { padding: 6px 10px; background: var(--ds-head); border: 1px solid var(--ds-line); border-radius: var(--ds-radius); }
+.ds-bop-panel__stat-label { font-size: 11px; color: var(--ds-muted); white-space: nowrap; }
+.ds-bop-panel__stat-value { font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.3; }
+.ds-bop-panel__stat-value--late { color: var(--ds-error); }
+.ds-bop-panel__parents { display: flex; flex-wrap: wrap; gap: 6px; }
+.ds-bop-panel__parent { font-family: ui-monospace, Consolas, Menlo, monospace; font-size: 12px; }
+.ds-bop-panel__parent .ds-bop-title__qty { margin-left: 4px; }
+.ds-bop-panel .ant-descriptions-small .ant-descriptions-item-label { font-size: 12px; }
+.ds-bop-panel .ant-descriptions-small .ant-descriptions-item-content { font-size: 12.5px; word-break: break-all; }
+.ds-bop-panel__raw .ant-descriptions-item-content { font-family: ui-monospace, Consolas, Menlo, monospace; font-size: 12px; }
+
+/* ---- §69.10 process flow (full width under the grid) ---- */
+.ds-bop-flow-card { margin-top: 12px; }
+.ds-bop-flow { display: flex; flex-direction: column; }
+.ds-bop-flow__scroll { overflow-x: auto; overflow-y: hidden; padding: 4px 0 8px; }
+.ds-bop-flow__canvas { position: relative; min-width: 100%; }
+.ds-bop-flow__svg { position: absolute; left: 0; top: 0; pointer-events: none; }
+.ds-bop-flow__sep { stroke: var(--ds-line); stroke-width: 1; stroke-dasharray: 2 4; }
+.ds-bop-flow__chain { stroke: var(--ds-line-strong); stroke-width: 1.5; }
+.ds-bop-flow__arrowhead { fill: var(--ds-line-strong); }
+.ds-bop-flow__merge polyline { fill: none; stroke: var(--ds-text2); stroke-width: 1.5; }
+.ds-bop-flow__arrowhead--merge { fill: var(--ds-text2); }
+.ds-bop-flow__merge text { font-size: 11px; fill: var(--ds-text2); font-variant-numeric: tabular-nums; paint-order: stroke; stroke: var(--ds-card); stroke-width: 3px; stroke-linejoin: round; }
+
+/* lane gutter */
+.ds-bop-flow__lane { position: absolute; left: 0; width: 150px; display: flex; flex-direction: column; justify-content: center; gap: 2px; padding: 0 10px 0 4px; box-sizing: border-box; border-right: 1px solid var(--ds-line); background: var(--ds-card); }
+.ds-bop-flow__lane-name { font-family: ui-monospace, Consolas, "SFMono-Regular", Menlo, monospace; font-size: 12.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ds-bop-flow__lane-sub { display: flex; gap: 6px; align-items: center; font-size: 11px; color: var(--ds-muted); }
+.ds-bop-flow__tier { border: 1px solid; border-radius: 3px; padding: 0 4px; line-height: 15px; font-size: 10.5px; font-weight: 600; }
+
+/* blocks */
+.ds-bop-flow__block { position: absolute; box-sizing: border-box; border: 1.5px solid var(--ds-line-strong); border-radius: 6px; background: var(--ds-card); padding: 5px 8px; cursor: pointer; display: flex; flex-direction: column; justify-content: center; gap: 1px; line-height: 1.25; transition: box-shadow .12s; }
+.ds-bop-flow__block:hover { box-shadow: 0 1px 4px rgba(0, 0, 0, .18); }
+.ds-bop-flow__block:focus-visible { outline: 2px solid var(--ds-brand); outline-offset: 1px; }
+.ds-bop-flow__block--virtual { border-style: dashed; background: var(--ds-canvas); }
+.ds-bop-flow__block--link { border-style: dotted; }
+.ds-bop-flow__block--selected { border-width: 3px; box-shadow: 0 0 0 2px var(--ds-brand-soft); }
+.ds-bop-flow__block-head { font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ds-bop-flow__block-part { font-family: ui-monospace, Consolas, "SFMono-Regular", Menlo, monospace; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ds-text); }
+.ds-bop-flow__block-site { font-size: 10.5px; color: var(--ds-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ds-bop-flow__buys-badge { position: absolute; top: -9px; right: -6px; font-size: 10px; line-height: 16px; padding: 0 5px; border-radius: 8px; background: var(--ds-warning); color: #fff; white-space: nowrap; box-shadow: var(--ds-shadow); }
+.ds-bop-flow__buys { font-family: ui-monospace, Consolas, "SFMono-Regular", Menlo, monospace; font-size: 11.5px; }
+
+.ds-bop-flow__foot { display: flex; gap: 12px; flex-wrap: wrap; justify-content: space-between; padding: 6px 12px 10px; font-size: 12px; color: var(--ds-muted); border-top: 1px solid var(--ds-line); }
+.ds-bop-flow__meta { white-space: nowrap; }
+
+.ds-bop-flow__lane-cat { display: flex; flex-direction: column; gap: 1px; font-size: 10.5px; color: var(--ds-muted); line-height: 1.2; overflow: hidden; }
+.ds-bop-flow__lane-cat-item { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

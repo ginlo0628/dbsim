@@ -1,0 +1,1761 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DeltaSim · 需求轉換</title>
+<style>
+:root{
+  --bg:#eef2f7; --card:#fff; --line:#dfe6ef; --text:#1f2d3d; --muted:#7a8ca0;
+  --accent:#04699F; --accent2:#03567f; --soft:#e6f1f8; --blue:#4D96C1; --green:#55A4A1;
+  --grid:#e9e9e5; --ghost:#b9b9b2; --r:10px;
+}
+*{box-sizing:border-box}
+/* el.hidden must win over the display rules below (flex/grid beat the UA [hidden] rule) */
+[hidden]{display:none!important}
+/* <u> marks a unit next to a number — never an underline */
+u{text-decoration:none;color:inherit;margin-left:2px}
+html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--text);
+  font-family:"Noto Sans TC","Microsoft JhengHei",sans-serif;font-size:15px;line-height:1.6;
+  -webkit-font-smoothing:antialiased;overflow-x:hidden}
+h1,h2,h3{margin:0;font-weight:700;letter-spacing:.2px}
+a{color:var(--blue);text-decoration:none}
+button{font-family:inherit;font-size:14px;cursor:pointer}
+button:disabled{opacity:.45;cursor:default}
+input,select{font-family:inherit;font-size:14px;padding:8px 10px;border:1px solid var(--line);
+  border-radius:8px;background:#fff;color:var(--text);width:100%;min-width:0}
+input:focus,select:focus{outline:2px solid #e8c3bd;outline-offset:-1px;border-color:var(--accent)}
+code{font-family:ui-monospace,Consolas,monospace;font-size:12.5px;background:#f0efed;padding:1px 5px;border-radius:5px}
+
+/* ---------- nav ---------- */
+.nav{position:sticky;top:0;z-index:30;background:#eef2f7f2;border-bottom:1px solid var(--line)}
+.nav-in{max-width:1180px;margin:0 auto;padding:9px 16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.brand{font-weight:800;font-size:16px;margin-right:6px;white-space:nowrap}
+.brand b{color:var(--accent2)}
+.nav a{display:inline-block;padding:4px 10px;border-radius:99px;font-size:13.5px;color:var(--muted);
+  border:1px solid transparent;white-space:nowrap}
+.nav a:hover{color:var(--text);background:#ececea}
+.nav a.on{color:var(--accent2);background:var(--soft);border-color:#ecd2cd;font-weight:600}
+
+/* ---------- layout ---------- */
+.wrap{max-width:1180px;margin:0 auto;padding:0 16px 56px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px}
+.card+.card{margin-top:14px}
+.ch{display:flex;gap:10px;align-items:baseline;justify-content:space-between;flex-wrap:wrap;margin-bottom:10px}
+.ch h2{font-size:16px}
+.sec-t{font-size:13px;color:var(--muted);letter-spacing:1.4px;text-transform:uppercase;margin:26px 0 10px}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+.xs{font-size:12px}
+.hd{padding:20px 0 12px}
+.hd h1{font-size:clamp(21px,5vw,28px)}
+.hd p{margin:7px 0 0;color:#55544f;font-size:14px;max-width:70ch}
+.kv{display:flex;gap:16px;flex-wrap:wrap;margin-top:12px;font-size:13px;color:var(--muted)}
+.kv i{font-style:normal;color:var(--text);font-weight:600;font-variant-numeric:tabular-nums}
+.sep{height:1px;background:var(--line);margin:14px 0}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.rule{font-size:13px;color:#55544f;background:#fbfbfa;border:1px solid var(--line);
+  border-left:3px solid var(--blue);border-radius:8px;padding:9px 11px;margin:0 0 11px}
+.rule b{color:var(--text)}
+.rule code{background:#f0efed}
+
+/* ---------- flash banner ---------- */
+#flash{position:sticky;top:46px;z-index:25;margin:12px 0 0;display:flex;gap:10px;align-items:flex-start;
+  background:#fff;border:1px solid var(--accent);border-left:5px solid var(--accent);border-radius:var(--r);padding:11px 13px}
+#flash.ok{border-color:var(--green);border-left-color:var(--green)}
+#flash .bt{font-weight:700;color:var(--accent2);white-space:nowrap}
+#flash.ok .bt{color:var(--green)}
+#flash .bm{flex:1;min-width:0;font-size:13.5px;word-break:break-word}
+#flash button{border:0;background:none;color:var(--muted);font-size:18px;line-height:1;padding:0 2px}
+
+/* ---------- buttons ---------- */
+.btn{border:1px solid var(--accent);background:var(--accent);color:#fff;border-radius:8px;padding:8px 15px;font-weight:600}
+.btn:hover:not(:disabled){background:var(--accent2);border-color:var(--accent2)}
+.btn.ghost{background:var(--card);color:var(--text);border-color:var(--line);font-weight:500}
+.btn.ghost:hover:not(:disabled){background:#efefed}
+.btn.sm{padding:6px 11px;font-size:13px}
+.tg{border:1px solid var(--line);background:#fff;border-radius:99px;padding:6px 13px;font-size:13px;color:var(--text);white-space:nowrap}
+.tg[aria-pressed="true"]{border-color:var(--accent);background:var(--soft);color:var(--accent2);font-weight:600}
+.spin{display:inline-block;width:11px;height:11px;border:2px solid currentColor;border-top-color:transparent;
+  border-radius:99px;animation:sp .7s linear infinite;margin-right:6px;vertical-align:-1px;opacity:.8}
+@keyframes sp{to{transform:rotate(360deg)}}
+
+/* ---------- tiles ---------- */
+.tiles{display:grid;gap:9px;grid-template-columns:repeat(auto-fit,minmax(min(124px,100%),1fr))}
+/* totals run into the billions — give those tiles room so the number stays on one line */
+.tiles.big{grid-template-columns:repeat(auto-fit,minmax(min(172px,100%),1fr))}
+.tiles.big .vl{font-size:19px}
+.tile{background:#fbfbfa;border:1px solid var(--line);border-radius:8px;padding:10px 11px}
+.tile .lb{font-size:11.5px;color:var(--muted)}
+.tile .vl{font-size:21px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.3;word-break:break-all}
+.tile .vl u{text-decoration:none;font-size:12px;font-weight:500;color:var(--muted);margin-left:2px}
+.tile .nt{font-size:11.5px;color:var(--muted);margin-top:1px}
+.tile.hi{background:var(--soft);border-color:#ecd2cd}
+.tile.hi .vl{color:var(--accent2)}
+.tile.bad .vl{color:var(--accent2)}
+.tile.good .vl{color:var(--green)}
+.tile.blue .vl{color:var(--blue)}
+
+/* ---------- forms ---------- */
+.fg{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(146px,100%),1fr))}
+.fg label{display:block;min-width:0}
+.fg .lb{font-size:12px;color:var(--muted);margin-bottom:3px}
+
+/* ---------- chips ---------- */
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{font-size:12px;background:#f0efed;border:1px solid var(--line);border-radius:99px;padding:2px 9px;
+  white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.chip.a{background:var(--soft);border-color:#ecd2cd;color:var(--accent2)}
+.chip.b{background:#eef1f6;border-color:#d4dae5;color:var(--blue)}
+
+/* ---------- charts ---------- */
+.chart{position:relative;width:100%}
+.chart svg{display:block;width:100%;height:auto}
+.scroller{overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch}
+/* the flow diagram keeps its own pixel width and scrolls inside this box — it must
+   not be squeezed back to 100% by the .chart svg rule above */
+.scroller svg{display:block;width:auto;max-width:none}
+.legend{display:flex;flex-wrap:wrap;gap:5px 14px;margin:0 0 10px;font-size:12px;color:var(--muted)}
+.legend b{display:inline-flex;align-items:center;gap:6px;font-weight:500;color:var(--text)}
+.swatch{width:10px;height:10px;border-radius:3px;display:inline-block;flex:0 0 auto}
+.swatch.ln{width:12px;height:0;border-top:2px solid var(--text);border-radius:0}
+.note{font-size:12px;color:var(--muted);margin-top:11px;border-left:2px solid var(--grid);padding-left:10px}
+#tip{position:fixed;z-index:60;pointer-events:none;background:#1f2d3dee;color:#fff;font-size:12.5px;
+  padding:5px 9px;border-radius:7px;white-space:nowrap;line-height:1.5}
+
+/* ---------- tables ---------- */
+table{border-collapse:collapse;font-size:12.5px;width:auto;min-width:100%}
+th,td{padding:6px 9px;border-bottom:1px solid #edece9;white-space:nowrap;text-align:right}
+th{color:var(--muted);font-weight:500;font-size:11.5px;letter-spacing:.3px;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:#fff}
+td{font-variant-numeric:tabular-nums}
+tr.ed td{background:#f7f9fc;font-weight:600}
+tr.ed td:first-child{background:#f7f9fc}
+tr.ceil td{background:#fbfbfa}
+tr.ceil td:first-child{background:#fbfbfa}
+
+/* ---------- CASD rows ---------- */
+.crows{margin-top:6px}
+.crow{display:grid;gap:7px;grid-template-columns:minmax(min(240px,100%),1fr);
+  padding:11px 0;border-top:1px solid #edece9}
+.crow.over{background:#fffdfd}
+.crow .cl{min-width:0}
+.crow .cl .nd{font-size:13.5px;font-weight:600;word-break:break-all}
+.crow .cl .sub{font-size:11.5px;color:var(--muted);display:flex;gap:7px;flex-wrap:wrap;margin-top:1px}
+.crow .cb{width:100%}
+.crow .cb svg{display:block;width:100%;height:24px}
+.crow .cn{display:flex;gap:12px;flex-wrap:wrap;font-size:11px;color:var(--muted);margin-top:5px}
+.crow .cn b{display:block;font-size:14px;color:var(--text);font-variant-numeric:tabular-nums;font-weight:600}
+.crow .cn .bad b{color:var(--accent2)}
+@media(min-width:800px){
+  .crow{grid-template-columns:minmax(170px,230px) minmax(0,1fr);align-items:center;gap:6px 14px}
+  .crow .cl{grid-column:1;grid-row:1}
+  .crow .cb{grid-column:2;grid-row:1}
+  .crow .cn{grid-column:2;grid-row:2;margin-top:0}
+}
+
+/* ---------- over list ---------- */
+.orow{border:1px solid #ecd2cd;background:#fffdfd;border-radius:var(--r);padding:12px}
+.orow+.orow{margin-top:9px}
+.orow .ot{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+.orow .rk{display:inline-grid;place-items:center;width:23px;height:23px;border-radius:99px;flex:0 0 auto;
+  background:var(--soft);border:1px solid #ecd2cd;color:var(--accent2);font-size:12px;font-weight:700}
+.orow .on{font-weight:700;font-size:14.5px;word-break:break-all;min-width:0}
+.mini{display:flex;gap:14px;flex-wrap:wrap;font-size:11.5px;color:var(--muted);margin-top:8px}
+.mini b{display:block;font-size:15px;color:var(--text);font-variant-numeric:tabular-nums}
+.mini .bad b{color:var(--accent2)}
+.badge{font-size:11.5px;font-weight:700;border-radius:99px;padding:2px 9px;white-space:nowrap;
+  border:1px solid var(--line);background:#f0efed;color:var(--muted)}
+.badge.bad{background:var(--soft);border-color:#ecd2cd;color:var(--accent2)}
+.badge.ok{background:#eef4ef;border-color:#cfe0d2;color:#436b49}
+
+/* ---------- warn / empty ---------- */
+.warn{border:1px solid #ecd2cd;background:var(--soft);border-radius:8px;padding:12px 13px;font-size:13px;color:#6d5a57}
+.warn b{display:block;font-size:14.5px;color:var(--accent2);margin-bottom:4px}
+.empty{border:1px dashed #c9c9c3;border-radius:8px;background:#fbfbfa;padding:18px 16px;text-align:center;
+  font-size:13.5px;color:var(--muted)}
+.empty b{display:block;font-size:16px;color:var(--text);margin-bottom:5px}
+.empty .row{justify-content:center;margin-top:10px}
+footer{color:var(--muted);font-size:12.5px;padding:20px 0 0;border-top:1px solid var(--line);margin-top:28px}
+@media(max-width:520px){
+  .nav-in{gap:6px;padding:8px 16px}
+  .nav a{padding:3px 8px;font-size:12.5px}
+  .card{padding:13px}
+}
+</style>
+
+<link rel="stylesheet" href="/static/_theme.css">
+<script src="/static/_theme.js"></script>
+</head>
+<body>
+
+<div class="nav"><div class="nav-in">
+  <div class="brand">Delta<b>Sim</b></div>
+  <a href="/overview">總覽</a>
+  <a href="/workbook">儀表板</a>
+  <a class="on" aria-current="page" href="/demand">需求轉換</a>
+  <a href="/scenarios">情境模擬</a>
+  <a href="/concurrent">併行規劃</a>
+  <a href="/ctp">接單試算</a>
+  <a href="/bench">效能實測</a>
+  <a href="/network">供應網路</a>
+  <a href="/data">資料瀏覽</a>
+  <a href="/arch">技術架構</a>
+</div></div>
+
+<div class="wrap">
+
+  <div id="flash" hidden>
+    <span class="bt" id="ftitle">錯誤</span>
+    <span class="bm" id="fmsg"></span>
+    <button id="fx" title="關閉" aria-label="關閉">&times;</button>
+  </div>
+
+  <div class="hd">
+    <h1>需求轉換與天花板 · 客戶的一張單走到物料</h1>
+    <p>客戶給的只有四件事：客戶、產品、月份、數量 —— 沒有分廠、也沒有優先順序。
+       這一頁把那四個欄位一路推到物料需求：產品對到唯一的最終料號 EDPart，EDPart 再依 Planning BOM 的配比展開到各個 SNP。
+       接著用 CASD 天花板沖銷實單，超出天花板的量<b>只標示超額、不擋單</b>，由規劃人員決定要不要遞延。</p>
+    <div class="kv">
+      <span>基準日 <i id="k-today">—</i></span>
+      <span>資料集 <i id="k-preset">—</i></span>
+      <span>客戶需求列數 <i id="k-cd">—</i></span>
+      <span>產品對應 <i id="k-pm">—</i></span>
+    </div>
+  </div>
+
+  <div id="nodata" class="card" hidden>
+    <div class="empty">
+      <b>引擎裡還沒有資料</b>
+      請先到 <a href="/overview">總覽</a> 選一個資料規模並按「載入資料」，再回來這一頁。
+      <div class="row"><button class="btn ghost sm" id="btn-recheck">重新檢查</button></div>
+    </div>
+  </div>
+
+<div id="main" hidden>
+
+  <!-- ===================== 工作情境 ===================== -->
+  <div class="sec-t">工作情境</div>
+  <div class="card">
+    <div class="ch">
+      <h2>這一頁要看哪個情境的數字</h2>
+      <span class="xs muted">GET /api/state · POST /api/scenario</span>
+    </div>
+    <div class="row">
+      <span class="small muted" style="flex:0 0 auto">情境</span>
+      <select id="scn-sel" style="flex:1 1 200px;width:auto"></select>
+      <button class="btn ghost sm" id="btn-scn-reload">重新讀取</button>
+    </div>
+    <div class="row" style="margin-top:9px">
+      <input id="new-name" placeholder="子情境名稱，例如 需求試算 60/40" maxlength="40" style="flex:1 1 180px" autocomplete="off">
+      <button class="btn sm" id="btn-scn-new">開一個子情境</button>
+    </div>
+    <div class="xs muted" style="margin-top:7px" id="scn-note">—</div>
+  </div>
+
+  <!-- ===================== 一 · 需求鏈 ===================== -->
+  <div class="sec-t">一 · 一張客戶需求怎麼變成物料需求</div>
+  <div class="card">
+    <div class="ch">
+      <h2>從客戶需求追到各 SNP 的月需求</h2>
+      <span class="xs muted">GET /api/scenario/{sid}/demand-chain?product=</span>
+    </div>
+    <p class="rule">
+      <b>規則：</b>客戶需求只有 <code>客戶 × 產品 × 月份 × 數量</code>。
+      一個產品對應<b>唯一一個</b>最終料號 EDPart（<code>ProductMap</code>，一對一）；
+      EDPart 往下的配比走 <code>BOM.bom_type = Planning</code> 的 <code>option_ratio</code>，
+      基準是 50／50，<b>比例由規劃人員自己調</b> —— 想看 60／40，就在子情境裡把那兩條的 option_ratio 改掉。
+    </p>
+    <div class="row">
+      <input id="prod" list="prodlist" placeholder="輸入產品代號，例如 P-0001" autocomplete="off" style="flex:1 1 190px">
+      <datalist id="prodlist"></datalist>
+      <button class="btn" id="btn-chain">查這個產品</button>
+      <button class="btn ghost sm" id="btn-prod-pick">挑一個有超額的產品</button>
+    </div>
+    <div class="xs muted" style="margin-top:7px" id="prod-hint">產品清單取自 CASD 表的實際內容；也可以直接輸入任何產品代號。</div>
+
+    <div class="row small muted" id="chain-loading" style="margin-top:12px" hidden>
+      <span class="spin" style="color:var(--accent)"></span><span>追需求鏈…</span>
+    </div>
+
+    <div id="chain-err" class="empty" style="margin-top:12px" hidden>
+      <b>還讀不到需求鏈</b>
+      <span id="chain-err-msg"></span>
+      <div class="row"><button class="btn ghost sm" id="btn-chain-retry">再試一次</button></div>
+    </div>
+
+    <div id="chain-unmapped" class="warn" style="margin-top:12px" hidden>
+      <b>這個產品查不到對應的 EDPart</b>
+      <span id="chain-unmapped-msg"></span>
+      <div id="chain-unmapped-list" style="margin-top:9px" hidden>
+        <div class="xs" style="margin-bottom:5px">引擎目前認得的產品（點一下就查）：</div>
+        <div class="chips" id="chain-prod-chips"></div>
+      </div>
+    </div>
+
+    <div id="chain-nodemand" class="empty" style="margin-top:12px" hidden>
+      <b>這個產品目前沒有客戶需求</b>
+      它在 <code>ProductMap</code> 裡有對應的 EDPart，但 <code>CustomerDemand</code> 一列都沒有，所以沒有天花板可以展開。
+      可以到下面「自己加一張單」補一張，再回來看。
+    </div>
+
+    <div id="chain-body" style="margin-top:12px" hidden>
+      <div class="tiles big" id="chain-tiles"></div>
+      <div class="legend" id="chain-legend" style="margin-top:12px"></div>
+      <div class="chart scroller" id="chain-chart"></div>
+      <div class="xs muted" id="chain-hint" style="margin-top:6px" hidden>圖比畫面寬，可左右滑動看完整流程。</div>
+      <div class="sep"></div>
+      <h3 style="font-size:15px">每一跳的實際數字</h3>
+      <div class="xs muted" style="margin:3px 0 9px" id="chain-table-note">—</div>
+      <div class="scroller" id="chain-table"></div>
+      <p class="note" id="chain-note">—</p>
+    </div>
+  </div>
+
+  <!-- ===================== 二 · CASD 天花板 ===================== -->
+  <div class="sec-t">二 · CASD 天花板與沖銷</div>
+  <div class="card">
+    <div class="ch">
+      <h2>一節點一月份：天花板被實單吃掉多少</h2>
+      <span class="xs muted">GET /api/scenario/{sid}/casd</span>
+    </div>
+    <p class="rule">
+      <b>算式（引擎的定義，不是前端湊的）：</b>
+      <code>已沖銷 = min(天花板, 實單)</code>
+      <code>剩餘預測 = 天花板 − 已沖銷</code>
+      <code>超額 = max(0, 實單 − 天花板)</code>
+      <code>該月有效需求 = max(天花板, 實單)</code>。
+      實單進來先吃掉預測，吃不完的預測留著繼續當需求；吃超過的部分標成超額，<b>照樣往下算，不擋單</b>。
+    </p>
+    <div class="row">
+      <span class="small muted" style="flex:0 0 auto">月份</span>
+      <select id="f-month" style="flex:0 1 150px;width:auto"></select>
+      <button class="tg" id="f-over" aria-pressed="false">只看超額</button>
+      <span class="small muted" style="flex:0 0 auto;margin-left:4px">顯示上限</span>
+      <select id="f-limit" style="flex:0 1 100px;width:auto">
+        <option value="50">50 列</option>
+        <option value="100">100 列</option>
+        <option value="200" selected>200 列</option>
+        <option value="500">500 列</option>
+      </select>
+      <button class="btn ghost sm" id="btn-casd">重新讀取</button>
+    </div>
+
+    <div class="row small muted" id="casd-loading" style="margin-top:12px" hidden>
+      <span class="spin" style="color:var(--accent)"></span><span>讀取 CASD 表…</span>
+    </div>
+
+    <div id="casd-err" class="empty" style="margin-top:12px" hidden>
+      <b>還讀不到 CASD 表</b>
+      <span id="casd-err-msg"></span>
+      <div class="row"><button class="btn ghost sm" id="btn-casd-retry">再試一次</button></div>
+    </div>
+
+    <div id="casd-body" style="margin-top:12px" hidden>
+      <div class="tiles big" id="casd-tiles"></div>
+      <div class="xs muted" style="margin-top:7px" id="casd-tot-note">—</div>
+      <div id="casd-unmapped" class="warn" style="margin-top:11px" hidden>
+        <b>有客戶需求、但查不到 EDPart 的產品</b>
+        <span id="casd-unmapped-msg"></span>
+        <div class="chips" id="casd-unmapped-chips" style="margin-top:7px"></div>
+      </div>
+      <div class="sep"></div>
+      <div class="legend" id="casd-legend"></div>
+      <div id="casd-empty" class="empty" hidden>
+        <b>這個條件下沒有資料列</b>
+        換個月份，或把「只看超額」關掉。
+      </div>
+      <div class="crows" id="casd-rows"></div>
+      <p class="note" id="casd-foot">—</p>
+    </div>
+  </div>
+
+  <!-- ===================== 三 · 超額清單 ===================== -->
+  <div class="sec-t">三 · 超額清單</div>
+  <div class="card">
+    <div class="ch">
+      <h2>哪些節點的實單吃穿了天花板</h2>
+      <span class="xs muted">GET /api/scenario/{sid}/casd?over_only=true</span>
+    </div>
+    <p class="rule">
+      <b>這裡只標示，不擋單。</b>引擎不做配額、不讓訂單互相競爭、也不會把超額的單退回去 ——
+      超出天花板的量照樣展開成物料需求往下算。這張清單是給規劃人員看的：
+      要不要把超出來的量排到下個月，是人的決定，引擎只負責把數字算清楚、把超額標出來。
+    </p>
+
+    <div class="row small muted" id="over-loading" style="margin-top:12px" hidden>
+      <span class="spin" style="color:var(--accent)"></span><span>整理超額清單…</span>
+    </div>
+
+    <div id="over-err" class="empty" style="margin-top:12px" hidden>
+      <b>還讀不到超額清單</b>
+      <span id="over-err-msg"></span>
+      <div class="row"><button class="btn ghost sm" id="btn-over-retry">再試一次</button></div>
+    </div>
+
+    <div id="over-empty" class="empty" style="margin-top:12px" hidden>
+      <b>目前沒有任何節點超額</b>
+      所有節點的實單都還在天花板之內。在下面「自己加一張單」灌一筆大量，這張清單立刻就會長出東西。
+    </div>
+
+    <div id="over-body" style="margin-top:12px" hidden>
+      <div class="tiles big" id="over-tiles"></div>
+      <div id="over-rows" style="margin-top:12px"></div>
+      <p class="note" id="over-note">—</p>
+    </div>
+  </div>
+
+  <!-- ===================== 四 · 自己加一張單 ===================== -->
+  <div class="sec-t">四 · 自己加一張單</div>
+  <div class="card">
+    <div class="ch">
+      <h2>加一筆客戶需求，看天花板當場動起來</h2>
+      <span class="xs muted">POST /api/scenario/{sid}/customer-demand</span>
+    </div>
+    <p class="rule">
+      一筆客戶需求進來，引擎只會重算這個 EDPart 與它下游被影響到的節點 —— 不是整張網路。
+      下面會告訴你這次重算了幾個節點、花了幾毫秒，然後把上面的 CASD 表重新讀一次。
+    </p>
+
+    <div id="add-warn" class="warn" style="margin-bottom:12px" hidden>
+      <b>這筆單請加在子情境裡</b>
+      目前選的是 <code id="add-warn-sid">s0</code> —— 正式資料（Enterprise Data），所有人讀的都是它；在這裡加單會動到每個人看到的數字。
+      <div class="row" style="margin-top:9px"><button class="btn sm" id="btn-add-child">開一個子情境再加單</button></div>
+    </div>
+
+    <div class="fg">
+      <label><div class="lb">客戶</div>
+        <input id="a-cust" list="custlist" placeholder="例如 C-03" autocomplete="off">
+        <datalist id="custlist"></datalist>
+      </label>
+      <label><div class="lb">產品</div>
+        <input id="a-prod" list="prodlist" placeholder="例如 P-0001" autocomplete="off">
+      </label>
+      <label><div class="lb">月份</div>
+        <select id="a-month"></select>
+        <input id="a-month-txt" placeholder="YYYY-MM" autocomplete="off" hidden>
+      </label>
+      <label><div class="lb">數量</div>
+        <input id="a-qty" type="number" min="1" step="1" placeholder="例如 20000" autocomplete="off">
+      </label>
+    </div>
+    <div class="row" style="margin-top:11px">
+      <button class="btn" id="btn-add">送出並增量重算</button>
+      <button class="btn ghost sm" id="btn-add-fill">帶入目前查的產品</button>
+    </div>
+
+    <div id="add-result" style="margin-top:13px" hidden>
+      <div class="tiles" id="add-tiles"></div>
+      <div id="add-chips-wrap" style="margin-top:11px" hidden>
+        <div class="xs muted" style="margin-bottom:5px" id="add-chips-lb">這次實際重算到的節點</div>
+        <div class="chips" id="add-chips"></div>
+      </div>
+      <p class="note" id="add-note">—</p>
+    </div>
+  </div>
+
+  <footer>
+    DeltaSim PoC · 純原生前端，零外部資源（無 CDN、無網路字型、圖表自繪 SVG）·
+    所有數字來自 <code>/api/*</code>，前端不做任何規劃計算。
+  </footer>
+</div><!-- /main -->
+</div><!-- /wrap -->
+
+<div id="tip" hidden></div>
+
+<script>
+"use strict";
+/* ============================================================
+   DeltaSim / demand conversion + CASD ceiling page.
+   Pure native JS + inline SVG. No external resources of any kind.
+   Palette fixed by CONTRACTS.md section 9. Business rules from
+   CONTRACTS.md "追加契約 v3": customer demand is customer x product
+   x month x qty only, product -> one EDPart, the EDPart mix ratio is
+   user adjustable, and quantity over the ceiling is FLAGGED, never
+   blocked.
+   ============================================================ */
+
+const NS = "http://www.w3.org/2000/svg";
+const C = {
+  text:"#1f2d3d", muted:"#7a8ca0", line:"#dfe6ef", grid:"#e9e9e5",
+  accent:"#04699F", accent2:"#03567f", soft:"#e6f1f8", blue:"#4D96C1",
+  green:"#55A4A1", ghost:"#b9b9b2", card:"#ffffff",
+  pale:"#c2cde0"   /* unconsumed forecast: same hue family as blue, recessive */
+};
+
+/* ------------------------------------------------------------ helpers */
+const $  = s => document.querySelector(s);
+const el = (t, c) => { const e = document.createElement(t); if (c) e.className = c; return e; };
+const nf = n => (n == null || isNaN(n)) ? "—" : Number(n).toLocaleString("en-US");
+function num(v){ return (v == null || v === "" || isNaN(Number(v))) ? null : Number(v); }
+function fnum(v, d){
+  const n = num(v);
+  return n === null ? "—" : n.toLocaleString("en-US", { maximumFractionDigits: d == null ? 2 : d });
+}
+/* quantities: integers read better, but never hide a fractional tail */
+function q(v){
+  const n = num(v);
+  if (n === null) return "—";
+  return Math.abs(n - Math.round(n)) < 1e-6
+    ? Math.round(n).toLocaleString("en-US")
+    : n.toLocaleString("en-US", { maximumFractionDigits: 2 });
+}
+function fmtMs(v){
+  const n = num(v);
+  if (n === null) return "—";
+  if (n < 1000) return `${n.toFixed(n < 10 ? 2 : 1)}<u>ms</u>`;
+  return `${(n/1000).toFixed(2)}<u>s</u>`;
+}
+function pct(v, d){
+  const n = num(v);
+  if (n === null) return "—";
+  return `${n.toFixed(d == null ? (Math.abs(n - Math.round(n)) < 0.05 ? 0 : 1) : d)}%`;
+}
+function clip(s, n){
+  s = String(s == null ? "" : s);
+  return s.length > n ? s.slice(0, n - 1) + "…" : s;
+}
+/* anything that came from a form field or the API and lands in innerHTML */
+function esc(s){
+  return String(s == null ? "" : s)
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+function clear(node){ while (node.firstChild) node.removeChild(node.firstChild); }
+/* "2026-10" -> "2026-11" */
+function nextMonth(m){
+  const s = String(m || "");
+  const mm = /^(\d{4})-(\d{1,2})$/.exec(s);
+  if (!mm) return "";
+  let y = Number(mm[1]), k = Number(mm[2]) + 1;
+  if (k > 12){ k = 1; y += 1; }
+  return `${y}-${String(k).padStart(2, "0")}`;
+}
+function monthShort(m){
+  const mm = /^(\d{4})-(\d{1,2})$/.exec(String(m || ""));
+  return mm ? `${mm[2].padStart(2, "0")}月` : String(m || "—");
+}
+
+/* ------------------------------------------------------------ flash banner */
+let flashTimer = null;
+function flash(msg, kind){
+  $("#ftitle").textContent = kind === "ok" ? "完成" : "錯誤";
+  $("#flash").classList.toggle("ok", kind === "ok");
+  $("#fmsg").textContent = msg;
+  $("#flash").hidden = false;
+  clearTimeout(flashTimer);
+  flashTimer = setTimeout(() => { $("#flash").hidden = true; }, kind === "ok" ? 7000 : 16000);
+}
+$("#fx").onclick = () => { $("#flash").hidden = true; };
+
+/* ------------------------------------------------------------ api */
+async function api(path, opts){
+  let res;
+  try {
+    res = await fetch(path, Object.assign({ headers: { "Content-Type": "application/json" } }, opts || {}));
+  } catch (e) {
+    throw new Error(`連線失敗 ${path} — ${e.message || e}`);
+  }
+  const txt = await res.text();
+  let body = null;
+  if (txt) { try { body = JSON.parse(txt); } catch (_) { body = null; } }
+  if (!res.ok){
+    const d = (body && (body.detail || body.error || body.message)) || (txt ? txt.slice(0, 220) : "");
+    const err = new Error(`${path} 回應 ${res.status} ${res.statusText}`
+      + (d ? " — " + (typeof d === "string" ? d : JSON.stringify(d)) : ""));
+    err.status = res.status;
+    throw err;
+  }
+  if (body === null) throw new Error(`${path} 回傳的不是 JSON`);
+  return body;
+}
+async function busy(btn, label, fn){
+  const old = btn.innerHTML, wasOff = btn.disabled;
+  btn.disabled = true;
+  btn.innerHTML = `<span class="spin"></span>${label}`;
+  try { return await fn(); }
+  catch (e) { flash(e.message || String(e)); return undefined; }
+  finally { btn.innerHTML = old; btn.disabled = wasOff; }
+}
+/* the v3 endpoints may not exist yet — say so instead of failing silently */
+function errText(e, path){
+  if (e && e.status === 404){
+    return `伺服器還沒有 ${path} 這個端點（回應 404）。後端補上之後按「再試一次」就會出現。`;
+  }
+  return (e && e.message) ? e.message : String(e);
+}
+
+/* ------------------------------------------------------------ localStorage
+   Per-viewer convenience only; every access may throw (private window,
+   blocked site data) so the page must render fine without it. */
+const LS_SID  = "deltasim.demand.sid";
+const LS_PROD = "deltasim.demand.product";
+function lsGet(k){ try { return localStorage.getItem(k) || ""; } catch (_) { return ""; } }
+function lsSet(k, v){ try { localStorage.setItem(k, v); } catch (_) {} }
+
+/* ------------------------------------------------------------ tooltip */
+const tip = $("#tip");
+function moveTip(ev, html){
+  tip.innerHTML = html; tip.hidden = false;
+  const r = tip.getBoundingClientRect();
+  let x = ev.clientX + 13, y = ev.clientY - r.height - 10;
+  if (x + r.width > window.innerWidth - 8) x = window.innerWidth - r.width - 8;
+  if (x < 6) x = 6;
+  if (y < 4) y = ev.clientY + 16;
+  tip.style.left = x + "px"; tip.style.top = y + "px";
+}
+const hideTip = () => { tip.hidden = true; };
+function tipOn(node, html){
+  node.addEventListener("mousemove", ev => moveTip(ev, html));
+  node.addEventListener("mouseleave", hideTip);
+}
+
+/* ------------------------------------------------------------ svg helpers */
+function svg(tag, attrs){
+  const e = document.createElementNS(NS, tag);
+  if (attrs) for (const k in attrs) if (attrs[k] !== null && attrs[k] !== undefined) e.setAttribute(k, attrs[k]);
+  return e;
+}
+function txt(x, y, s, o){
+  o = o || {};
+  const t = svg("text", { x:x, y:y, fill:o.fill || C.muted, "font-size":o.size || 11,
+    "text-anchor":o.anchor || "start", "font-weight":o.weight || 400,
+    "dominant-baseline":o.baseline || "middle" });
+  t.style.fontFamily = "inherit";
+  if (o.tabular !== false) t.style.fontVariantNumeric = "tabular-nums";
+  t.textContent = s;
+  return t;
+}
+/* rough text width for our CJK/latin mix at a given px size */
+function textW(s, size){
+  let w = 0;
+  for (const ch of String(s)) w += (ch.charCodeAt(0) > 0x2e80 ? 1.0 : 0.56) * size;
+  return w;
+}
+function rrect(x, y, w, h, r){
+  r = Math.max(0, Math.min(r, w/2, h/2));
+  return svg("rect", { x:x, y:y, width:Math.max(0, w), height:Math.max(0, h), rx:r, ry:r });
+}
+function mount(container, s){
+  const old = container.querySelector("svg");
+  if (old) old.remove();
+  container.insertBefore(s, container.firstChild);
+}
+function legendInto(box, items){
+  clear(box);
+  items.forEach(it => {
+    const b = el("b");
+    const sw = el("i", "swatch" + (it.line ? " ln" : ""));
+    if (it.line) sw.style.borderTopColor = it.color; else sw.style.background = it.color;
+    if (it.dash) sw.style.borderTopStyle = "dashed";
+    b.appendChild(sw);
+    b.appendChild(document.createTextNode(it.label));
+    box.appendChild(b);
+  });
+}
+function tilesInto(box, items){
+  clear(box);
+  items.forEach(it => {
+    const d = el("div", "tile" + (it.cls ? " " + it.cls : ""));
+    const a = el("div", "lb"); a.textContent = it.lb;
+    const b = el("div", "vl"); b.innerHTML = it.vl;
+    d.appendChild(a); d.appendChild(b);
+    if (it.nt){ const c = el("div", "nt"); c.textContent = it.nt; d.appendChild(c); }
+    box.appendChild(d);
+  });
+}
+
+/* ============================================================
+   state
+   ============================================================ */
+let st        = null;   // last /api/state
+let scens     = [];     // scenario list
+let smap      = {};
+let sid       = "";     // working scenario
+let casd      = null;   // last /api/.../casd response
+let overResp  = null;   // last over_only response
+let chain     = null;   // last /api/.../demand-chain response
+let chainAgg  = null;   // derived roll-up of `chain`
+let products  = [];     // product codes seen in the CASD table
+let customers = [];     // customer codes seen in demand-chain responses
+let months    = [];     // months the engine knows about
+let filt      = { month:"", over:false, limit:200 };
+
+function scName(id){
+  const s = smap[id];
+  if (!s) return id || "—";
+  return `${s.name || id}（${id}）`;
+}
+function isBase(id){ const s = smap[id]; return !!s && !s.parent; }
+
+/* ============================================================
+   scenario picker
+   ============================================================ */
+function renderScen(){
+  const sel = $("#scn-sel");
+  const keep = sid;
+  clear(sel);
+  scens.forEach(s => {
+    const o = el("option");
+    o.value = s.sid;
+    o.textContent = s.parent ? `${s.name || s.sid}（${s.sid}）` : `${s.name || s.sid}（${s.sid}）· 正式資料`;
+    sel.appendChild(o);
+  });
+  if (!scens.length){
+    const o = el("option"); o.value = ""; o.textContent = "（沒有情境）"; sel.appendChild(o);
+    sid = "";
+  } else if (scens.some(s => s.sid === keep)){
+    sid = keep;
+  } else {
+    // prefer a child scenario: section 4 posts demand, and s0 is everyone's data
+    const child = scens.find(s => s.parent);
+    sid = child ? child.sid : scens[0].sid;
+  }
+  sel.value = sid;
+  if (sid) lsSet(LS_SID, sid);
+  const base = isBase(sid);
+  $("#scn-note").innerHTML = base
+    ? `目前讀的是正式資料 <code>${sid}</code>（Enterprise Data）。看數字沒問題，但要加單、要改配比，請先開一個子情境 —— 子情境只記你改掉的那幾格，不會動到別人看到的數字。`
+    : `目前讀的是子情境 <code>${sid}</code>，母情境 <code>${(smap[sid] && smap[sid].parent) || "s0"}</code>。`
+      + `在這裡加單、改 option_ratio 都只影響你自己；讀不到的格子會自動往上拿正式資料的值。`;
+  $("#add-warn").hidden = !base;
+  $("#add-warn-sid").textContent = sid || "s0";
+  $("#btn-add").disabled = base || !sid;
+}
+$("#scn-sel").onchange = async () => {
+  sid = $("#scn-sel").value;
+  lsSet(LS_SID, sid);
+  renderScen();
+  $("#add-result").hidden = true;
+  await Promise.all([loadCasd(), loadOver()]);
+  if (chain && chain.product) await loadChain(chain.product);
+};
+$("#btn-scn-reload").onclick = ev => busy(ev.currentTarget, "讀取中", async () => {
+  await loadState();
+  renderScen();
+  await Promise.all([loadCasd(), loadOver()]);
+});
+
+async function createChild(btn, note){
+  const name = $("#new-name").value.trim() || "需求試算";
+  const parent = isBase(sid) ? sid : ((smap[sid] && smap[sid].parent) || "s0");
+  const r = await busy(btn, "建立中", () => api("/api/scenario", {
+    method: "POST", body: JSON.stringify({ name: name, parent: parent })
+  }));
+  if (!r) return false;
+  $("#new-name").value = "";
+  if (r.sid) sid = r.sid;
+  await loadState();
+  renderScen();
+  flash(`已開子情境「${name}」（${r.sid || "?"}），母情境 ${parent}。`
+      + (note || "接下來在這裡加單或改配比，都不會動到正式資料。"), "ok");
+  await Promise.all([loadCasd(), loadOver()]);
+  return true;
+}
+$("#btn-scn-new").onclick = ev => createChild(ev.currentTarget);
+$("#btn-add-child").onclick = ev => createChild(ev.currentTarget, "現在可以在這個情境裡加單了。");
+$("#new-name").addEventListener("keydown", ev => {
+  if (ev.key === "Enter"){ ev.preventDefault(); $("#btn-scn-new").click(); }
+});
+
+/* ============================================================
+   section 1 — demand chain
+   ============================================================ */
+function rollUpChain(ch){
+  const crs = Array.isArray(ch.customer_rows) ? ch.customer_rows : [];
+  const byCust = new Map();      // customer -> qty
+  const byMonthTop = new Map();  // month -> qty (the ceiling at the EDPart)
+  let topTotal = 0;
+  const custSeen = [];
+  crs.forEach(r => {
+    if (!r || typeof r !== "object") return;
+    const c = String(r.customer != null ? r.customer : "（未具名客戶）");
+    const m = String(r.month != null ? r.month : "");
+    const v = Number(r.qty != null ? r.qty : 0) || 0;
+    byCust.set(c, (byCust.get(c) || 0) + v);
+    if (custSeen.indexOf(c) < 0) custSeen.push(c);
+    if (m) byMonthTop.set(m, (byMonthTop.get(m) || 0) + v);
+    topTotal += v;
+  });
+
+  // the engine's own per-month ceiling at the EDPart is authoritative when present
+  let topFromApi = false;
+  if (Array.isArray(ch.ceiling) && ch.ceiling.length){
+    byMonthTop.clear();
+    topTotal = 0;
+    topFromApi = true;
+    ch.ceiling.forEach(r => {
+      if (!r || typeof r !== "object") return;
+      const m = String(r.month != null ? r.month : "");
+      const v = Number(r.qty != null ? r.qty : 0) || 0;
+      if (m) byMonthTop.set(m, (byMonthTop.get(m) || 0) + v);
+      topTotal += v;
+    });
+  }
+
+  // Planning BOM branches carry the real option_ratio — use it, never a guess
+  const branch = new Map();
+  (Array.isArray(ch.branches) ? ch.branches : []).forEach(b => {
+    if (!b || typeof b !== "object") return;
+    const n = String(b.component != null ? b.component : "");
+    if (!n) return;
+    branch.set(n, {
+      ratio: num(b.option_ratio),
+      qtyPer: num(b.qty_per),
+      bomType: String(b.bom_type != null ? b.bom_type : ""),
+      bomId: String(b.bom_id != null ? b.bom_id : "")
+    });
+  });
+
+  const byNode = new Map();      // node -> {tot, months:Map, ratio}
+  let expTotal = 0;
+  const touch = n => {
+    if (!byNode.has(n)) byNode.set(n, { tot:0, months:new Map(), ratio:null });
+    return byNode.get(n);
+  };
+  branch.forEach((_b, n) => touch(n));   // a branch with zero demand is still a branch
+  (Array.isArray(ch.explode) ? ch.explode : []).forEach(r => {
+    if (!r || typeof r !== "object") return;
+    const n = String(r.node != null ? r.node : "");
+    if (!n) return;
+    const m = String(r.month != null ? r.month : "");
+    const v = Number(r.qty != null ? r.qty : 0) || 0;
+    const o = touch(n);
+    o.tot += v;
+    if (m) o.months.set(m, (o.months.get(m) || 0) + v);
+    const rr = num(r.ratio) != null ? Number(r.ratio)
+             : (num(r.option_ratio) != null ? Number(r.option_ratio) : null);
+    if (rr != null && o.ratio == null) o.ratio = rr;
+    expTotal += v;
+  });
+
+  const monthSet = new Set([...byMonthTop.keys()]);
+  byNode.forEach(o => o.months.forEach((_v, m) => monthSet.add(m)));
+  const ms = [...monthSet].sort();
+
+  const nodes = [...byNode.entries()].map(([n, o]) => {
+    const b = branch.get(n) || {};
+    const apiRatio = b.ratio != null ? b.ratio : o.ratio;
+    return {
+      node: n, tot: o.tot, months: o.months,
+      ratio: apiRatio != null ? apiRatio : (topTotal > 0 ? o.tot / topTotal * 100 : null),
+      ratioFromApi: apiRatio != null,
+      qtyPer: b.qtyPer != null ? b.qtyPer : null,
+      bomType: b.bomType || "",
+      bomId: b.bomId || ""
+    };
+  }).sort((a, b) => b.tot - a.tot);
+
+  const custs = custSeen.map(c => ({ name:c, tot: byCust.get(c) || 0 }))
+    .sort((a, b) => b.tot - a.tot);
+
+  // remember customers for the "add one order" datalist
+  custSeen.forEach(c => { if (customers.indexOf(c) < 0) customers.push(c); });
+  fillDatalist("#custlist", customers);
+
+  const edPart = String(ch.ed_part != null ? ch.ed_part : "");
+  const edSite = String(ch.site != null ? ch.site : (ch.ed_site != null ? ch.ed_site : ""));
+  return { custs, months: ms, byMonthTop, topTotal, topFromApi, nodes, expTotal,
+           edPart: edPart, edSite: edSite,
+           edNode: String(ch.node != null ? ch.node : (edPart && edSite ? `${edPart}@${edSite}` : edPart)),
+           yieldVal: num(ch.yield),
+           allSnp: nodes.length > 0 && nodes.every(n => /^SNP/i.test(n.node)),
+           rows: crs.length };
+}
+
+function renderChain(){
+  const ch = chain;
+  $("#chain-body").hidden = true;
+  $("#chain-unmapped").hidden = true;
+  $("#chain-nodemand").hidden = true;
+  if (!ch) return;
+
+  if (ch.unmapped || !ch.ed_part){
+    $("#chain-unmapped").hidden = false;
+    $("#chain-unmapped-msg").innerHTML =
+      `<code>ProductMap</code> 裡找不到產品 <code>${esc(clip(ch.product || $("#prod").value, 40))}</code> 的 EDPart，`
+      + `所以沒有東西可以往下展開 —— 引擎不會悄悄把它丟掉，而是把它收進 <code>unmapped</code> 清單回報。`
+      + `請確認產品代號，或先在 <code>ProductMap</code> 補上這個產品對應的最終料號。`;
+    const box = $("#chain-prod-chips");
+    clear(box);
+    const list = Array.isArray(ch.products) ? ch.products.map(String) : products;
+    list.slice(0, 40).forEach(p => {
+      const c = el("span", "chip b");
+      c.textContent = p;
+      c.style.cursor = "pointer";
+      c.onclick = () => loadChain(p);
+      box.appendChild(c);
+    });
+    $("#chain-unmapped-list").hidden = !list.length;
+    return;
+  }
+
+  const a = rollUpChain(ch);
+  chainAgg = a;
+  if (!a.rows && !a.nodes.length){
+    $("#chain-nodemand").hidden = false;
+    return;
+  }
+
+  const childLabel = a.allSnp ? "SNP" : "下一層";
+  const tiles = [
+    { lb:"客戶需求列數", vl:`${nf(a.rows)}<u>列</u>`, nt:`${nf(a.custs.length)} 個客戶 · ${nf(a.months.length)} 個月` },
+    { lb:"每月天花板合計", vl:q(a.topTotal), cls:"hi",
+      nt: a.topFromApi ? "引擎轉出來的 ceiling" : "客戶 × 月 × 數量，僅此四欄" },
+    { lb:"對應的 EDPart", vl:`<span style="font-size:14px;font-weight:600">${esc(clip(a.edPart, 26))}</span>`,
+      cls:"blue", nt: a.edSite ? `節點 ${esc(clip(a.edNode, 24))}` : "一個產品只對一個最終料號" },
+    { lb:`展開後的${childLabel}節點`, vl:`${nf(a.nodes.length)}<u>個</u>`, nt:"Planning BOM 的配比展開" },
+    { lb:`${childLabel}節點月需求合計`, vl:q(a.expTotal),
+      nt: a.topTotal > 0 ? `相對天花板 ${pct(a.expTotal / a.topTotal * 100)}` : "" }
+  ];
+  if (a.yieldVal != null){
+    tiles.push({ lb:"EDPart 良率 yield", vl: fnum(a.yieldVal, 4),
+      nt:"展開時要除以良率，所以子節點合計略高" });
+  }
+  tilesInto($("#chain-tiles"), tiles);
+
+  legendInto($("#chain-legend"), [
+    { color:C.blue,   label:"客戶需求（客戶 × 月 × 數量）" },
+    { color:C.accent, label:"EDPart：產品對應的唯一最終料號" },
+    { color:C.green,  label:`展開後的各${childLabel}節點月需求` },
+    { color:C.ghost,  label:"配比（Planning BOM 的 option_ratio）", line:true }
+  ]);
+
+  $("#chain-body").hidden = false;
+  drawChain();
+  renderChainTable(a);
+
+  const fromApi = a.nodes.some(n => n.ratioFromApi);
+  $("#chain-table-note").textContent = a.months.length
+    ? `欄是月份，列是每一跳。第一列是這個 EDPart 每月的天花板（客戶需求轉出來的），`
+      + `下面每一列是一個${childLabel}節點依配比拿到的量。`
+    : "這個產品的需求沒有月份資訊。";
+  const sample = a.nodes.length ? a.nodes[0] : null;
+  const firstMonth = a.months.length ? a.months[0] : "";
+  let formula = "";
+  if (sample && firstMonth && a.yieldVal){
+    const top = a.byMonthTop.get(firstMonth) || 0;
+    const got = sample.months.get(firstMonth) || 0;
+    formula = `以 ${firstMonth} 的 ${esc(clip(sample.node, 18))} 為例：`
+      + `天花板 ${q(top)} × 配比 ${pct(sample.ratio)}`
+      + (sample.qtyPer != null ? ` × 單位用量 ${fnum(sample.qtyPer, 4)}` : "")
+      + ` ÷ 良率 ${fnum(a.yieldVal, 4)} ＝ <b>${q(got)}</b>。`;
+  }
+  $("#chain-note").innerHTML =
+    formula
+    + `配比${fromApi ? "直接取自 Planning BOM 的 <code>option_ratio</code>（<code>branches</code>）"
+                     : "由各節點的月需求佔天花板的比例反推（這次 API 沒有附 option_ratio）"}，`
+    + `基準是 50／50。要看 60／40，到 <a href="/scenarios">情境模擬</a> 把那兩條 Planning BOM 的 <code>option_ratio</code> 改成 60 與 40 —— `
+    + `這條比例本來就是給規劃人員調的，不是寫死在引擎裡；`
+    + (a.allSnp ? "" : "這張圖只展開一層，CASDP → JDP → SNP 會照同樣的規則逐層往下。");
+}
+
+/* left-to-right flow: customers -> EDPart -> ratio fan-out -> SNP months.
+   Keeps its own pixel width inside .scroller so a 400px viewport never
+   produces a horizontal page scroll. */
+function drawChain(){
+  const wrap = $("#chain-chart");
+  const a = chainAgg;
+  if (!a) return;
+  const avail = Math.round(wrap.clientWidth || 640);
+  const W = Math.max(660, avail);
+  const FS = 11.5;
+
+  const MAXC = 6, MAXN = 8;
+  const custs = a.custs.slice(0, MAXC);
+  const custRest = a.custs.slice(MAXC);
+  const nodes = a.nodes.slice(0, MAXN);
+  const nodeRest = a.nodes.slice(MAXN);
+
+  const HEAD = 30;                       // column headers
+  const BOXH = 42, BOXG = 10;
+  const nL = custs.length + (custRest.length ? 1 : 0);
+  const nR = nodes.length + (nodeRest.length ? 1 : 0);
+  const colL = Math.max(1, nL) * (BOXH + BOXG) - BOXG;
+  const colR = Math.max(1, nR) * (BOXH + BOXG) - BOXG;
+  const body = Math.max(colL, colR, 110);
+  const FOOT = 26;
+  const H = HEAD + body + FOOT;
+
+  const w1 = Math.round(W * 0.26);
+  const w2 = Math.round(W * 0.21);
+  const gapA = 34;
+  const x1 = 1, x2 = x1 + w1 + gapA;
+  const gapB = Math.max(118, Math.round(W * 0.17));
+  const x3 = x2 + w2 + gapB;
+  const w3 = W - x3 - 2;
+
+  const s = svg("svg", { width:W, height:H, viewBox:`0 0 ${W} ${H}`, role:"img",
+    "aria-label":"客戶需求經 ProductMap 落到 EDPart，再依 Planning BOM 配比展開到各 SNP 月需求的流程圖" });
+  s.style.fontFamily = "inherit";
+
+  /* column headers */
+  s.appendChild(txt(x1, 12, "① 客戶需求（客戶 × 月 × 數量）", { size:FS, fill:C.blue, weight:700 }));
+  s.appendChild(txt(x2, 12, "② EDPart", { size:FS, fill:C.accent2, weight:700 }));
+  // the middle header has to fit inside the gap between the two box columns
+  let lab3 = "③ 依 Planning BOM 的配比展開";
+  if (textW(lab3, FS) > gapB - 10) lab3 = "③ 依配比展開";
+  if (textW(lab3, FS) > gapB - 10) lab3 = "③ 配比";
+  s.appendChild(txt(x2 + w2 + Math.max(4, (gapB - textW(lab3, FS)) / 2), 12, lab3,
+    { size:FS, fill:C.muted, weight:700 }));
+  s.appendChild(txt(x3, 12, a.allSnp ? "④ 各 SNP 月需求" : "④ 下一層節點的月需求",
+    { size:FS, fill:"#436b49", weight:700 }));
+  s.appendChild(svg("line", { x1:x1, y1:19, x2:W - 2, y2:19, stroke:C.grid, "stroke-width":1 }));
+
+  const boxY = i => HEAD + i * (BOXH + BOXG);
+  const curve = (xa, ya, xb, yb, color, wid) => {
+    const dx = Math.max(18, (xb - xa) * 0.45);
+    const p = svg("path", { d:`M${xa},${ya} C${xa+dx},${ya} ${xb-dx},${yb} ${xb},${yb}`,
+      fill:"none", stroke:color, "stroke-width":wid || 1.3, "stroke-linecap":"round" });
+    s.appendChild(p);
+    return p;
+  };
+  const head = (x, y, color) => {
+    s.appendChild(svg("path", { d:`M${x-5},${y-3.4} L${x},${y} L${x-5},${y+3.4}`,
+      fill:"none", stroke:color, "stroke-width":1.3 }));
+  };
+
+  /* ---- stage 2: the EDPart box, vertically centred ---- */
+  const edH = 62;
+  const edY = HEAD + Math.max(0, (body - edH) / 2);
+  const edBox = rrect(x2, edY, w2, edH, 8);
+  edBox.setAttribute("fill", C.soft);
+  edBox.setAttribute("stroke", "#ecd2cd");
+  s.appendChild(edBox);
+  s.appendChild(txt(x2 + w2/2, edY + 17, clip(a.edPart, Math.max(8, Math.floor(w2 / (FS * 0.62)))),
+    { size:FS + 0.5, fill:C.accent2, weight:700, anchor:"middle" }));
+  s.appendChild(txt(x2 + w2/2, edY + 34, q(a.topTotal), { size:FS + 2, fill:C.text, weight:700, anchor:"middle" }));
+  s.appendChild(txt(x2 + w2/2, edY + 50, a.edSite ? `站別 ${a.edSite} · 一對一` : "產品對應的唯一最終料號",
+    { size:FS - 1, fill:C.muted, anchor:"middle" }));
+  tipOn(edBox, `<b>${esc(a.edNode || a.edPart)}</b><br>產品 ${esc(chain.product || "—")} 對應的唯一最終料號`
+    + `<br>每月天花板合計 ${q(a.topTotal)}`
+    + (a.yieldVal != null ? `<br>良率 yield ${fnum(a.yieldVal, 4)}` : ""));
+
+  /* ---- stage 1: customers ---- */
+  const drawLeft = (i, label, value, sub, faint) => {
+    const y = boxY(i);
+    const b = rrect(x1, y, w1, BOXH, 7);
+    b.setAttribute("fill", "#fff");
+    b.setAttribute("stroke", faint ? C.line : "#d4dae5");
+    s.appendChild(b);
+    s.appendChild(txt(x1 + 10, y + 15, clip(label, Math.max(6, Math.floor((w1 - 90) / (FS * 0.62)))),
+      { size:FS, fill:faint ? C.muted : C.text, weight:600 }));
+    s.appendChild(txt(x1 + w1 - 10, y + 15, value, { size:FS + 1, fill:faint ? C.muted : C.blue, weight:700, anchor:"end" }));
+    if (sub) s.appendChild(txt(x1 + 10, y + 30, sub, { size:FS - 1, fill:C.muted }));
+    // edge into the EDPart box
+    const ya = y + BOXH/2, yb = edY + edH/2;
+    curve(x1 + w1, ya, x2 - 7, yb, faint ? C.grid : "#aebcd4", 1.3);
+    head(x2 - 2, yb, faint ? C.grid : "#aebcd4");
+    return b;
+  };
+  custs.forEach((c, i) => {
+    const monthsOf = [];
+    (Array.isArray(chain.customer_rows) ? chain.customer_rows : []).forEach(r => {
+      if (r && String(r.customer) === c.name) monthsOf.push(`${esc(r.month)}　${q(r.qty)}`);
+    });
+    const b = drawLeft(i, c.name, q(c.tot),
+      a.topTotal > 0 ? `佔需求 ${pct(c.tot / a.topTotal * 100)}` : "");
+    tipOn(b, `<b>${esc(c.name)}</b><br>合計 ${q(c.tot)}<br>`
+      + monthsOf.slice(0, 8).map(x => x).join("<br>")
+      + (monthsOf.length > 8 ? `<br>…另有 ${monthsOf.length - 8} 列` : ""));
+  });
+  if (custRest.length){
+    const rest = custRest.reduce((s2, c) => s2 + c.tot, 0);
+    drawLeft(custs.length, `…另有 ${custRest.length} 個客戶`, q(rest), "", true);
+  }
+
+  /* ---- stage 4: SNP nodes, with a ratio pill on each branch ---- */
+  const drawRight = (i, label, value, ratio, faint) => {
+    const y = boxY(i);
+    const b = rrect(x3, y, w3, BOXH, 7);
+    b.setAttribute("fill", "#fff");
+    b.setAttribute("stroke", faint ? C.line : "#cfe0d2");
+    s.appendChild(b);
+    s.appendChild(txt(x3 + 10, y + 15, clip(label, Math.max(8, Math.floor((w3 - 96) / (FS * 0.62)))),
+      { size:FS, fill:faint ? C.muted : C.text, weight:600 }));
+    s.appendChild(txt(x3 + w3 - 10, y + 15, value,
+      { size:FS + 1, fill:faint ? C.muted : "#436b49", weight:700, anchor:"end" }));
+    if (ratio != null){
+      s.appendChild(txt(x3 + 10, y + 30, `配比 ${pct(ratio)}`, { size:FS - 1, fill:C.muted }));
+    }
+    const ya = edY + edH/2, yb = y + BOXH/2;
+    const stroke = faint ? C.grid : C.ghost;
+    const wid = faint ? 1.1 : (ratio != null ? 1.1 + Math.min(2.6, (ratio / 100) * 3.4) : 1.3);
+    curve(x2 + w2, ya, x3 - 7, yb, stroke, wid);
+    head(x3 - 2, yb, stroke);
+    // the ratio pill sits on the branch, at the midpoint of the gap
+    if (ratio != null && !faint){
+      const label2 = pct(ratio);
+      const pw = textW(label2, FS) + 14;
+      const px = x2 + w2 + (gapB - pw) / 2;
+      const py = (ya + yb) / 2;
+      const pill = rrect(px, py - 9, pw, 18, 9);
+      pill.setAttribute("fill", "#fff");
+      pill.setAttribute("stroke", "#ecd2cd");
+      s.appendChild(pill);
+      s.appendChild(txt(px + pw/2, py, label2, { size:FS, fill:C.accent2, weight:700, anchor:"middle" }));
+    }
+    return b;
+  };
+  nodes.forEach((n, i) => {
+    const mList = [...n.months.entries()].sort((p, r) => String(p[0]).localeCompare(String(r[0])));
+    const b = drawRight(i, n.node, q(n.tot), n.ratio);
+    tipOn(b, `<b>${esc(n.node)}</b><br>配比 ${n.ratio == null ? "—" : pct(n.ratio)}`
+      + `${n.ratioFromApi ? "（option_ratio）" : "（由數量反推）"}<br>合計 ${q(n.tot)}<br>`
+      + mList.slice(0, 8).map(([m, v]) => `${esc(m)}　${q(v)}`).join("<br>")
+      + (mList.length > 8 ? `<br>…另有 ${mList.length - 8} 個月` : ""));
+  });
+  if (nodeRest.length){
+    const rest = nodeRest.reduce((s2, n) => s2 + n.tot, 0);
+    const r2 = a.topTotal > 0 ? rest / a.topTotal * 100 : null;
+    drawRight(nodes.length, `…另有 ${nodeRest.length} 個節點`, q(rest), r2, true);
+  }
+  if (!nodes.length && !nodeRest.length){
+    const b = rrect(x3, HEAD + Math.max(0, (body - BOXH) / 2), w3, BOXH, 7);
+    b.setAttribute("fill", "#fbfbfa"); b.setAttribute("stroke", C.line);
+    s.appendChild(b);
+    s.appendChild(txt(x3 + w3/2, HEAD + Math.max(0, (body - BOXH) / 2) + BOXH/2,
+      "這個 EDPart 底下沒有 Planning BOM 可以展開", { size:FS, anchor:"middle" }));
+  }
+
+  s.appendChild(txt(x1, H - 10,
+    "線的粗細＝配比大小；配比由規劃人員自己調（基準 50／50，模擬可改 60／40）。客戶需求沒有分廠、也沒有優先順序。",
+    { size:FS - 1, fill:C.muted }));
+
+  mount(wrap, s);
+  $("#chain-hint").hidden = !(W > avail + 4);
+}
+
+function renderChainTable(a){
+  const box = $("#chain-table");
+  clear(box);
+  if (!a.months.length) return;
+  const t = el("table");
+  const thead = el("thead"), trh = el("tr");
+  const th0 = el("th"); th0.textContent = "每一跳"; trh.appendChild(th0);
+  a.months.forEach(m => { const th = el("th"); th.textContent = m; trh.appendChild(th); });
+  const thT = el("th"); thT.textContent = "合計"; trh.appendChild(thT);
+  const thR = el("th"); thR.textContent = "配比 option_ratio"; trh.appendChild(thR);
+  thead.appendChild(trh); t.appendChild(thead);
+
+  const tb = el("tbody");
+  const addRow = (label, getter, total, ratio, cls) => {
+    const tr = el("tr", cls || "");
+    const td0 = el("td"); td0.textContent = label; tr.appendChild(td0);
+    a.months.forEach(m => { const td = el("td"); td.textContent = q(getter(m)); tr.appendChild(td); });
+    const tdT = el("td"); tdT.textContent = q(total); tr.appendChild(tdT);
+    const tdR = el("td"); tdR.textContent = ratio == null ? "—" : pct(ratio); tr.appendChild(tdR);
+    tb.appendChild(tr);
+  };
+  addRow(`①→② ${clip(a.edPart, 20)} 的月天花板`, m => a.byMonthTop.get(m) || 0, a.topTotal, 100, "ed");
+  a.nodes.forEach(n => addRow(`④ ${n.node}`, m => n.months.get(m) || 0, n.tot, n.ratio));
+  if (a.nodes.length > 1){
+    addRow("④ 展開合計", m => a.nodes.reduce((s2, n) => s2 + (n.months.get(m) || 0), 0),
+      a.expTotal, a.topTotal > 0 ? a.expTotal / a.topTotal * 100 : null, "ceil");
+  }
+  t.appendChild(tb);
+  box.appendChild(t);
+}
+
+function fillDatalist(sel, list){
+  const dl = $(sel);
+  if (!dl) return;
+  clear(dl);
+  list.slice(0, 400).forEach(v => { const o = el("option"); o.value = v; dl.appendChild(o); });
+}
+/* products are whatever the engine actually reports — never invented here */
+function mergeProducts(list){
+  const seen = new Set(products);
+  (Array.isArray(list) ? list : []).forEach(p => {
+    const s2 = String(p);
+    if (s2 && s2 !== "null" && !seen.has(s2)){ seen.add(s2); products.push(s2); }
+  });
+  products.sort();
+  fillDatalist("#prodlist", products);
+  $("#prod-hint").textContent = products.length
+    ? `產品清單取自引擎回報的實際內容（目前 ${products.length} 個）；也可以直接輸入任何產品代號。`
+    : "產品清單取自引擎回報的實際內容；也可以直接輸入任何產品代號。";
+}
+
+let chainSeq = 0;
+async function loadChain(product){
+  const p = String(product == null ? $("#prod").value : product).trim();
+  if (!p){ flash("請先輸入一個產品代號。"); $("#prod").focus(); return; }
+  if (!sid){ flash("請先選一個情境。"); return; }
+  $("#prod").value = p;
+  lsSet(LS_PROD, p);
+  const path = `/api/scenario/${encodeURIComponent(sid)}/demand-chain?product=${encodeURIComponent(p)}`;
+  const my = ++chainSeq;
+  $("#chain-err").hidden = true;
+  $("#chain-loading").hidden = false;
+  try {
+    const r = await api(path);
+    if (my !== chainSeq) return;
+    chain = r;
+    if (!chain.product) chain.product = p;
+    // the endpoint hands back the full product list when it cannot map one
+    if (Array.isArray(r.products) && r.products.length) mergeProducts(r.products);
+    renderChain();
+  } catch (e) {
+    if (my !== chainSeq) return;
+    chain = null;
+    $("#chain-body").hidden = true;
+    $("#chain-unmapped").hidden = true;
+    $("#chain-nodemand").hidden = true;
+    $("#chain-err").hidden = false;
+    $("#chain-err-msg").textContent = errText(e, "/api/scenario/{sid}/demand-chain");
+  } finally {
+    if (my === chainSeq) $("#chain-loading").hidden = true;
+  }
+}
+$("#btn-chain").onclick = ev => busy(ev.currentTarget, "查詢中", () => loadChain());
+$("#btn-chain-retry").onclick = ev => busy(ev.currentTarget, "重試中", () => loadChain());
+$("#prod").addEventListener("keydown", ev => {
+  if (ev.key === "Enter"){ ev.preventDefault(); $("#btn-chain").click(); }
+});
+$("#btn-prod-pick").onclick = ev => busy(ev.currentTarget, "挑選中", async () => {
+  // prefer a product that is already over its ceiling — it tells the better story
+  let pick = "";
+  const ov = (overResp && Array.isArray(overResp.rows)) ? overResp.rows : [];
+  const hit = ov.find(r => r && r.product);
+  if (hit) pick = String(hit.product);
+  if (!pick && products.length) pick = products[Math.floor(Math.random() * products.length)];
+  if (!pick){ flash("目前還沒有可挑的產品 —— CASD 表還讀不到內容。"); return; }
+  await loadChain(pick);
+  flash(hit ? `帶入 ${pick}（這個產品有節點超額）。` : `帶入 ${pick}。`, "ok");
+});
+
+/* ============================================================
+   section 2 — CASD ceiling table
+   ============================================================ */
+function casdRows(){
+  return (casd && Array.isArray(casd.rows)) ? casd.rows : [];
+}
+function renderMonths(){
+  const sel = $("#f-month");
+  const keep = filt.month;
+  clear(sel);
+  const o0 = el("option"); o0.value = ""; o0.textContent = "全部月份"; sel.appendChild(o0);
+  months.forEach(m => { const o = el("option"); o.value = m; o.textContent = m; sel.appendChild(o); });
+  sel.value = months.indexOf(keep) >= 0 ? keep : "";
+  filt.month = sel.value;
+  // the "add one order" form offers the same months
+  const am = $("#a-month");
+  const keepA = am.value;
+  clear(am);
+  months.forEach(m => { const o = el("option"); o.value = m; o.textContent = m; am.appendChild(o); });
+  const known = months.length > 0;
+  am.hidden = !known;
+  $("#a-month-txt").hidden = known;
+  if (known) am.value = months.indexOf(keepA) >= 0 ? keepA : months[0];
+}
+
+function renderCasd(){
+  const rows = casdRows();
+  const all  = (casd && casd.totals && typeof casd.totals === "object") ? casd.totals : {};
+  // the server reports both: totals over everything, and totals under the filter
+  const tot  = (casd && casd.filtered_totals && typeof casd.filtered_totals === "object")
+    ? casd.filtered_totals : all;
+  const shown   = num(casd && casd.shown) != null ? Number(casd.shown) : rows.length;
+  const matched = num(casd && casd.matched) != null ? Number(casd.matched) : null;
+  $("#casd-body").hidden = false;
+
+  const tiles = [
+    { lb:"天花板合計 ceiling", vl:q(tot.ceiling), cls:"blue", nt:"CustomerDemand 轉出來的月需求" },
+    { lb:"實單合計 orders",    vl:q(tot.orders),  nt:"Demand 裡 demand_type = Order" },
+    { lb:"已沖銷 consumed",    vl:q(tot.consumed), cls:"good", nt:"min(天花板, 實單)" },
+    { lb:"剩餘預測 remaining", vl:q(tot.remaining), nt:"天花板沒被吃掉的部分，仍當需求" },
+    { lb:"超額 over",          vl:q(tot.over), cls:"hi", nt:"max(0, 實單 − 天花板)" },
+    { lb:"超額節點數",         vl:`${nf(tot.over_nodes)}<u>個</u>`, cls: Number(tot.over_nodes) > 0 ? "bad" : "",
+      nt: num(tot.casd_nodes) != null ? `有天花板的節點共 ${nf(tot.casd_nodes)} 個` : "" }
+  ];
+  if (num(tot.unforecast) != null){
+    tiles.push({ lb:"無天花板的實單 unforecast", vl:q(tot.unforecast),
+      nt: num(tot.unforecast_nodes) != null
+        ? `${nf(tot.unforecast_nodes)} 個節點沒有客戶需求預測` : "沒有預測的節點，實單原樣往下算" });
+  }
+  tilesInto($("#casd-tiles"), tiles);
+
+  const filtTxt = [];
+  if (filt.month) filtTxt.push(`月份 ${filt.month}`);
+  if (filt.over) filtTxt.push("只看超額");
+  const filtered = filtTxt.length > 0;
+  $("#casd-tot-note").textContent =
+    `上方合計是伺服器就目前條件算出來的${filtered ? `（${filtTxt.join("　")}）` : "（全部資料）"}；`
+    + `情境 ${sid}`
+    + (matched != null ? `，符合條件 ${nf(matched)} 列，本頁顯示 ${nf(shown)} 列（上限 ${nf(filt.limit)}）。`
+                       : `，本次回傳 ${nf(shown)} 列。`)
+    + (filtered && num(all.over) != null ? `全部資料的超額合計是 ${q(all.over)}。` : "");
+
+  const unmapped = (casd && Array.isArray(casd.unmapped)) ? casd.unmapped : [];
+  $("#casd-unmapped").hidden = unmapped.length === 0;
+  if (unmapped.length){
+    $("#casd-unmapped-msg").innerHTML =
+      `有 <b>${nf(unmapped.length)}</b> 個產品在 <code>CustomerDemand</code> 裡有需求，`
+      + `卻在 <code>ProductMap</code> 找不到 EDPart。引擎不會把它們靜默丟掉，而是原樣回報在 <code>unmapped</code> 裡 —— `
+      + `這些需求目前沒有天花板，也沒有往下展開。`;
+    const box = $("#casd-unmapped-chips");
+    clear(box);
+    unmapped.slice(0, 30).forEach(x => {
+      const c = el("span", "chip a");
+      c.textContent = typeof x === "string" ? x : (x && x.product ? String(x.product) : JSON.stringify(x));
+      box.appendChild(c);
+    });
+    if (unmapped.length > 30){
+      const c = el("span", "chip"); c.textContent = `…另有 ${nf(unmapped.length - 30)} 個`; box.appendChild(c);
+    }
+  }
+
+  legendInto($("#casd-legend"), [
+    { color:C.blue,   label:"已沖銷 consumed（實單吃掉的天花板）" },
+    { color:C.pale,   label:"剩餘預測 remaining（天花板沒被吃掉的部分）" },
+    { color:C.accent, label:"超額 over（吃穿天花板，往右突出）" },
+    { color:C.ghost,  label:"無天花板的實單 unforecast" },
+    { color:C.text,   label:"天花板位置 ceiling", line:true }
+  ]);
+
+  const box = $("#casd-rows");
+  clear(box);
+  $("#casd-empty").hidden = rows.length > 0;
+  if (!rows.length){ $("#casd-foot").textContent = "—"; return; }
+
+  // one shared scale across the visible rows, so the bars are comparable
+  let scale = 0;
+  rows.forEach(r => {
+    const c = Number(r.ceiling) || 0, o = Number(r.orders) || 0;
+    scale = Math.max(scale, c, o, (Number(r.consumed) || 0) + (Number(r.remaining) || 0) + (Number(r.over) || 0));
+  });
+  if (scale <= 0) scale = 1;
+
+  let overN = 0, casdN = 0, freeN = 0, dividerDone = false;
+  rows.forEach(r => {
+    const ceiling = Number(r.ceiling) || 0, orders = Number(r.orders) || 0;
+    const consumed = Number(r.consumed) || 0, remaining = Number(r.remaining) || 0;
+    const over = Number(r.over) || 0;
+    const unf = Number(r.unforecast) || 0;
+    const hasCeil = r.in_casd != null ? !!r.in_casd : ceiling > 0;
+    if (hasCeil) casdN++; else freeN++;
+    if (over > 0) overN++;
+
+    // the server puts every ceiling-bearing row first; mark where they end
+    if (!hasCeil && !dividerDone){
+      dividerDone = true;
+      const d = el("div", "xs muted");
+      d.style.cssText = "border-top:1px solid var(--line);margin-top:10px;padding-top:9px";
+      d.textContent = "以下是沒有天花板的節點：有實單，但沒有任何客戶需求預測可以沖銷，實單原樣往下算。";
+      box.appendChild(d);
+    }
+
+    const row = el("div", "crow" + (over > 0 ? " over" : ""));
+    const cl = el("div", "cl");
+    const nd = el("div", "nd"); nd.textContent = String(r.node || `${r.ed_part || "—"}@${r.site || "—"}`);
+    cl.appendChild(nd);
+    const sub = el("div", "sub");
+    const addSub = (text, cls) => { const sp = el("span", cls || ""); sp.textContent = text; sub.appendChild(sp); };
+    addSub(String(r.month || "—"));
+    if (r.product) addSub(`產品 ${r.product}`);
+    if (over > 0){ const bd = el("span", "badge bad"); bd.textContent = "超額"; sub.appendChild(bd); }
+    else if (!hasCeil){ const bd = el("span", "badge"); bd.textContent = "無天花板"; sub.appendChild(bd); }
+    cl.appendChild(sub);
+    row.appendChild(cl);
+
+    const cb = el("div", "cb");
+    cb.appendChild(casdBar(r, scale, { ceiling, orders, consumed, remaining, over, unf, hasCeil }));
+    row.appendChild(cb);
+
+    const cn = el("div", "cn");
+    const addN = (lb, v, cls) => {
+      const d = el("div", cls || "");
+      const b = el("b"); b.textContent = q(v);
+      d.appendChild(b);
+      d.appendChild(document.createTextNode(lb));
+      cn.appendChild(d);
+    };
+    addN("天花板", ceiling);
+    addN("實單", orders);
+    addN("已沖銷", consumed);
+    addN("剩餘預測", remaining);
+    addN("超額", over, over > 0 ? "bad" : "");
+    const eff = el("div");
+    const eb = el("b"); eb.textContent = q(Math.max(ceiling, orders));
+    eff.appendChild(eb);
+    eff.appendChild(document.createTextNode("該月有效需求"));
+    cn.appendChild(eff);
+    row.appendChild(cn);
+
+    box.appendChild(row);
+  });
+
+  $("#casd-foot").innerHTML =
+    `每一條的刻度都一樣（最大 ${q(scale)}），所以列與列之間可以直接比：`
+    + `藍色＋淺藍合起來就是天花板，直線是天花板的位置，紅色是突出天花板的超額。`
+    + `本頁 ${nf(rows.length)} 列裡，<b>${nf(casdN)}</b> 列有天花板（其中 <b>${nf(overN)}</b> 列超額）`
+    + (freeN ? `、${nf(freeN)} 列沒有天花板。` : "。")
+    + `超額只是標記，引擎照樣把它展開成物料需求往下算 —— 這是確認過的規則。`;
+}
+
+/* a small stacked bar; preserveAspectRatio="none" lets the widths map to the
+   row width while the bar keeps a fixed 24px height (square corners, because
+   rounded ones would skew under a non-uniform scale) */
+function casdBar(r, scale, v){
+  const VW = 1000, VH = 24;
+  const s = svg("svg", { viewBox:`0 0 ${VW} ${VH}`, preserveAspectRatio:"none", role:"img",
+    "aria-label":`${r.node || ""} ${r.month || ""}：天花板 ${q(v.ceiling)}，已沖銷 ${q(v.consumed)}，`
+      + `剩餘預測 ${q(v.remaining)}，超額 ${q(v.over)}` });
+  const k = VW / scale;
+  const track = svg("rect", { x:0, y:0, width:VW, height:VH, fill:"#f4f3f1" });
+  s.appendChild(track);
+
+  const seg = (x0, w, fill, html) => {
+    if (w <= 0) return;
+    const rc = svg("rect", { x:x0, y:0, width:Math.max(1, w), height:VH, fill:fill });
+    s.appendChild(rc);
+    if (html) tipOn(rc, html);
+  };
+  const head = `<b>${esc(r.node || "—")} · ${esc(r.month || "—")}</b><br>`;
+  if (v.hasCeil === false){
+    // no forecast at this node: the orders stand on their own
+    seg(0, (v.unf || v.orders) * k, C.ghost,
+      head + `無天花板的實單 unforecast ${q(v.unf || v.orders)}`
+      + `<br>這個節點沒有客戶需求預測可以沖銷，實單原樣往下算`);
+    return s;
+  }
+  seg(0, v.consumed * k, C.blue,
+    head + `已沖銷 consumed ${q(v.consumed)}<br>= min(天花板 ${q(v.ceiling)}, 實單 ${q(v.orders)})`);
+  seg(v.consumed * k, v.remaining * k, C.pale,
+    head + `剩餘預測 remaining ${q(v.remaining)}<br>天花板沒被實單吃掉的部分，仍然當需求往下算`);
+  seg(v.ceiling * k, v.over * k, C.accent,
+    head + `超額 over ${q(v.over)}<br>= max(0, 實單 ${q(v.orders)} − 天花板 ${q(v.ceiling)})<br>只標示，不擋單`);
+
+  // ceiling marker: 1px regardless of the non-uniform scale
+  if (v.ceiling > 0){
+    const cx = Math.min(VW - 0.5, Math.max(0.5, v.ceiling * k));
+    const ln = svg("line", { x1:cx, y1:0, x2:cx, y2:VH, stroke:C.text, "stroke-width":1.4,
+      "vector-effect":"non-scaling-stroke" });
+    s.appendChild(ln);
+  }
+  return s;
+}
+
+/* two filter changes in a row race each other; only the newest answer may render */
+let casdSeq = 0;
+async function loadCasd(btn){
+  if (!sid) return;
+  const qs = `?month=${encodeURIComponent(filt.month)}&over_only=${filt.over ? "true" : "false"}`
+           + `&limit=${encodeURIComponent(filt.limit)}`;
+  const path = `/api/scenario/${encodeURIComponent(sid)}/casd${qs}`;
+  const my = ++casdSeq;
+  const run = async () => {
+    $("#casd-err").hidden = true;
+    $("#casd-loading").hidden = false;
+    try {
+      const r = await api(path);
+      if (my !== casdSeq) return;      // a newer request already went out
+      casd = r;
+      if (Array.isArray(r.months) && r.months.length){
+        months = r.months.slice().sort();
+        renderMonths();
+      }
+      // product list for the search box / datalist comes from the real table
+      mergeProducts(casdRows().map(x => x && x.product).filter(Boolean));
+      renderCasd();
+    } catch (e) {
+      if (my !== casdSeq) return;
+      casd = null;
+      $("#casd-body").hidden = true;
+      $("#casd-err").hidden = false;
+      $("#casd-err-msg").textContent = errText(e, "/api/scenario/{sid}/casd");
+    } finally {
+      if (my === casdSeq) $("#casd-loading").hidden = true;
+    }
+  };
+  if (btn) await busy(btn, "讀取中", run); else await run();
+}
+$("#f-month").onchange = () => { filt.month = $("#f-month").value; loadCasd(); };
+$("#f-limit").onchange = () => {
+  const n = parseInt($("#f-limit").value, 10);
+  filt.limit = isFinite(n) ? n : 200;
+  loadCasd();
+};
+$("#f-over").onclick = () => {
+  filt.over = !filt.over;
+  $("#f-over").setAttribute("aria-pressed", String(filt.over));
+  loadCasd();
+};
+$("#btn-casd").onclick = ev => loadCasd(ev.currentTarget);
+$("#btn-casd-retry").onclick = ev => loadCasd(ev.currentTarget);
+
+/* ============================================================
+   section 3 — the over list
+   ============================================================ */
+function renderOver(){
+  const rows = (overResp && Array.isArray(overResp.rows) ? overResp.rows : [])
+    .filter(r => (Number(r.over) || 0) > 0)
+    .sort((a, b) => (Number(b.over) || 0) - (Number(a.over) || 0));
+  $("#over-empty").hidden = rows.length > 0;
+  $("#over-body").hidden  = rows.length === 0;
+  if (!rows.length) return;
+
+  const tot = (overResp.totals && typeof overResp.totals === "object") ? overResp.totals : {};
+  const sumOver = rows.reduce((s2, r) => s2 + (Number(r.over) || 0), 0);
+  const nodeSet = new Set(rows.map(r => String(r.node || "")));
+  const worst = rows[0];
+
+  tilesInto($("#over-tiles"), [
+    { lb:"超額合計", vl:q(num(tot.over) != null ? tot.over : sumOver), cls:"hi", nt:"所有月份加總" },
+    { lb:"超額列數（節點 × 月）", vl:`${nf(rows.length)}<u>列</u>` },
+    { lb:"涉及節點", vl:`${nf(num(tot.over_nodes) != null ? tot.over_nodes : nodeSet.size)}<u>個</u>` },
+    { lb:"最大一筆", vl:q(worst.over), cls:"bad", nt:`${clip(String(worst.node || "—"), 22)} · ${worst.month || "—"}` },
+    { lb:"引擎處置", vl:'<span style="font-size:15px;font-weight:700;color:#03567f">標示，不擋單</span>',
+      nt:"超額照樣展開成物料需求" }
+  ]);
+
+  const box = $("#over-rows");
+  clear(box);
+  rows.slice(0, 60).forEach((r, i) => {
+    const ceiling = Number(r.ceiling) || 0, orders = Number(r.orders) || 0, over = Number(r.over) || 0;
+    const row = el("div", "orow");
+    const ot = el("div", "ot");
+    const rk = el("span", "rk"); rk.textContent = String(i + 1);
+    const on = el("span", "on"); on.textContent = String(r.node || "—");
+    const mb = el("span", "chip"); mb.textContent = String(r.month || "—");
+    ot.appendChild(rk); ot.appendChild(on); ot.appendChild(mb);
+    if (r.product){ const pb = el("span", "chip b"); pb.textContent = `產品 ${r.product}`; ot.appendChild(pb); }
+    const ob = el("span", "badge bad");
+    ob.textContent = ceiling > 0 ? `超出天花板 ${pct(over / ceiling * 100)}` : "天花板為 0";
+    ot.appendChild(ob);
+    row.appendChild(ot);
+
+    const mini = el("div", "mini");
+    const addM = (lb, v, cls) => {
+      const d = el("div", cls || "");
+      const b = el("b"); b.innerHTML = v;
+      d.appendChild(b);
+      d.appendChild(document.createTextNode(lb));
+      mini.appendChild(d);
+    };
+    addM("天花板", q(ceiling));
+    addM("實單", q(orders));
+    addM("超額", q(over), "bad");
+    const nm = nextMonth(r.month);
+    addM(nm ? `要排到下個月的量（${nm}）` : "要排到下個月的量", q(over), "bad");
+    row.appendChild(mini);
+
+    const note = el("div", "xs muted");
+    note.style.marginTop = "7px";
+    note.textContent = nm
+      ? `這個月的天花板吃完了：${q(ceiling)} 已被實單吃滿，還多出 ${q(over)}。`
+        + `要照單往下算（目前就是這樣，超額也會展開成物料需求），或是把這 ${q(over)} 改掛到 ${nm} —— 由規劃人員決定。`
+      : `實單 ${q(orders)} 超過天花板 ${q(ceiling)}，多出 ${q(over)}。引擎只標示，不擋單。`;
+    row.appendChild(note);
+
+    box.appendChild(row);
+  });
+  if (rows.length > 60){
+    const more = el("div", "xs muted");
+    more.style.marginTop = "9px";
+    more.textContent = `…另有 ${nf(rows.length - 60)} 列超額（本頁只列前 60 筆）。`;
+    box.appendChild(more);
+  }
+
+  $("#over-note").innerHTML =
+    `想把超額改排到下個月？到下面「自己加一張單」把量掛到 <code>${esc(nextMonth(worst.month) || "下個月")}</code> 的那筆上，`
+    + `或在 <a href="/scenarios">情境模擬</a> 裡改這個月的客戶需求數量 —— 兩種做法都只會動到你自己的情境。`
+    + `引擎這一端從頭到尾都不拒單：它算出 <code>over</code>、標出來，然後照樣往下展開。`;
+}
+
+let overSeq = 0;
+async function loadOver(btn){
+  if (!sid) return;
+  const path = `/api/scenario/${encodeURIComponent(sid)}/casd?over_only=true&limit=200`;
+  const my = ++overSeq;
+  const run = async () => {
+    $("#over-err").hidden = true;
+    $("#over-loading").hidden = false;
+    try {
+      const r = await api(path);
+      if (my !== overSeq) return;
+      overResp = r;
+      renderOver();
+    } catch (e) {
+      if (my !== overSeq) return;
+      overResp = null;
+      $("#over-body").hidden = true;
+      $("#over-empty").hidden = true;
+      $("#over-err").hidden = false;
+      $("#over-err-msg").textContent = errText(e, "/api/scenario/{sid}/casd?over_only=true");
+    } finally {
+      if (my === overSeq) $("#over-loading").hidden = true;
+    }
+  };
+  if (btn) await busy(btn, "讀取中", run); else await run();
+}
+$("#btn-over-retry").onclick = ev => loadOver(ev.currentTarget);
+
+/* ============================================================
+   section 4 — add one customer demand
+   ============================================================ */
+$("#btn-add-fill").onclick = () => {
+  const a = chainAgg;
+  if (chain && chain.product) $("#a-prod").value = chain.product;
+  if (a && a.custs.length) $("#a-cust").value = a.custs[0].name;
+  if (a && a.months.length){
+    const m = a.months[0];
+    if (!$("#a-month").hidden && months.indexOf(m) >= 0) $("#a-month").value = m;
+    else $("#a-month-txt").value = m;
+  }
+  if (!$("#a-qty").value) $("#a-qty").value = "20000";
+  flash("已帶入目前查的產品與第一個客戶。數量改成你想試的量，再按送出。", "ok");
+};
+
+function addMonthVal(){
+  return (!$("#a-month").hidden ? $("#a-month").value : $("#a-month-txt").value).trim();
+}
+
+async function submitDemand(btn){
+  if (!sid){ flash("請先選一個情境。"); return; }
+  if (isBase(sid)){
+    flash(`${sid} 是正式資料，請先開一個子情境再加單。`);
+    return;
+  }
+  const customer = $("#a-cust").value.trim();
+  const product  = $("#a-prod").value.trim();
+  const month    = addMonthVal();
+  const qty      = num($("#a-qty").value);
+  if (!customer){ flash("請填客戶。"); $("#a-cust").focus(); return; }
+  if (!product){ flash("請填產品。"); $("#a-prod").focus(); return; }
+  if (!/^\d{4}-\d{2}$/.test(month)){ flash("月份請填 YYYY-MM，例如 2026-11。"); return; }
+  if (qty == null || qty <= 0){ flash("數量請填大於 0 的數字。"); $("#a-qty").focus(); return; }
+
+  const at = sid;
+  const r = await busy(btn, "增量重算中", () => api(
+    `/api/scenario/${encodeURIComponent(at)}/customer-demand`,
+    { method:"POST", body: JSON.stringify({ customer, product, month, qty }) }));
+  if (!r) return;
+
+  const sm = (r.summary && typeof r.summary === "object") ? r.summary : {};
+  // the endpoint may report the touched nodes as a list (`dirty`) or as the one
+  // EDPart node the order landed on (`node`)
+  const dirty = Array.isArray(r.dirty) ? r.dirty : (r.node ? [String(r.node)] : []);
+  const totalNodes = num(r.total_nodes) != null ? Number(r.total_nodes)
+    : Number((st && st.counts && st.counts.Part) || 0);
+  const rec = num(r.recomputed);
+  const share = (rec != null && totalNodes) ? rec / totalNodes * 100 : null;
+
+  const tiles = [
+    { lb:"重算節點數", vl: rec == null ? "—" : `${nf(rec)}<u>個</u>`, cls:"hi",
+      nt: share != null ? `全網 ${nf(totalNodes)} 個節點中的 ${share.toFixed(share < 10 ? 2 : 1)}%` : "只算被影響到的" },
+    { lb:"耗時", vl: fmtMs(r.ms), cls:"hi",
+      nt:(st && num(st.full_ms)) ? `全量規劃要 ${fnum(st.full_ms, 0)} ms` : "增量重算" },
+    dirty.length > 1
+      ? { lb:"直接汙染的節點", vl:`${nf(dirty.length)}<u>個</u>`, cls:"blue", nt:"引擎由此往下游重算" }
+      : { lb:"需求落在哪個節點", vl:`<span style="font-size:13.5px;font-weight:600">${esc(clip(dirty[0] || "—", 24))}</span>`,
+          cls:"blue", nt:"這筆單的 EDPart 節點" },
+    { lb:"計畫訂單 planned", vl: nf(sm.planned) },
+    { lb:"其中遲交 late", vl: nf(sm.late), cls: Number(sm.late) > 0 ? "bad" : "",
+      nt: sm.max_late_days == null ? "" : `最大遲 ${nf(sm.max_late_days)} 天` }
+  ];
+  if (num(sm.delta_cells) != null){
+    tiles.push({ lb:"情境差異格數", vl: nf(sm.delta_cells),
+      nt: sm.mem_kb == null ? "" : `${fnum(sm.mem_kb, 2)} KB` });
+  } else if (r.added && r.added.id){
+    tiles.push({ lb:"新增的需求列", vl:`<span style="font-size:13.5px;font-weight:600">${esc(clip(String(r.added.id), 22))}</span>`,
+      nt:"CustomerDemand 的新列，只存在這個情境" });
+  }
+  tilesInto($("#add-tiles"), tiles);
+
+  const w = $("#add-chips-wrap"), chips = $("#add-chips");
+  clear(chips);
+  if (dirty.length){
+    $("#add-chips-lb").textContent = (rec != null && rec > dirty.length)
+      ? `這筆單直接汙染到的節點（引擎由此往下游共重算 ${nf(rec)} 個）`
+      : "這次實際重算到的節點";
+    dirty.slice(0, 40).forEach(n => { const c = el("span", "chip a"); c.textContent = n; chips.appendChild(c); });
+    if (dirty.length > 40){
+      const c = el("span", "chip"); c.textContent = `…另有 ${nf(dirty.length - 40)} 個`; chips.appendChild(c);
+    }
+    w.hidden = false;
+  } else {
+    w.hidden = true;
+  }
+
+  $("#add-note").innerHTML =
+    `這筆 <b>${esc(clip(customer, 20))} / ${esc(clip(product, 20))} / ${esc(month)} / ${q(qty)}</b> 已經寫進情境 <code>${esc(at)}</code>，`
+    + `天花板跟著動：上面的 CASD 表與超額清單已經重新讀過。`
+    + `若這個月的實單本來就吃滿天花板，加完之後只會多出「剩餘預測」；`
+    + `若是實單超過新天花板，那一列就會標成超額 —— 引擎還是不擋它。`;
+  $("#add-result").hidden = false;
+
+  flash(`已加入一筆客戶需求：重算 ${nf(r.recomputed)} 個節點、${fnum(r.ms, 1)} ms。正在重新讀取天花板…`, "ok");
+  await loadState();
+  renderScen();
+  await Promise.all([loadCasd(), loadOver()]);
+  if (chain && chain.product === product) await loadChain(product);
+}
+$("#btn-add").onclick = ev => submitDemand(ev.currentTarget);
+["#a-cust", "#a-prod", "#a-qty"].forEach(s => $(s).addEventListener("keydown", ev => {
+  if (ev.key === "Enter"){ ev.preventDefault(); $("#btn-add").click(); }
+}));
+
+/* ============================================================
+   state load / boot
+   ============================================================ */
+async function loadState(){
+  const r = await api("/api/state");
+  st = r;
+  scens = Array.isArray(r.scenarios) ? r.scenarios : [];
+  smap = {};
+  scens.forEach(s => { smap[s.sid] = s; });
+  const counts = r.counts || {};
+  const loaded = r.loaded != null ? !!r.loaded
+    : Object.values(counts).some(v => Number(v) > 0);
+
+  $("#k-today").textContent  = r.today || "—";
+  $("#k-preset").textContent = r.preset || "尚未載入";
+  const cd = num(counts.CustomerDemand), pm = num(counts.ProductMap);
+  $("#k-cd").textContent = cd == null ? "—" : `${nf(cd)} 列`;
+  $("#k-pm").textContent = pm == null ? "—" : `${nf(pm)} 個產品`;
+
+  $("#nodata").hidden = loaded;
+  $("#main").hidden   = !loaded;
+  return loaded;
+}
+$("#btn-recheck").onclick = ev => busy(ev.currentTarget, "檢查中", async () => {
+  const loaded = await loadState();
+  if (loaded) await boot(true);
+});
+
+async function boot(skipState){
+  try {
+    if (!skipState){
+      const loaded = await loadState();
+      if (!loaded) return;
+    }
+    const keep = lsGet(LS_SID);
+    if (keep && smap[keep]) sid = keep;
+    renderScen();
+    renderMonths();
+    await loadCasd();
+    await loadOver();
+    const p = lsGet(LS_PROD);
+    const first = p || (products.length ? products[0] : "");
+    if (first){ $("#prod").value = first; await loadChain(first); }
+  } catch (e) {
+    flash(e.message || String(e));
+  }
+}
+
+let rt = null;
+window.addEventListener("resize", () => {
+  clearTimeout(rt);
+  rt = setTimeout(() => {
+    if ($("#main").hidden) return;
+    if (chainAgg && !$("#chain-body").hidden) drawChain();
+  }, 160);
+});
+
+boot();
+</script>
+</body>
+</html>

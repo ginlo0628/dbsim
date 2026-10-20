@@ -1,0 +1,191 @@
+/* DeltaSim theme — 春日 Spring, blue-led.
+ *
+ * Loaded AFTER each page's own <style>, so these :root tokens win on document
+ * order without touching the pages' rules. Every page already styles itself
+ * through the same ten token names, which is what makes one file enough.
+ *
+ * Categorical ramp (shared by both themes so a chart keeps its meaning when
+ * the lights go out):
+ *   04699F  4D96C1  55A4A1  FE7F82  6FD0ED  73A2E3  95B3DA  668A9F  BCC2C7  C9EAEE
+ */
+
+:root {
+  /* ---- surfaces ---- */
+  --bg: #eef2f7;
+  --card: #ffffff;
+  --panel: #f7f9fc;
+  --line: #dfe6ef;
+  --line-strong: #c7d3e0;
+
+  /* ---- ink ---- */
+  --text: #1f2d3d;
+  --ink: #1f2d3d;
+  --ink2: #35485e;
+  --muted: #7a8ca0;
+
+  /* ---- brand ---- */
+  --accent: #04699F;
+  --accent2: #03567f;
+  --soft: #e6f1f8;
+  --softg: #e8f4f1;
+  --blue: #4D96C1;
+  --green: #55A4A1;
+  --danger: #FE7F82;
+  --warn: #d98c2b;
+
+  /* ---- chrome ---- */
+  --grid: #e8edf4;
+  --ghost: #f2f6fa;
+  --shadow: 0 1px 2px rgba(31, 45, 61, .06), 0 2px 8px rgba(31, 45, 61, .05);
+  --head-from: #04699F;
+  --head-to: #2e8cc0;
+  --code-bg: #0f2233;
+  --code-fg: #d7e6f2;
+
+  /* ---- categorical ---- */
+  --c1: #04699F; --c2: #4D96C1; --c3: #55A4A1; --c4: #FE7F82; --c5: #6FD0ED;
+  --c6: #73A2E3; --c7: #95B3DA; --c8: #668A9F; --c9: #BCC2C7; --c10: #C9EAEE;
+
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --bg: #1b2437;
+  --card: #222c42;
+  --panel: #27324a;
+  --line: #31405c;
+  --line-strong: #41536f;
+
+  --text: #e6ecf3;
+  --ink: #e6ecf3;
+  --ink2: #c3d0de;
+  --muted: #90a2ba;
+
+  --accent: #3e9ad0;
+  --accent2: #6FD0ED;
+  --soft: #1b3348;
+  --softg: #1b3a38;
+  --blue: #73A2E3;
+  --green: #5fb5b1;
+  --danger: #FE7F82;
+  --warn: #e0a24e;
+
+  --grid: #2c3850;
+  --ghost: #27324a;
+  --shadow: 0 1px 2px rgba(0, 0, 0, .35), 0 2px 10px rgba(0, 0, 0, .28);
+  --head-from: #0a3c5c;
+  --head-to: #15648f;
+  --code-bg: #121a29;
+  --code-fg: #cfe0ee;
+
+  color-scheme: dark;
+}
+
+/* ---- things the pages hardcoded, pulled back onto the tokens ------------ */
+
+body { background: var(--bg); color: var(--text); }
+
+:root[data-theme="dark"] body,
+:root[data-theme="dark"] .wrap,
+:root[data-theme="dark"] .app { background: var(--bg); }
+
+/* chrome that predates the theme and hardcoded a light surface */
+.nav, .topbar, .bar { background: var(--card); border-color: var(--line); }
+:root[data-theme="dark"] .nav,
+:root[data-theme="dark"] .topbar,
+:root[data-theme="dark"] .bar { background: var(--panel); }
+
+/* white-ish surfaces written as literals before the theme existed */
+:root[data-theme="dark"] [style*="background:#fff"],
+:root[data-theme="dark"] [style*="background: #fff"],
+:root[data-theme="dark"] [style*="background:#FFF"] { background: var(--card) !important; }
+
+:root[data-theme="dark"] table { color: var(--text); }
+:root[data-theme="dark"] thead th { background: var(--panel); color: var(--ink2); }
+:root[data-theme="dark"] tbody tr:nth-child(even) { background: rgba(255, 255, 255, .02); }
+:root[data-theme="dark"] input,
+:root[data-theme="dark"] select,
+:root[data-theme="dark"] textarea {
+  background: var(--panel); color: var(--text); border-color: var(--line);
+}
+:root[data-theme="dark"] input::placeholder { color: var(--muted); }
+:root[data-theme="dark"] code, :root[data-theme="dark"] pre {
+  background: var(--code-bg); color: var(--code-fg);
+}
+:root[data-theme="dark"] svg text { fill: var(--muted); }
+
+/* ---- data grid ----------------------------------------------------------
+ * Planning tools are read at a glance and scrolled for minutes, so the grid is
+ * tuned for density and for keeping your place: a sticky header, hairline
+ * rules, quiet zebra banding, a hover row, and lining figures so digits in a
+ * column share a width. Applied to every table on every page from here.
+ */
+
+table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 12.5px; }
+
+thead th {
+  position: sticky; top: 0; z-index: 2;
+  background: var(--panel); color: var(--ink2);
+  font-weight: 600; font-size: 12px; letter-spacing: .2px;
+  text-align: left; white-space: nowrap;
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--line-strong);
+  box-shadow: inset 0 -1px 0 var(--line-strong);
+}
+thead th + th { border-left: 1px solid var(--line); }
+
+tbody td {
+  padding: 5px 10px; line-height: 1.45;
+  border-bottom: 1px solid var(--grid);
+  vertical-align: top;
+  font-variant-numeric: tabular-nums;
+}
+tbody td + td { border-left: 1px solid var(--grid); }
+tbody tr:nth-child(even) { background: color-mix(in srgb, var(--accent) 3%, transparent); }
+tbody tr:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+tbody tr:last-child td { border-bottom: 0; }
+
+/* the identifying column reads as the row's handle */
+tbody td:first-child { font-weight: 600; color: var(--ink); white-space: nowrap; }
+
+/* opt-in: freeze the first column while the rest scrolls sideways */
+.grid--freeze thead th:first-child,
+.grid--freeze tbody td:first-child {
+  position: sticky; left: 0; z-index: 3;
+  background: var(--card);
+  border-right: 1px solid var(--line-strong);
+}
+.grid--freeze thead th:first-child { z-index: 4; background: var(--panel); }
+
+:root[data-theme="dark"] tbody tr:nth-child(even) {
+  background: color-mix(in srgb, #ffffff 3%, transparent);
+}
+:root[data-theme="dark"] tbody tr:hover {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+
+/* a table that scrolls should look like a framed panel, not loose rows */
+.tblwrap, .gridwrap, .scroller {
+  border: 1px solid var(--line); border-radius: 8px; overflow: auto;
+  background: var(--card);
+}
+
+/* ---- the theme switch ---------------------------------------------------- */
+
+.theme-toggle {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 28px; padding: 0 10px; margin-left: 8px;
+  border: 1px solid var(--line-strong); border-radius: 999px;
+  background: var(--card); color: var(--muted);
+  font: inherit; font-size: 12.5px; line-height: 1; cursor: pointer;
+  white-space: nowrap;
+}
+.theme-toggle:hover { color: var(--accent); border-color: var(--accent); }
+.theme-toggle .ic { font-size: 13px; }
+.theme-toggle.float {
+  position: fixed; top: 10px; right: 12px; z-index: 999; box-shadow: var(--shadow);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; }
+}

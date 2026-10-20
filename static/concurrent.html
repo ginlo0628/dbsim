@@ -1,0 +1,1694 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DeltaSim · 併行規劃</title>
+<style>
+:root{
+  --bg:#eef2f7; --card:#fff; --line:#dfe6ef; --text:#1f2d3d; --muted:#7a8ca0;
+  --accent:#04699F; --accent2:#03567f; --soft:#e6f1f8; --blue:#4D96C1; --green:#55A4A1;
+  --grid:#e9e9e5; --ghost:#b9b9b2; --r:10px;
+}
+*{box-sizing:border-box}
+/* el.hidden must win over the display rules below (flex/grid beat the UA [hidden] rule) */
+[hidden]{display:none!important}
+/* <u> marks a unit next to a number — never an underline */
+u{text-decoration:none;color:inherit;margin-left:2px}
+html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--text);
+  font-family:"Noto Sans TC","Microsoft JhengHei",sans-serif;font-size:15px;line-height:1.6;
+  -webkit-font-smoothing:antialiased;overflow-x:hidden}
+h1,h2,h3{margin:0;font-weight:700;letter-spacing:.2px}
+a{color:var(--blue);text-decoration:none}
+button{font-family:inherit;font-size:14px;cursor:pointer}
+button:disabled{opacity:.45;cursor:default}
+input,select{font-family:inherit;font-size:14px;padding:8px 10px;border:1px solid var(--line);
+  border-radius:8px;background:#fff;color:var(--text);width:100%;min-width:0}
+input:focus,select:focus{outline:2px solid #e8c3bd;outline-offset:-1px;border-color:var(--accent)}
+code{font-family:ui-monospace,Consolas,monospace;font-size:12.5px;background:#f0efed;padding:1px 5px;border-radius:5px}
+
+/* ---------- nav ---------- */
+.nav{position:sticky;top:0;z-index:30;background:#eef2f7f2;border-bottom:1px solid var(--line)}
+.nav-in{max-width:1180px;margin:0 auto;padding:9px 16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.brand{font-weight:800;font-size:16px;margin-right:6px;white-space:nowrap}
+.brand b{color:var(--accent2)}
+.nav a{display:inline-block;padding:4px 10px;border-radius:99px;font-size:13.5px;color:var(--muted);
+  border:1px solid transparent;white-space:nowrap}
+.nav a:hover{color:var(--text);background:#ececea}
+.nav a.on{color:var(--accent2);background:var(--soft);border-color:#ecd2cd;font-weight:600}
+
+/* ---------- layout ---------- */
+.wrap{max-width:1180px;margin:0 auto;padding:0 16px 56px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px}
+.card+.card{margin-top:14px}
+.ch{display:flex;gap:10px;align-items:baseline;justify-content:space-between;flex-wrap:wrap;margin-bottom:10px}
+.ch h2{font-size:16px}
+.sec-t{font-size:13px;color:var(--muted);letter-spacing:1.4px;text-transform:uppercase;margin:26px 0 10px}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+.xs{font-size:12px}
+.hd{padding:20px 0 12px}
+.hd h1{font-size:clamp(21px,5vw,28px)}
+.hd p{margin:7px 0 0;color:#55544f;font-size:14px;max-width:70ch}
+.kv{display:flex;gap:16px;flex-wrap:wrap;margin-top:12px;font-size:13px;color:var(--muted)}
+.kv i{font-style:normal;color:var(--text);font-weight:600;font-variant-numeric:tabular-nums}
+.sep{height:1px;background:var(--line);margin:14px 0}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+
+/* ---------- flash banner ---------- */
+#flash{position:sticky;top:46px;z-index:25;margin:12px 0 0;display:flex;gap:10px;align-items:flex-start;
+  background:#fff;border:1px solid var(--accent);border-left:5px solid var(--accent);border-radius:var(--r);padding:11px 13px}
+#flash.ok{border-color:var(--green);border-left-color:var(--green)}
+#flash .bt{font-weight:700;color:var(--accent2);white-space:nowrap}
+#flash.ok .bt{color:var(--green)}
+#flash .bm{flex:1;min-width:0;font-size:13.5px;word-break:break-word}
+#flash button{border:0;background:none;color:var(--muted);font-size:18px;line-height:1;padding:0 2px}
+
+/* ---------- buttons ---------- */
+.btn{border:1px solid var(--accent);background:var(--accent);color:#fff;border-radius:8px;padding:8px 15px;font-weight:600}
+.btn:hover:not(:disabled){background:var(--accent2);border-color:var(--accent2)}
+.btn.ghost{background:var(--card);color:var(--text);border-color:var(--line);font-weight:500}
+.btn.ghost:hover:not(:disabled){background:#efefed}
+.btn.sm{padding:6px 11px;font-size:13px}
+.spin{display:inline-block;width:11px;height:11px;border:2px solid currentColor;border-top-color:transparent;
+  border-radius:99px;animation:sp .7s linear infinite;margin-right:6px;vertical-align:-1px;opacity:.8}
+@keyframes sp{to{transform:rotate(360deg)}}
+.bar-track{height:4px;background:var(--grid);border-radius:2px;overflow:hidden;flex:1 1 150px;min-width:110px}
+.bar-track i{display:block;height:100%;width:38%;background:var(--accent);border-radius:2px;animation:slide 1.25s ease-in-out infinite}
+@keyframes slide{0%{transform:translateX(-100%)}100%{transform:translateX(300%)}}
+
+/* ---------- tiles ---------- */
+.tiles{display:grid;gap:9px;grid-template-columns:repeat(auto-fit,minmax(min(124px,100%),1fr))}
+.tile{background:#fbfbfa;border:1px solid var(--line);border-radius:8px;padding:10px 11px}
+.tile .lb{font-size:11.5px;color:var(--muted)}
+.tile .vl{font-size:21px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.3;word-break:break-all}
+.tile .vl u{text-decoration:none;font-size:12px;font-weight:500;color:var(--muted);margin-left:2px}
+.tile .nt{font-size:11.5px;color:var(--muted);margin-top:1px}
+.tile.hi{background:var(--soft);border-color:#ecd2cd}
+.tile.hi .vl{color:var(--accent2)}
+.tile.bad .vl{color:var(--accent2)}
+.tile.good .vl{color:var(--green)}
+
+/* ---------- forms ---------- */
+.fg{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(146px,100%),1fr))}
+.fg label{display:block;min-width:0}
+.fg label.wide{grid-column:span 2}
+@media(max-width:560px){.fg label.wide{grid-column:auto}}
+.fg .lb{font-size:12px;color:var(--muted);margin-bottom:3px}
+
+/* ---------- chips ---------- */
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{font-size:12px;background:#f0efed;border:1px solid var(--line);border-radius:99px;padding:2px 9px;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.chip.a{background:var(--soft);border-color:#ecd2cd;color:var(--accent2)}
+.chip.b{background:#eef1f6;border-color:#d4dae5;color:var(--blue)}
+
+/* ---------- identity ---------- */
+.me{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.av{width:38px;height:38px;border-radius:99px;display:grid;place-items:center;flex:0 0 auto;
+  background:var(--soft);border:1px solid #ecd2cd;color:var(--accent2);font-weight:800;font-size:16px}
+.me .who{min-width:0}
+.me .who b{font-size:17px;display:block;line-height:1.3;word-break:break-all}
+.me .who span{font-size:12.5px;color:var(--muted)}
+
+/* ---------- hero verdict ---------- */
+.hero{background:var(--soft);border:1px solid #ecd2cd;border-radius:var(--r);padding:16px}
+.hero .lb{font-size:12.5px;color:var(--accent2);letter-spacing:.6px}
+.hero .big{font-size:clamp(26px,7vw,40px);font-weight:800;line-height:1.15;color:var(--accent2);
+  font-variant-numeric:tabular-nums;word-break:break-word}
+.hero .big u{text-decoration:none;font-size:15px;font-weight:600;margin-left:5px}
+.hero .side{display:flex;gap:20px;flex-wrap:wrap;margin-top:8px}
+.hero .side div{font-size:12.5px;color:#6d5a57}
+.hero .side b{display:block;font-size:18px;color:var(--text);font-variant-numeric:tabular-nums}
+
+/* ---------- planner cards ---------- */
+.pcards{display:grid;gap:11px;grid-template-columns:repeat(auto-fit,minmax(min(248px,100%),1fr))}
+.pcard{border:1px solid var(--line);border-radius:var(--r);background:#fff;padding:13px}
+.pcard.mine{border-color:var(--accent);background:#fffdfd}
+.pcard .ph{display:flex;gap:9px;align-items:center;margin-bottom:9px}
+.pcard .ph .av{width:30px;height:30px;font-size:13px}
+.pcard .ph .nm{flex:1;min-width:0;font-weight:700;font-size:14.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pcard .sl{border-top:1px solid #edece9;padding:7px 0 0;margin-top:7px}
+.scn{display:flex;gap:7px;align-items:baseline;flex-wrap:wrap;font-size:12.5px;padding:3px 0}
+.scn .sn{flex:1 1 90px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text)}
+.sid{font-size:11px;color:var(--muted);background:#f0efed;border-radius:4px;padding:0 5px;white-space:nowrap}
+.scn .mt{color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.pstat{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:2px}
+.pstat b{display:block;font-size:15.5px;color:var(--text);font-variant-numeric:tabular-nums}
+.swatch{width:10px;height:10px;border-radius:3px;display:inline-block;flex:0 0 auto}
+
+/* ---------- charts ---------- */
+.chart{position:relative;width:100%}
+.chart svg{display:block;width:100%;height:auto}
+.scroller{overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch}
+/* the timeline keeps its own pixel width and scrolls inside this box — it must
+   not be squeezed back to 100% by the .chart svg rule above */
+.scroller svg{display:block;width:auto;max-width:none}
+.legend{display:flex;flex-wrap:wrap;gap:5px 14px;margin:0 0 10px;font-size:12px;color:var(--muted)}
+.legend b{display:inline-flex;align-items:center;gap:6px;font-weight:500;color:var(--text)}
+.note{font-size:12px;color:var(--muted);margin-top:11px;border-left:2px solid var(--grid);padding-left:10px}
+#tip{position:fixed;z-index:60;pointer-events:none;background:#1f2d3dee;color:#fff;font-size:12.5px;
+  padding:5px 9px;border-radius:7px;white-space:nowrap;line-height:1.5}
+
+/* ---------- result rows ---------- */
+.prow{border:1px solid var(--line);border-radius:var(--r);padding:12px;background:#fff}
+.prow+.prow{margin-top:9px}
+.prow .pt{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+.prow .pt .nm{font-weight:700;font-size:15px}
+.prow .it{font-size:13px;color:#55544f;margin:6px 0 9px}
+.badge{font-size:11.5px;font-weight:700;border-radius:99px;padding:2px 9px;white-space:nowrap;
+  border:1px solid var(--line);background:#f0efed;color:var(--muted)}
+.badge.ok{background:#eef4ef;border-color:#cfe0d2;color:#436b49}
+.badge.bad{background:var(--soft);border-color:#ecd2cd;color:var(--accent2)}
+.mini{display:flex;gap:13px;flex-wrap:wrap;font-size:11.5px;color:var(--muted)}
+.mini b{display:block;font-size:15px;color:var(--text);font-variant-numeric:tabular-nums}
+.mini b u{text-decoration:none;font-size:11px;font-weight:500;color:var(--muted)}
+
+/* ---------- conclusion ---------- */
+.concl{background:var(--card);border:1px solid var(--line);border-left:3px solid var(--accent);
+  border-radius:var(--r);padding:16px}
+.concl h2{font-size:16px;margin:0 0 9px}
+.concl p{margin:0 0 10px;font-size:14px}
+.concl p:last-child{margin-bottom:0}
+.concl b{color:var(--accent2);font-weight:700;font-variant-numeric:tabular-nums}
+
+.empty{border:1px dashed #c9c9c3;border-radius:8px;background:#fbfbfa;padding:18px 16px;text-align:center;
+  font-size:13.5px;color:var(--muted)}
+.empty b{display:block;font-size:16px;color:var(--text);margin-bottom:5px}
+.empty .row{justify-content:center;margin-top:10px}
+footer{color:var(--muted);font-size:12.5px;padding:20px 0 0;border-top:1px solid var(--line);margin-top:28px}
+@media(max-width:520px){
+  .nav-in{gap:6px;padding:8px 16px}
+  .nav a{padding:3px 8px;font-size:12.5px}
+  .card{padding:13px}
+  .hero{padding:13px}
+}
+</style>
+
+<link rel="stylesheet" href="/static/_theme.css">
+<script src="/static/_theme.js"></script>
+</head>
+<body>
+
+<div class="nav"><div class="nav-in">
+  <div class="brand">Delta<b>Sim</b></div>
+  <a href="/overview">總覽</a>
+  <a href="/workbook">儀表板</a>
+  <a href="/demand">需求轉換</a>
+  <a href="/scenarios">情境模擬</a>
+  <a class="on" aria-current="page" href="/concurrent">併行規劃</a>
+  <a href="/ctp">接單試算</a>
+  <a href="/bench">效能實測</a>
+  <a href="/network">供應網路</a>
+  <a href="/data">資料瀏覽</a>
+  <a href="/arch">技術架構</a>
+</div></div>
+
+<div class="wrap">
+
+  <div id="flash" hidden>
+    <span class="bt" id="ftitle">錯誤</span>
+    <span class="bm" id="fmsg"></span>
+    <button id="fx" title="關閉" aria-label="關閉">&times;</button>
+  </div>
+
+  <div class="hd">
+    <h1>併行規劃 · 多人同時規劃同一份資料</h1>
+    <p>一個問題：好幾個規劃人員能不能同時在同一份資料上做自己的規劃，而不會互相踩到？
+       引擎的答案是可以 —— 每個人的情境都只是疊在同一份正式資料上的一層差異。
+       這一頁把它攤開給你看：你自己開一個情境改幾格，再看所有人各自改了什麼、各自付了多少記憶體。</p>
+    <div class="kv">
+      <span>基準日 <i id="k-today">—</i></span>
+      <span>資料集 <i id="k-preset">—</i></span>
+      <span>正式資料記憶體 <i id="k-mem">—</i></span>
+      <span>目前情境數 <i id="k-scn">—</i></span>
+    </div>
+  </div>
+
+  <div id="nodata" class="card" hidden>
+    <div class="empty">
+      <b>引擎裡還沒有資料</b>
+      請先到 <a href="/overview">總覽</a> 選一個資料規模並按「載入資料」，再回來這一頁。
+      <div class="row"><button class="btn ghost sm" id="btn-recheck">重新檢查</button></div>
+    </div>
+  </div>
+
+<div id="main" hidden>
+
+  <!-- ===================== 一 · 我是誰 / 我的規劃 ===================== -->
+  <div class="sec-t">一 · 我是誰 / 我的規劃</div>
+
+  <div class="card">
+    <div class="ch">
+      <h2>我是誰</h2>
+      <span class="xs muted">名字只存在這台瀏覽器，用來標記你開出來的情境擁有者</span>
+    </div>
+
+    <div id="id-form" hidden>
+      <div class="row">
+        <input id="nick" placeholder="你的名字或代號，例如 陳規劃" maxlength="24" style="flex:1 1 180px" autocomplete="off">
+        <button class="btn" id="btn-nick">設定名字</button>
+        <button class="btn ghost sm" id="btn-nick-cancel" hidden>取消</button>
+      </div>
+      <div class="xs muted" style="margin-top:7px">
+        設定名字之後，你才能開出屬於自己的規劃情境。其他人在他自己的瀏覽器填他的名字，大家改的是同一份正式資料。
+      </div>
+    </div>
+
+    <div id="id-who" hidden>
+      <div class="me">
+        <div class="av" id="me-av">—</div>
+        <div class="who">
+          <b id="me-name">—</b>
+          <span id="me-sub">—</span>
+        </div>
+        <div class="row" style="margin-left:auto">
+          <button class="btn ghost sm" id="btn-rename">改名字</button>
+          <button class="btn ghost sm" id="btn-forget">忘記我</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" id="mine-card">
+    <div class="ch">
+      <h2>我的規劃情境</h2>
+      <span class="xs muted">POST /api/scenario · POST /api/scenario/{sid}/change</span>
+    </div>
+
+    <div id="mine-locked" class="empty" hidden>
+      <b>先在上面填一個名字</b>
+      有了名字，這裡才知道這個情境是誰的。
+    </div>
+
+    <div id="mine-body" hidden>
+      <div class="row">
+        <span class="small muted" style="flex:0 0 auto">我的情境</span>
+        <select id="my-sid" style="flex:1 1 170px;width:auto"></select>
+        <button class="btn ghost sm" id="btn-my-reload">重新讀取</button>
+      </div>
+      <div class="row" style="margin-top:9px">
+        <input id="new-name" placeholder="新情境名稱，例如 N3 產能前移" maxlength="40" style="flex:1 1 170px" autocomplete="off">
+        <button class="btn sm" id="btn-new">開一個我的情境</button>
+      </div>
+      <div class="xs muted" style="margin-top:7px">
+        新情境的母情境固定是 <code>s0</code>（正式資料／Enterprise Data）。它不會複製資料，只會記下你改掉的那幾格。
+      </div>
+
+      <div id="mine-none" class="empty" style="margin-top:12px" hidden>
+        <b>你還沒有自己的情境</b>
+        取個名字按「開一個我的情境」，接著就能在裡面改資料，而且完全不會動到別人看到的數字。
+      </div>
+
+      <div id="mine-detail" hidden>
+        <div class="sep"></div>
+        <div class="tiles" id="mine-tiles"></div>
+        <div class="xs muted" style="margin-top:8px" id="mine-note">—</div>
+
+        <div class="sep"></div>
+        <div class="ch" style="margin-bottom:8px">
+          <h3 style="font-size:15px">在我的情境裡改一格</h3>
+          <span class="xs muted" id="mine-sid-lb">—</span>
+        </div>
+        <div class="fg">
+          <label><div class="lb">資料表</div>
+            <select id="f-table">
+              <option value="Part">Part 料號節點</option>
+              <option value="BOM">BOM 用料結構</option>
+              <option value="Demand">Demand 需求</option>
+              <option value="PartSource">PartSource 供應來源</option>
+            </select>
+          </label>
+          <label class="wide"><div class="lb">資料列鍵值 <span class="xs" id="keyhint"></span></div>
+            <input id="f-key" placeholder="料號@站別" autocomplete="off">
+          </label>
+          <label><div class="lb">欄位</div><select id="f-col"></select></label>
+          <label><div class="lb">新值</div><input id="f-val" placeholder="例如 12" autocomplete="off"></label>
+        </div>
+        <div class="row" style="margin-top:10px">
+          <button class="btn" id="btn-change">送出改動並增量重算</button>
+          <button class="btn ghost sm" id="btn-pick">帶入一個真實料號</button>
+          <span class="xs muted" id="pick-hint" hidden>只有 Part 表的鍵值是「料號@站別」，其他表請填該資料列的 id。</span>
+        </div>
+        <div id="dirty-wrap" style="margin-top:11px" hidden>
+          <div class="xs muted" style="margin-bottom:5px" id="dirty-lb">這次實際重算到的節點</div>
+          <div class="chips" id="dirty-chips"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== 二 · 誰在線上規劃 ===================== -->
+  <div class="sec-t">二 · 誰在線上規劃</div>
+
+  <div class="card">
+    <div class="ch">
+      <h2>目前有誰在規劃</h2>
+      <div class="row">
+        <span class="xs muted">GET /api/planners</span>
+        <button class="btn ghost sm" id="btn-pl">重新讀取</button>
+      </div>
+    </div>
+
+    <div class="row small muted" id="pl-loading" hidden>
+      <span class="spin" style="color:var(--accent)"></span><span>讀取規劃人員清單…</span>
+    </div>
+
+    <div id="pl-err" class="empty" hidden>
+      <b>還讀不到規劃人員清單</b>
+      <span id="pl-err-msg"></span>
+      <div class="row"><button class="btn ghost sm" id="btn-pl-retry">再試一次</button></div>
+    </div>
+
+    <div id="pl-empty" class="empty" hidden>
+      <b>目前沒有人有自己的情境</b>
+      在上面開一個屬於你的情境，這裡就會出現第一張卡片。
+    </div>
+
+    <div id="pl-body" hidden>
+      <div class="hero" style="margin-bottom:12px">
+        <div class="lb">所有人讀的是同一份正式資料</div>
+        <div class="big" id="pl-big">—</div>
+        <div class="side">
+          <div>規劃人員<b id="pl-n">—</b></div>
+          <div>他們的情境數<b id="pl-s">—</b></div>
+          <div>被改掉的格子合計<b id="pl-c">—</b></div>
+          <div>差異合計記憶體<b id="pl-m">—</b></div>
+        </div>
+      </div>
+
+      <div class="pcards" id="pcards"></div>
+
+      <div class="sep"></div>
+      <h3 style="font-size:15px">一個人的成本，只有他改掉的那幾格</h3>
+      <div class="xs muted" style="margin:4px 0 11px">
+        上面那條是真實刻度：正式資料整份放在記憶體裡，所有人的差異加起來在同一條刻度上幾乎看不見。
+        下面那條把差異單獨放大到自己的刻度，才看得出每個人各佔多少。
+      </div>
+      <div class="chart" id="mem-chart"></div>
+      <div class="legend" id="mem-legend" style="margin-top:10px"></div>
+      <p class="note" id="mem-note"></p>
+    </div>
+  </div>
+
+  <!-- ===================== 原理 · parent-wins ===================== -->
+  <div class="sec-t">原理 · 為什麼不會互相踩到</div>
+
+  <div class="card">
+    <div class="ch"><h2>parent-wins 傳遞</h2></div>
+    <p style="margin:0 0 4px;font-size:14px;color:#55544f">
+      每個人的情境只記自己改過的格子。讀到沒改過的格子時，它會往上問母情境 —— 一路問到正式資料。
+    </p>
+    <p style="margin:0 0 12px;font-size:14px;color:#55544f">
+      所以正式資料一變，所有人立刻就看到新的值，不必重新開情境、也不必同步；
+      唯一的例外是他自己已經改掉的那幾格 —— 那幾格是他的，母情境蓋不過去。
+    </p>
+    <div class="chart" id="pw-chart"></div>
+    <p class="note" id="pw-note">
+      反過來說：一個人在自己情境裡改的東西，永遠不會滲出去給別人看到。要讓大家都看到，他必須明確按下「提交到母情境」。
+    </p>
+  </div>
+
+  <!-- ===================== 三 · 併行演練 ===================== -->
+  <div class="sec-t">三 · 併行演練</div>
+
+  <div class="card">
+    <div class="ch">
+      <h2>讓伺服器跑一輪多人同時規劃</h2>
+      <span class="xs muted">POST /api/concurrent/demo</span>
+    </div>
+    <p class="small muted" style="margin:0 0 11px">
+      伺服器會當場開出 N 位規劃人員，每人各自開情境、輪流送出改動，然後逐一檢查：
+      每個人看到的資料是否只有自己改的那幾格不同、正式資料有沒有被動到、全部加起來花了多少時間與記憶體。
+    </p>
+    <div class="fg" style="grid-template-columns:repeat(auto-fit,minmax(min(132px,100%),1fr))">
+      <label><div class="lb">規劃人員數（2–8）</div>
+        <input id="d-planners" type="number" min="2" max="8" step="1" value="4"></label>
+      <label><div class="lb">每人改動筆數（1–6）</div>
+        <input id="d-edits" type="number" min="1" max="6" step="1" value="3"></label>
+      <label><div class="lb">&nbsp;</div>
+        <button class="btn" id="btn-demo" style="width:100%">開始併行演練</button></label>
+    </div>
+    <div class="row small" id="d-status" style="margin-top:12px" hidden>
+      <span id="d-status-t">演練進行中…</span>
+      <span class="bar-track"><i></i></span>
+    </div>
+    <div class="xs muted" style="margin-top:9px">
+      large 資料集的第一次演練需要先跑一次全量基準，可能要數十秒；期間按鈕會鎖住，請不要重新整理。
+    </div>
+    <div id="d-err" class="empty" style="margin-top:12px" hidden>
+      <b>演練還跑不起來</b>
+      <span id="d-err-msg"></span>
+      <div class="row"><button class="btn ghost sm" id="btn-demo-retry">再試一次</button></div>
+    </div>
+  </div>
+
+  <div id="d-result" hidden>
+
+    <div class="card">
+      <div class="ch"><h2>演練結果 · 三個關鍵數字</h2><span class="xs muted" id="d-scale">—</span></div>
+      <div class="hero">
+        <div class="lb" id="d-verdict-lb">正式資料有沒有被動到</div>
+        <div class="big" id="d-verdict">—</div>
+        <div class="side">
+          <div>所有人的差異合計<b id="d-dmem">—</b></div>
+          <div>正式資料<b id="d-bmem">—</b></div>
+          <div>實際重算總時間<b id="d-sum">—</b></div>
+          <div>若每次都全量重算<b id="d-serial">—</b></div>
+        </div>
+      </div>
+      <div class="tiles" style="margin-top:12px" id="d-tiles"></div>
+      <p class="note" id="d-speed">—</p>
+    </div>
+
+    <div class="card">
+      <div class="ch">
+        <h2>時序：他們的改動是交錯進行的</h2>
+        <span class="xs muted" id="d-tl-hint">橫軸是回合，縱軸是人，格子裡是那一筆改動的毫秒數</span>
+      </div>
+      <div class="chart scroller" id="tl-chart"></div>
+      <p class="note" id="tl-note">—</p>
+    </div>
+
+    <div class="card">
+      <div class="ch">
+        <h2>每個人各自的結果</h2>
+        <span class="xs muted">isolated · saw_others 來自伺服器逐格檢查</span>
+      </div>
+      <div id="d-runs"></div>
+    </div>
+
+    <div class="concl" id="d-concl">
+      <h2>結論</h2>
+      <div id="d-concl-body"></div>
+    </div>
+
+  </div>
+
+</div><!-- /main -->
+
+  <footer>
+    DeltaSim PoC · 純原生前端，零外部資源（無 CDN、無網路字型、圖表自繪 SVG）·
+    所有數字來自 <code>/api/*</code>，前端不做任何規劃計算。
+  </footer>
+</div>
+
+<div id="tip" hidden></div>
+
+<script>
+"use strict";
+/* ============================================================
+   DeltaSim / concurrent planning page.
+   Pure native JS + inline SVG. No external resources of any kind.
+   Palette is fixed by CONTRACTS.md section 9; every series that
+   carries a colour is also named in a legend or a row label, so
+   hue is never the only channel.
+   ============================================================ */
+
+const NS = "http://www.w3.org/2000/svg";
+const C = {
+  text:"#1f2d3d", muted:"#7a8ca0", line:"#dfe6ef", grid:"#e9e9e5",
+  accent:"#04699F", accent2:"#03567f", soft:"#e6f1f8", blue:"#4D96C1",
+  green:"#55A4A1", ghost:"#b9b9b2", card:"#ffffff"
+};
+/* muted, same-family fills for up to 8 planners; always paired with a name */
+const OWNER_FILL = ["#04699F","#4D96C1","#55A4A1","#03567f","#73A2E3","#95B3DA","#FE7F82","#668A9F"];
+
+/* ------------------------------------------------------------ helpers */
+const $  = s => document.querySelector(s);
+const el = (t, c) => { const e = document.createElement(t); if (c) e.className = c; return e; };
+const nf = n => (n == null || isNaN(n)) ? "—" : Number(n).toLocaleString("en-US");
+function num(v){ return (v == null || v === "" || isNaN(Number(v))) ? null : Number(v); }
+function fnum(v, d){
+  const n = num(v);
+  return n === null ? "—" : n.toLocaleString("en-US", { maximumFractionDigits: d == null ? 2 : d });
+}
+function fmtMs(v){
+  const n = num(v);
+  if (n === null) return "—";
+  if (n < 1000) return `${n.toFixed(n < 10 ? 2 : 1)}<u>ms</u>`;
+  return `${(n/1000).toFixed(2)}<u>s</u>`;
+}
+/* ms -> a sentence fragment a non-technical reader can read out loud */
+function msWords(v){
+  const n = num(v);
+  if (n === null) return "—";
+  if (n < 1000) return `${n.toFixed(n < 10 ? 1 : 0)} 毫秒`;
+  const s = n / 1000;
+  if (s < 60) return `${s.toFixed(s >= 10 ? 0 : 1)} 秒`;
+  return `${Math.floor(s/60)} 分 ${Math.round(s%60)} 秒`;
+}
+/* compact ms for a chart cell */
+function msCell(v){
+  const n = num(v);
+  if (n === null) return "—";
+  if (n < 10) return n.toFixed(1);
+  if (n < 1000) return String(Math.round(n));
+  return (n/1000).toFixed(1) + "s";
+}
+function initial(name){
+  const s = String(name || "").trim();
+  return s ? s.slice(0, 1) : "？";
+}
+function clip(s, n){
+  s = String(s == null ? "" : s);
+  return s.length > n ? s.slice(0, n - 1) + "…" : s;
+}
+function clear(node){ while (node.firstChild) node.removeChild(node.firstChild); }
+
+/* ------------------------------------------------------------ flash banner */
+let flashTimer = null;
+function flash(msg, kind){
+  $("#ftitle").textContent = kind === "ok" ? "完成" : "錯誤";
+  $("#flash").classList.toggle("ok", kind === "ok");
+  $("#fmsg").textContent = msg;
+  $("#flash").hidden = false;
+  clearTimeout(flashTimer);
+  flashTimer = setTimeout(() => { $("#flash").hidden = true; }, kind === "ok" ? 6000 : 16000);
+}
+$("#fx").onclick = () => { $("#flash").hidden = true; };
+
+/* ------------------------------------------------------------ api */
+async function api(path, opts){
+  let res;
+  try {
+    res = await fetch(path, Object.assign({ headers: { "Content-Type": "application/json" } }, opts || {}));
+  } catch (e) {
+    throw new Error(`連線失敗 ${path} — ${e.message || e}`);
+  }
+  const txt = await res.text();
+  let body = null;
+  if (txt) { try { body = JSON.parse(txt); } catch (_) { body = null; } }
+  if (!res.ok){
+    const d = (body && (body.detail || body.error || body.message)) || (txt ? txt.slice(0, 220) : "");
+    const err = new Error(`${path} 回應 ${res.status} ${res.statusText}`
+      + (d ? " — " + (typeof d === "string" ? d : JSON.stringify(d)) : ""));
+    err.status = res.status;
+    throw err;
+  }
+  if (body === null) throw new Error(`${path} 回傳的不是 JSON`);
+  return body;
+}
+async function busy(btn, label, fn){
+  const old = btn.innerHTML, wasOff = btn.disabled;
+  btn.disabled = true;
+  btn.innerHTML = `<span class="spin"></span>${label}`;
+  try { return await fn(); }
+  catch (e) { flash(e.message || String(e)); return undefined; }
+  finally { btn.innerHTML = old; btn.disabled = wasOff; }
+}
+
+/* ------------------------------------------------------------ localStorage
+   Per-viewer convenience only; every access may throw (private window,
+   blocked site data) so the page must render fine without it. */
+const LS_NICK = "deltasim.concurrent.nick";
+const LS_SID  = "deltasim.concurrent.sid";
+function lsGet(k){ try { return localStorage.getItem(k) || ""; } catch (_) { return ""; } }
+function lsSet(k, v){ try { localStorage.setItem(k, v); } catch (_) {} }
+function lsDel(k){ try { localStorage.removeItem(k); } catch (_) {} }
+
+/* ------------------------------------------------------------ tooltip */
+const tip = $("#tip");
+function moveTip(ev, html){
+  tip.innerHTML = html; tip.hidden = false;
+  const r = tip.getBoundingClientRect();
+  let x = ev.clientX + 13, y = ev.clientY - r.height - 10;
+  if (x + r.width > window.innerWidth - 8) x = window.innerWidth - r.width - 8;
+  if (x < 6) x = 6;
+  if (y < 4) y = ev.clientY + 16;
+  tip.style.left = x + "px"; tip.style.top = y + "px";
+}
+const hideTip = () => { tip.hidden = true; };
+function tipOn(node, html){
+  node.addEventListener("mousemove", ev => moveTip(ev, html));
+  node.addEventListener("mouseleave", hideTip);
+}
+
+/* ------------------------------------------------------------ svg helpers */
+function svg(tag, attrs){
+  const e = document.createElementNS(NS, tag);
+  if (attrs) for (const k in attrs) if (attrs[k] !== null && attrs[k] !== undefined) e.setAttribute(k, attrs[k]);
+  return e;
+}
+function txt(x, y, s, o){
+  o = o || {};
+  const t = svg("text", { x:x, y:y, fill:o.fill || C.muted, "font-size":o.size || 11,
+    "text-anchor":o.anchor || "start", "font-weight":o.weight || 400,
+    "dominant-baseline":o.baseline || "middle" });
+  t.style.fontFamily = "inherit";
+  if (o.tabular) t.style.fontVariantNumeric = "tabular-nums";
+  t.textContent = s;
+  return t;
+}
+/* rough text width for our CJK/latin mix at a given px size */
+function textW(s, size){
+  let w = 0;
+  for (const ch of String(s)) w += (ch.charCodeAt(0) > 0x2e80 ? 1.0 : 0.56) * size;
+  return w;
+}
+function rrect(x, y, w, h, r){
+  r = Math.max(0, Math.min(r, w/2, h/2));
+  return svg("rect", { x:x, y:y, width:Math.max(0, w), height:Math.max(0, h), rx:r, ry:r });
+}
+function mount(container, s){
+  const old = container.querySelector("svg");
+  if (old) old.remove();
+  container.insertBefore(s, container.firstChild);
+}
+
+/* ============================================================
+   state
+   ============================================================ */
+let st       = null;   // last /api/state
+let scens    = [];     // scenario list from /api/state
+let smap     = {};     // sid -> Scen
+let nick     = "";     // my nickname
+let mySid    = "";     // my selected scenario sid
+let mySum    = null;   // my scenario summary
+let planners = [];     // /api/planners
+let demo     = null;   // /api/concurrent/demo
+let baseMemMb = null;
+let fullMs    = null;
+let totalNodes = 0;
+
+/* ============================================================
+   section 1 — identity
+   ============================================================ */
+function renderIdentity(){
+  const has = !!nick;
+  $("#id-form").hidden = has;
+  $("#id-who").hidden  = !has;
+  if (has){
+    $("#me-av").textContent = initial(nick);
+    $("#me-name").textContent = nick;
+    const mine = myScenarios();
+    $("#me-sub").textContent = mine.length
+      ? `名下 ${mine.length} 個規劃情境 · 所有情境都疊在同一份正式資料上`
+      : "還沒有自己的情境 —— 在下面開一個";
+  }
+  $("#mine-locked").hidden = has;
+  $("#mine-body").hidden   = !has;
+}
+function setNick(v){
+  nick = String(v || "").trim().slice(0, 24);
+  if (nick) lsSet(LS_NICK, nick); else lsDel(LS_NICK);
+  renderIdentity();
+}
+$("#btn-nick").onclick = () => {
+  const v = $("#nick").value.trim();
+  if (!v){ flash("請先填一個名字或代號。"); $("#nick").focus(); return; }
+  setNick(v);
+  flash(`好了，${nick}。接下來開一個屬於你的規劃情境。`, "ok");
+  renderMine();
+  renderPlanners();
+};
+$("#nick").addEventListener("keydown", ev => {
+  if (ev.key === "Enter"){ ev.preventDefault(); $("#btn-nick").click(); }
+});
+$("#btn-rename").onclick = () => {
+  $("#nick").value = nick;
+  $("#btn-nick-cancel").hidden = false;
+  $("#id-form").hidden = false;
+  $("#id-who").hidden  = true;
+  $("#nick").focus();
+};
+$("#btn-nick-cancel").onclick = () => {
+  $("#btn-nick-cancel").hidden = true;
+  renderIdentity();
+};
+$("#btn-forget").onclick = () => {
+  lsDel(LS_NICK); lsDel(LS_SID);
+  nick = ""; mySid = ""; mySum = null;
+  $("#nick").value = "";
+  $("#btn-nick-cancel").hidden = true;
+  renderIdentity();
+  renderMine();
+  renderPlanners();
+  flash("已忘記這台瀏覽器上的名字。你開過的情境還在伺服器上，沒有被刪掉。", "ok");
+};
+
+/* scenarios owned by me: the server's own `owner` field is the authority.
+   The remembered sid is only a fallback for a branch the server records no
+   owner for — never for one that plainly belongs to somebody else. */
+function myScenarios(){
+  if (!nick) return [];
+  const out = scens.filter(s => String(s.owner || "") === nick);
+  const kept = mySid ? smap[mySid] : null;
+  if (kept && kept.parent && !String(kept.owner || "") && !out.some(s => s.sid === mySid)) out.push(kept);
+  return out;
+}
+
+/* ============================================================
+   section 1 — my scenario
+   ============================================================ */
+function renderMine(){
+  if (!nick){ $("#mine-detail").hidden = true; $("#mine-none").hidden = true; return; }
+  const mine = myScenarios();
+  const sel = $("#my-sid");
+  const keep = mySid;
+  clear(sel);
+  mine.forEach(s => {
+    const o = el("option");
+    o.value = s.sid;
+    o.textContent = `${s.name || s.sid}（${s.sid}）`;
+    sel.appendChild(o);
+  });
+  if (!mine.length){
+    const o = el("option"); o.value = ""; o.textContent = "（還沒有）"; sel.appendChild(o);
+    mySid = "";
+    sel.value = "";
+    sel.disabled = true;
+    $("#mine-none").hidden = false;
+    $("#mine-detail").hidden = true;
+    renderIdentity();
+    return;
+  }
+  sel.disabled = false;
+  mySid = mine.some(s => s.sid === keep) ? keep : mine[0].sid;
+  sel.value = mySid;
+  lsSet(LS_SID, mySid);
+  $("#mine-none").hidden = true;
+  $("#mine-detail").hidden = false;
+  $("#mine-sid-lb").textContent = `${(smap[mySid] && smap[mySid].name) || mySid}（${mySid}）`;
+  renderIdentity();
+}
+$("#my-sid").onchange = () => {
+  mySid = $("#my-sid").value;
+  lsSet(LS_SID, mySid);
+  $("#mine-sid-lb").textContent = `${(smap[mySid] && smap[mySid].name) || mySid}（${mySid}）`;
+  $("#dirty-wrap").hidden = true;
+  loadMine();
+};
+$("#btn-my-reload").onclick = ev => busy(ev.currentTarget, "讀取中", async () => {
+  await loadState();
+  renderMine();
+  await loadMine();
+});
+
+function renderMineTiles(){
+  const box = $("#mine-tiles");
+  clear(box);
+  const add = (lb, html, nt, cls) => {
+    const d = el("div", "tile" + (cls ? " " + cls : ""));
+    const a = el("div", "lb"); a.textContent = lb;
+    const b = el("div", "vl"); b.innerHTML = html;
+    d.appendChild(a); d.appendChild(b);
+    if (nt){ const c = el("div", "nt"); c.textContent = nt; d.appendChild(c); }
+    box.appendChild(d);
+  };
+  const s = mySum || {};
+  const rc = (s.last_recompute && typeof s.last_recompute === "object") ? s.last_recompute : {};
+  const rec = num(rc.recomputed);
+  const tot = num(rc.total_nodes) || totalNodes;
+  add("我改掉的格子", nf(s.delta_cells), "delta cells", "hi");
+  add("我的情境記憶體", s.mem_kb == null ? "—" : `${fnum(s.mem_kb, 2)}<u>KB</u>`,
+      baseMemMb ? `正式資料 ${fnum(baseMemMb, 1)} MB` : "只存差異，不是副本", "hi");
+  add("上次重算節點數", rec == null ? "—" : `${nf(rec)}<u>個</u>`,
+      (rec != null && tot) ? `全網 ${nf(tot)} 個中的 ${(rec/tot*100).toFixed(rec/tot*100 < 10 ? 2 : 1)}%` : "尚未改動");
+  add("上次重算耗時", fmtMs(rc.ms),
+      (fullMs && num(rc.ms)) ? `全量規劃要 ${msWords(fullMs)}` : "");
+  add("計畫訂單 planned", nf(s.planned));
+  add("其中遲交 late", nf(s.late), s.max_late_days == null ? "" : `最大遲 ${nf(s.max_late_days)} 天`,
+      Number(s.late) > 0 ? "bad" : "");
+
+  const cells = Number(s.delta_cells || 0), kb = num(s.mem_kb);
+  if (!cells){
+    $("#mine-note").textContent = "這個情境目前一格都沒改，讀到的每個數字都直接來自正式資料。";
+  } else {
+    const ratio = (kb && baseMemMb) ? ` 相對正式資料的 ${fnum(baseMemMb, 1)} MB，約 1/${nf(Math.round(baseMemMb * 1024 / kb))}。` : "";
+    $("#mine-note").textContent =
+      `你改了 ${nf(cells)} 格，整個情境只佔 ${fnum(kb, 2)} KB —— 這是差異，不是一份資料副本。${ratio}`;
+  }
+}
+async function loadMine(){
+  if (!mySid){ mySum = null; return; }
+  $("#mine-note").textContent = "讀取中…";
+  try {
+    mySum = await api(`/api/scenario/${encodeURIComponent(mySid)}/summary`);
+    renderMineTiles();
+  } catch (e) {
+    mySum = null;
+    $("#mine-note").textContent = "—";
+    flash(e.message);
+  }
+}
+
+async function createMine(btn){
+  if (!nick){ flash("請先設定名字。"); return; }
+  const name = $("#new-name").value.trim() || `${nick} 的規劃`;
+  const r = await busy(btn, "建立中", () => api("/api/scenario", {
+    method: "POST",
+    body: JSON.stringify({ name: name, parent: "s0", owner: nick })
+  }));
+  if (!r) return;
+  $("#new-name").value = "";
+  if (r.sid){ mySid = r.sid; lsSet(LS_SID, mySid); }
+  flash(`已建立「${name}」（${r.sid || "?"}），擁有者 ${nick}。它疊在正式資料 s0 之上，目前 0 格差異。`, "ok");
+  await loadState();
+  renderMine();
+  await loadMine();
+  await loadPlanners();
+}
+$("#btn-new").onclick = ev => createMine(ev.currentTarget);
+$("#new-name").addEventListener("keydown", ev => {
+  if (ev.key === "Enter"){ ev.preventDefault(); createMine($("#btn-new")); }
+});
+
+/* ---------------- the what-if form ---------------- */
+const COLS = {
+  Part:       ["onhand","safety_stock","lead_time","yield","min_qty","multiple_qty"],
+  BOM:        ["qty_per","option_ratio","scrap","bom_type"],
+  Demand:     ["qty","due_date","priority","demand_type","customer"],
+  PartSource: ["lead_time","yield","priority","source_type","source_site"]
+};
+const COL_LABEL = {
+  onhand:"現有庫存 onhand", safety_stock:"安全庫存 safety_stock", lead_time:"前置時間（天）lead_time",
+  yield:"良率 yield", min_qty:"最小批量 min_qty", multiple_qty:"批量倍數 multiple_qty",
+  qty_per:"單位用量 qty_per", option_ratio:"選配比例（%）option_ratio", scrap:"損耗率 scrap",
+  bom_type:"BOM 型態 bom_type", qty:"數量 qty", due_date:"交期 due_date", priority:"優先序 priority",
+  demand_type:"需求型態 demand_type", customer:"客戶 customer",
+  source_type:"來源型態 source_type", source_site:"來源站別 source_site"
+};
+const NUMCOL = new Set(["onhand","safety_stock","lead_time","yield","min_qty","multiple_qty",
+                        "qty_per","option_ratio","scrap","qty","priority"]);
+const KEYHINT = { Part:"（= 料號@站別）", BOM:"（BOM 資料列 id）",
+                  Demand:"（需求資料列 id）", PartSource:"（來源資料列 id）" };
+
+function fillCols(){
+  const t = $("#f-table").value;
+  const keep = $("#f-col").value;
+  const s = $("#f-col");
+  clear(s);
+  (COLS[t] || []).forEach(c => {
+    const o = el("option"); o.value = c; o.textContent = COL_LABEL[c] || c; s.appendChild(o);
+  });
+  if ([...s.options].some(o => o.value === keep)) s.value = keep;
+  $("#f-key").placeholder = t === "Part" ? "料號@站別" : `${t} 資料列 id`;
+  $("#keyhint").textContent = KEYHINT[t] || "";
+  const isPart = t === "Part";
+  $("#btn-pick").hidden = !isPart;
+  $("#pick-hint").hidden = isPart;
+}
+$("#f-table").onchange = fillCols;
+fillCols();
+
+function parseVal(col, raw){
+  const t = String(raw).trim();
+  if (NUMCOL.has(col)){ const n = Number(t); return isNaN(n) ? t : n; }
+  return t;
+}
+$("#btn-pick").onclick = ev => busy(ev.currentTarget, "挑選中", async () => {
+  const rows = await api("/api/parts?q=TM32&limit=40");
+  const list = Array.isArray(rows) ? rows.filter(r => r && r.id) : [];
+  if (!list.length){ flash("讀不到任何料號，請確認資料已載入。"); return; }
+  const hit = list[Math.floor(Math.random() * list.length)];
+  $("#f-table").value = "Part"; fillCols();
+  $("#f-key").value = hit.id;
+  if (!$("#f-col").value) $("#f-col").value = "lead_time";
+  const cur = $("#f-col").value;
+  if (cur === "lead_time" && num(hit.lead_time) !== null){
+    $("#f-val").value = String(Math.max(1, Math.round(Number(hit.lead_time) * 1.5)));
+  } else if (cur === "onhand" && num(hit.onhand) !== null){
+    $("#f-val").value = String(Math.round(Number(hit.onhand) + 500));
+  }
+  flash(`已帶入 ${hit.id}（${hit.type || "—"}，產品族 ${hit.family || "—"}）。改個數字再按送出。`, "ok");
+});
+
+function renderDirty(nodes, recomputed){
+  const w = $("#dirty-wrap"), box = $("#dirty-chips");
+  clear(box);
+  const list = Array.isArray(nodes) ? nodes : [];
+  if (!list.length){ w.hidden = true; return; }
+  const rec = num(recomputed);
+  $("#dirty-lb").textContent = (rec !== null && rec > list.length)
+    ? `這次實際重算到的節點（共 ${nf(rec)} 個，以下列出前 ${list.length} 個）`
+    : "這次實際重算到的節點";
+  list.slice(0, 40).forEach(n => {
+    const c = el("span", "chip a"); c.textContent = n; box.appendChild(c);
+  });
+  if (list.length > 40){
+    const c = el("span", "chip"); c.textContent = `…另有 ${nf(list.length - 40)} 個`; box.appendChild(c);
+  }
+  w.hidden = false;
+}
+async function submitChange(btn){
+  if (!mySid){ flash("請先開一個屬於你的情境。"); return; }
+  const table = $("#f-table").value, key = $("#f-key").value.trim(),
+        col = $("#f-col").value, raw = $("#f-val").value;
+  if (!key){ flash("請先填資料列鍵值（Part 用「料號@站別」，可按「帶入一個真實料號」）。"); $("#f-key").focus(); return; }
+  if (String(raw).trim() === ""){ flash("請填新值。"); $("#f-val").focus(); return; }
+  const at = mySid;
+  const r = await busy(btn, "增量重算中", () => api(`/api/scenario/${encodeURIComponent(at)}/change`,
+    { method: "POST", body: JSON.stringify({ table, key, col, value: parseVal(col, raw) }) }));
+  if (!r) return;
+  if (r.summary && typeof r.summary === "object"){
+    mySum = Object.assign({}, r.summary);
+    if (!mySum.last_recompute) mySum.last_recompute = { recomputed: r.recomputed, ms: r.ms, total_nodes: r.total_nodes };
+  } else {
+    await loadMine();
+  }
+  renderMineTiles();
+  renderDirty(r.dirty, r.recomputed);
+  flash(`改動已進你自己的情境：重算 ${nf(r.recomputed)} 個節點、${fnum(r.ms, 1)} ms。`
+      + "別人看到的數字完全沒有變。", "ok");
+  await loadState();
+  renderMine();
+  await loadPlanners();
+}
+$("#btn-change").onclick = ev => submitChange(ev.currentTarget);
+["#f-key", "#f-val"].forEach(s => $(s).addEventListener("keydown", ev => {
+  if (ev.key === "Enter"){ ev.preventDefault(); submitChange($("#btn-change")); }
+}));
+
+/* ============================================================
+   section 2 — who is planning
+   ============================================================ */
+function plannerRows(){
+  // normalise /api/planners into a stable shape
+  return (Array.isArray(planners) ? planners : []).map(p => {
+    const list = Array.isArray(p.scenarios) ? p.scenarios : [];
+    const cells = num(p.delta_cells) != null ? Number(p.delta_cells)
+      : list.reduce((a, s) => a + (Number(s.delta_cells) || 0), 0);
+    const kb = num(p.mem_kb) != null ? Number(p.mem_kb)
+      : list.reduce((a, s) => a + (Number(s.mem_kb) || 0), 0);
+    // newest recompute across this planner's scenarios
+    let best = null;
+    list.forEach(s => {
+      const rc = s.last_recompute;
+      if (rc && typeof rc === "object" && (num(rc.ms) !== null || num(rc.recomputed) !== null)){
+        if (!best || (num(rc.ms) || 0) > (num(best.ms) || 0)) best = rc;
+      }
+    });
+    return { owner: String(p.owner || "（未具名）"), scenarios: list, cells: cells, kb: kb, rc: best };
+  });
+}
+function renderPlanners(){
+  const rows = plannerRows();
+  $("#pl-empty").hidden = rows.length > 0;
+  $("#pl-body").hidden  = rows.length === 0;
+  if (!rows.length) return;
+
+  const totCells = rows.reduce((a, r) => a + r.cells, 0);
+  const totKb    = rows.reduce((a, r) => a + r.kb, 0);
+  const totScn   = rows.reduce((a, r) => a + r.scenarios.length, 0);
+
+  $("#pl-big").innerHTML = baseMemMb
+    ? `${rows.length} 個人 · 1 份資料 <u>${fnum(baseMemMb, 1)} MB</u>`
+    : `${rows.length} 個人 · 1 份資料`;
+  $("#pl-n").textContent = `${nf(rows.length)} 人`;
+  $("#pl-s").textContent = `${nf(totScn)} 個`;
+  $("#pl-c").textContent = `${nf(totCells)} 格`;
+  $("#pl-m").innerHTML   = `${fnum(totKb, 2)}<u>KB</u>`;
+
+  const box = $("#pcards");
+  clear(box);
+  rows.forEach((r, i) => {
+    const card = el("div", "pcard" + (r.owner === nick ? " mine" : ""));
+    const h = el("div", "ph");
+    const av = el("div", "av"); av.textContent = initial(r.owner);
+    av.style.background = "#fff";
+    av.style.borderColor = OWNER_FILL[i % OWNER_FILL.length];
+    av.style.color = OWNER_FILL[i % OWNER_FILL.length];
+    const nm = el("div", "nm"); nm.textContent = r.owner;
+    h.appendChild(av); h.appendChild(nm);
+    if (r.owner === nick){ const c = el("span", "chip a"); c.textContent = "就是你"; h.appendChild(c); }
+    card.appendChild(h);
+
+    const stat = el("div", "pstat");
+    const addStat = (lb, html) => {
+      const d = el("div");
+      const b = el("b"); b.innerHTML = html;
+      d.appendChild(b);
+      d.appendChild(document.createTextNode(lb));
+      stat.appendChild(d);
+    };
+    addStat("改掉的格子", nf(r.cells));
+    addStat("差異記憶體", `${fnum(r.kb, 2)}<u>KB</u>`);
+    addStat("上次重算", r.rc ? `${nf(num(r.rc.recomputed))}<u>個</u>` : "—");
+    addStat("耗時", r.rc ? fmtMs(r.rc.ms) : "—");
+    card.appendChild(stat);
+
+    const sl = el("div", "sl");
+    if (!r.scenarios.length){
+      const d = el("div", "xs muted"); d.textContent = "目前沒有情境。";
+      sl.appendChild(d);
+    } else {
+      r.scenarios.forEach(s => {
+        const row = el("div", "scn");
+        const n = el("span", "sn"); n.textContent = s.name || s.sid;
+        const id = el("span", "sid"); id.textContent = s.sid;
+        const mt = el("span", "mt");
+        mt.textContent = `${nf(s.delta_cells || 0)} 格 · ${fnum(s.mem_kb, 2)} KB`;
+        row.appendChild(n); row.appendChild(id); row.appendChild(mt);
+        sl.appendChild(row);
+      });
+    }
+    card.appendChild(sl);
+    box.appendChild(card);
+  });
+
+  drawMem(rows, totKb);
+  const ratio = (baseMemMb && totKb > 0) ? Math.round(baseMemMb * 1024 / totKb) : null;
+  $("#mem-note").textContent = baseMemMb
+    ? `正式資料 ${fnum(baseMemMb, 1)} MB 只有一份，${rows.length} 個人全都讀它。`
+      + `他們的差異加起來 ${fnum(totKb, 2)} KB`
+      + (ratio ? `，約等於正式資料的 1/${nf(ratio)}` : "")
+      + `。再多開十個人，多出來的也只是他們各自改掉的那幾格。`
+    : `${rows.length} 個人的差異加起來 ${fnum(totKb, 2)} KB，每個人只付自己改掉的那幾格。`;
+}
+
+/* stacked bars: true scale (base vs all deltas) + deltas at their own scale */
+function drawMem(rows, totKb){
+  const wrap = $("#mem-chart");
+  const W = Math.max(280, Math.round(wrap.clientWidth || 640));
+  const narrow = W < 520;
+  const FS = narrow ? 11 : 12;
+  const BH = narrow ? 22 : 26;
+  const padL = 2, padR = 2;
+  const plotW = Math.max(60, W - padL - padR);
+  const y1 = 22, y2 = y1 + BH + (narrow ? 52 : 50);
+  const H = y2 + BH + 26;
+  const baseKb = baseMemMb ? baseMemMb * 1024 : 0;
+
+  const s = svg("svg", { viewBox:`0 0 ${W} ${H}`, role:"img",
+    "aria-label":"正式資料記憶體與所有規劃人員差異記憶體的堆疊長條比較" });
+  s.style.fontFamily = "inherit";
+
+  /* a stacked bar needs rounded ends but square joints -> clip the segments */
+  const defs = svg("defs");
+  const clipFor = (id, y) => {
+    const cp = svg("clipPath", { id:id });
+    cp.appendChild(rrect(padL, y, plotW, BH, 4));
+    defs.appendChild(cp);
+    const g = svg("g", { "clip-path":`url(#${id})` });
+    return g;
+  };
+  s.appendChild(defs);
+
+  /* ---- bar 1: true scale ---- */
+  s.appendChild(txt(padL, 10, narrow ? "真實刻度" : "同一條刻度：正式資料 ＋ 所有人的差異",
+    { size:FS, fill:C.text, weight:600 }));
+  const tot1 = baseKb + totKb;
+  if (baseKb > 0 && tot1 > 0){
+    const g1 = clipFor("mem-clip-true", y1);
+    const wBase = plotW * (baseKb / tot1);
+    const wDelta = Math.max(1.5, plotW - wBase);
+    const b1 = svg("rect", { x:padL, y:y1, width:Math.max(2, wBase), height:BH, fill:C.blue });
+    g1.appendChild(b1);
+    tipOn(b1, `<b>正式資料（base）</b><br>${fnum(baseMemMb, 2)} MB`);
+    const b2 = svg("rect", { x:padL + wBase, y:y1, width:wDelta, height:BH, fill:C.accent });
+    g1.appendChild(b2);
+    tipOn(b2, `<b>所有人的差異合計</b><br>${fnum(totKb, 2)} KB`);
+    s.appendChild(g1);
+    // label inside the base segment when it fits, otherwise above it
+    const l1 = `正式資料 ${fnum(baseMemMb, 1)} MB`;
+    if (textW(l1, FS) + 16 < wBase){
+      s.appendChild(txt(padL + 9, y1 + BH/2, l1, { size:FS, fill:"#fff", weight:600 }));
+    } else {
+      s.appendChild(txt(padL, y1 - 2, l1, { size:FS, fill:C.text, weight:600, baseline:"auto" }));
+    }
+    // leader from the sliver down to its own label
+    const lx = Math.min(W - padR - 1, padL + wBase + wDelta / 2);
+    s.appendChild(svg("line", { x1:lx, y1:y1 + BH, x2:lx, y2:y1 + BH + 12, stroke:C.accent, "stroke-width":1 }));
+    const l2 = `所有人的差異合計 ${fnum(totKb, 2)} KB`;
+    const l2w = textW(l2, FS);
+    const l2x = Math.max(padL, Math.min(W - padR - l2w, lx - l2w));
+    s.appendChild(txt(l2x, y1 + BH + 20, l2, { size:FS, fill:C.accent2, weight:600 }));
+    const tail = "（細到幾乎看不見）";
+    const tw = textW(tail, FS - 0.5);
+    if (l2x + l2w + 4 + tw <= W - padR){
+      s.appendChild(txt(l2x + l2w + 4, y1 + BH + 20, tail, { size:FS - 0.5, fill:C.muted }));
+    }
+  } else {
+    const b = rrect(padL, y1, plotW, BH, 4);
+    b.setAttribute("fill", "#f0efed");
+    s.appendChild(b);
+    s.appendChild(txt(padL + plotW/2, y1 + BH/2, "尚未取得正式資料的記憶體用量",
+      { size:FS, anchor:"middle" }));
+  }
+
+  /* ---- bar 2: deltas only, own scale, stacked per planner ---- */
+  s.appendChild(txt(padL, y2 - 12, `把差異放大到自己的刻度：合計 ${fnum(totKb, 2)} KB`,
+    { size:FS, fill:C.text, weight:600 }));
+  if (totKb > 0){
+    const g2 = clipFor("mem-clip-delta", y2);
+    let x = padL;
+    rows.forEach((r, i) => {
+      const w = plotW * (r.kb / totKb);
+      const seg = svg("rect", { x:x, y:y2, width:Math.max(0.8, w), height:BH,
+        fill:OWNER_FILL[i % OWNER_FILL.length] });
+      g2.appendChild(seg);
+      tipOn(seg, `<b>${r.owner}</b><br>${fnum(r.kb, 2)} KB · ${nf(r.cells)} 格`
+        + `<br>佔所有差異的 ${(r.kb / totKb * 100).toFixed(1)}%`);
+      // 1px surface gap so neighbouring segments stay readable
+      if (i < rows.length - 1 && w > 2){
+        g2.appendChild(svg("rect", { x:x + w - 0.5, y:y2, width:1, height:BH, fill:"#fff" }));
+      }
+      const lab = clip(r.owner, 5);
+      if (textW(lab, FS - 0.5) + 12 < w){
+        g2.appendChild(txt(x + w/2, y2 + BH/2, lab,
+          { size:FS - 0.5, fill:"#fff", weight:600, anchor:"middle" }));
+      }
+      x += w;
+    });
+    s.appendChild(g2);
+    s.appendChild(txt(padL, y2 + BH + 14, "每一段是一個人改掉的格子所佔的記憶體，名字見下方圖例",
+      { size:FS - 0.5 }));
+  } else {
+    const b = rrect(padL, y2, plotW, BH, 4);
+    b.setAttribute("fill", "#f0efed");
+    s.appendChild(b);
+    s.appendChild(txt(padL + plotW/2, y2 + BH/2, "目前還沒有任何差異", { size:FS, anchor:"middle" }));
+  }
+
+  mount(wrap, s);
+
+  const lg = $("#mem-legend");
+  clear(lg);
+  const addLg = (color, label) => {
+    const b = el("b");
+    const sw = el("i", "swatch"); sw.style.background = color;
+    b.appendChild(sw);
+    b.appendChild(document.createTextNode(label));
+    lg.appendChild(b);
+  };
+  addLg(C.blue, baseMemMb == null ? "正式資料 base（記憶體未知）" : `正式資料 base ${fnum(baseMemMb, 1)} MB`);
+  rows.forEach((r, i) => addLg(OWNER_FILL[i % OWNER_FILL.length], `${r.owner} ${fnum(r.kb, 2)} KB`));
+}
+
+async function loadPlanners(btn){
+  const run = async () => {
+    $("#pl-err").hidden = true;
+    $("#pl-loading").hidden = false;
+    try {
+      const r = await api("/api/planners");
+      planners = Array.isArray(r) ? r : (Array.isArray(r && r.planners) ? r.planners : []);
+      renderPlanners();
+    } catch (e) {
+      planners = [];
+      $("#pl-body").hidden = true;
+      $("#pl-empty").hidden = true;
+      $("#pl-err").hidden = false;
+      $("#pl-err-msg").textContent = (e.status === 404)
+        ? "伺服器還沒有 /api/planners 這個端點（回應 404）。後端補上之後按一下「再試一次」就會出現。"
+        : (e.message || String(e));
+    } finally {
+      $("#pl-loading").hidden = true;
+    }
+  };
+  if (btn) await busy(btn, "讀取中", run); else await run();
+}
+$("#btn-pl").onclick = ev => loadPlanners(ev.currentTarget);
+$("#btn-pl-retry").onclick = ev => loadPlanners(ev.currentTarget);
+
+/* ============================================================
+   parent-wins diagram
+   ============================================================ */
+function drawPropagation(){
+  const wrap = $("#pw-chart");
+  const W = Math.max(280, Math.round(wrap.clientWidth || 640));
+  const narrow = W < 560;
+  const FS = narrow ? 10.5 : 12;
+  const kids = narrow ? 2 : 3;
+  const KID_NAMES = ["A 的情境", "B 的情境", "C 的情境"];
+  const padX = 2;
+  const baseY = 24, baseH = narrow ? 44 : 48;
+  const gap = narrow ? 54 : 58;
+  const kidY = baseY + baseH + gap, kidH = narrow ? 50 : 54;
+  const H = kidY + kidH + (narrow ? 40 : 36);
+  const innerW = W - padX * 2;
+  const kidGap = narrow ? 10 : 16;
+  const kidW = (innerW - kidGap * (kids - 1)) / kids;
+
+  const s = svg("svg", { viewBox:`0 0 ${W} ${H}`, role:"img",
+    "aria-label":"parent-wins 傳遞示意圖：子情境讀不到的格子往上拿正式資料的值，自己改過的格子保留自己的值" });
+  s.style.fontFamily = "inherit";
+
+  /* base box with three cells */
+  s.appendChild(txt(padX, 10, "正式資料 s0（Enterprise Data）· 只有一份",
+    { size:FS, fill:C.text, weight:600 }));
+  const bb = rrect(padX, baseY, innerW, baseH, 8);
+  bb.setAttribute("fill", "#eef1f6"); bb.setAttribute("stroke", "#d4dae5");
+  s.appendChild(bb);
+  const cellN = 3;
+  const cellPad = narrow ? 7 : 10;
+  const cellW = (innerW - cellPad * (cellN + 1)) / cellN;
+  const cellH = baseH - cellPad * 2;
+  const CELL_LAB = ["前置時間 70", "安全庫存 500", "良率 0.98"];
+  const cellX = i => padX + cellPad + i * (cellW + cellPad);
+  for (let i = 0; i < cellN; i++){
+    const c = rrect(cellX(i), baseY + cellPad, cellW, cellH, 5);
+    c.setAttribute("fill", "#fff"); c.setAttribute("stroke", "#d4dae5");
+    s.appendChild(c);
+    s.appendChild(txt(cellX(i) + cellW/2, baseY + baseH/2, clip(CELL_LAB[i], narrow ? 7 : 10),
+      { size:FS - 0.5, fill:C.blue, anchor:"middle" }));
+  }
+
+  /* child boxes */
+  for (let k = 0; k < kids; k++){
+    const x = padX + k * (kidW + kidGap);
+    const kb = rrect(x, kidY, kidW, kidH, 8);
+    kb.setAttribute("fill", "#fff");
+    kb.setAttribute("stroke", OWNER_FILL[k % OWNER_FILL.length]);
+    s.appendChild(kb);
+    s.appendChild(txt(x + 8, kidY + 14, clip(KID_NAMES[k], 8),
+      { size:FS, fill:OWNER_FILL[k % OWNER_FILL.length], weight:700 }));
+    // each child overrides exactly one cell
+    const own = rrect(x + 8, kidY + 24, Math.max(40, kidW - 16), kidH - 32, 5);
+    own.setAttribute("fill", C.soft); own.setAttribute("stroke", "#ecd2cd");
+    s.appendChild(own);
+    const ownLab = ["前置時間 90", "安全庫存 800", "良率 0.95"][k % 3];
+    s.appendChild(txt(x + kidW/2, kidY + 24 + (kidH - 32)/2, clip(ownLab, narrow ? 8 : 11),
+      { size:FS - 0.5, fill:C.accent2, anchor:"middle", weight:600 }));
+
+    // read-through arrow: child -> base (it asks upward for everything else)
+    const ax = x + kidW/2;
+    s.appendChild(svg("path", { d:`M${ax},${kidY - 4} L${ax},${baseY + baseH + 8}`,
+      stroke:C.ghost, "stroke-width":1.4, fill:"none" }));
+    s.appendChild(svg("path", { d:`M${ax - 4},${baseY + baseH + 12} L${ax},${baseY + baseH + 4} L${ax + 4},${baseY + baseH + 12}`,
+      fill:"none", stroke:C.ghost, "stroke-width":1.4 }));
+  }
+  const midY = baseY + baseH + gap/2 + 2;
+  const note = "其他格子讀不到 → 往上拿正式資料的值";
+  const nw = textW(note, FS - 0.5);
+  const nx = Math.max(padX, Math.min(W - padX - nw, padX + innerW/2 - nw/2));
+  // a card-coloured plate so the label clears the read-through arrows behind it
+  s.appendChild(svg("rect", { x:nx - 5, y:midY - 9, width:nw + 10, height:18,
+    rx:4, ry:4, fill:C.card }));
+  s.appendChild(txt(nx, midY, note, { size:FS - 0.5, fill:C.text }));
+
+  s.appendChild(txt(padX, H - 10, "淺紅色 = 這個人自己改過的格子：母情境再怎麼變，都蓋不掉它",
+    { size:FS - 0.5, fill:C.accent2 }));
+
+  mount(wrap, s);
+}
+
+/* ============================================================
+   section 3 — concurrent demo
+   ============================================================ */
+function demoBusy(on, label){
+  $("#btn-demo").disabled = on;
+  $("#d-planners").disabled = on;
+  $("#d-edits").disabled = on;
+  $("#d-status").hidden = !on;
+  if (on) $("#d-status-t").textContent = label || "演練進行中…";
+  $("#btn-demo").textContent = on ? "演練進行中…" : "開始併行演練";
+}
+async function runDemo(){
+  if ($("#btn-demo").disabled) return;
+  $("#d-err").hidden = true;
+  let p = parseInt($("#d-planners").value, 10); if (!isFinite(p)) p = 4;
+  p = Math.min(8, Math.max(2, p)); $("#d-planners").value = p;
+  let e = parseInt($("#d-edits").value, 10); if (!isFinite(e)) e = 3;
+  e = Math.min(6, Math.max(1, e)); $("#d-edits").value = e;
+
+  const t0 = Date.now();
+  demoBusy(true, `演練進行中…（${p} 人 × 每人 ${e} 筆）已經過 0 秒`);
+  const timer = setInterval(() => {
+    $("#d-status-t").textContent =
+      `演練進行中…（${p} 人 × 每人 ${e} 筆）已經過 ${Math.round((Date.now() - t0) / 1000)} 秒`;
+  }, 500);
+  try {
+    const r = await api("/api/concurrent/demo", {
+      method: "POST", body: JSON.stringify({ planners: p, edits: e })
+    });
+    if (!r || !Array.isArray(r.runs) || !r.runs.length){
+      throw new Error("回傳內容不完整：缺少 runs。");
+    }
+    demo = r;
+    $("#d-result").hidden = false;
+    renderDemo();
+    $("#d-result").scrollIntoView({ behavior:"smooth", block:"start" });
+  } catch (err) {
+    $("#d-err").hidden = false;
+    $("#d-err-msg").textContent = (err.status === 404)
+      ? "伺服器還沒有 /api/concurrent/demo 這個端點（回應 404）。後端補上之後按「再試一次」。"
+      : (err.message || String(err)) + "　請確認後端已啟動（python -m uvicorn app:app --port 8020）。";
+  } finally {
+    clearInterval(timer);
+    demoBusy(false);
+  }
+}
+$("#btn-demo").onclick = runDemo;
+$("#btn-demo-retry").onclick = runDemo;
+["#d-planners", "#d-edits"].forEach(s => $(s).addEventListener("keydown", ev => {
+  if (ev.key === "Enter"){ ev.preventDefault(); runDemo(); }
+}));
+
+/* owner -> stable index, for colour + timeline row order */
+function ownerOrder(d){
+  const order = [];
+  (d.runs || []).forEach(r => { const o = String(r.owner || "—"); if (order.indexOf(o) < 0) order.push(o); });
+  (d.rounds || []).forEach(r => { const o = String(r.owner || "—"); if (order.indexOf(o) < 0) order.push(o); });
+  return order;
+}
+function isoVerdict(run){
+  const saw = num(run.saw_others);
+  if (run.isolated === true){
+    return { cls:"ok", text:"隔離成立",
+      note:`除了自己改的格子，讀到的每一格都與正式資料一致${saw === 0 ? "（saw_others 0）" : ""}。` };
+  }
+  if (run.isolated === false){
+    return { cls:"bad", text:"隔離失敗",
+      note:`看到了別人的 ${nf(saw == null ? 0 : saw)} 格改動 —— 這本來不應該發生。` };
+  }
+  return { cls:"", text:"未檢查", note:"伺服器沒有回報 isolated 欄位。" };
+}
+
+function renderDemo(){
+  const d = demo;
+  if (!d) return;
+  const base = d.base || {};
+  const runs = Array.isArray(d.runs) ? d.runs : [];
+  const order = ownerOrder(d);
+  const bmem = num(d.base_mem_mb) != null ? Number(d.base_mem_mb) : baseMemMb;
+  const dmem = num(d.total_delta_mem_kb);
+  const sum  = num(d.sum_incr_ms);
+  const ser  = num(d.full_if_serial_ms);
+  const wall = num(d.wall_ms);
+  const editsTotal = runs.reduce((a, r) => a + (Array.isArray(r.edits) ? r.edits.length : 0), 0);
+
+  $("#d-scale").textContent = `${nf(runs.length)} 位規劃人員 · 共 ${nf(editsTotal)} 筆改動`
+    + (base.nodes ? ` · 全網 ${nf(base.nodes)} 個節點` : "");
+
+  /* ---- headline verdict ---- */
+  if (d.base_unchanged === true){
+    $("#d-verdict-lb").textContent = "每個人都改完之後，正式資料的狀態";
+    $("#d-verdict").innerHTML = `正式資料 <u>一個字都沒變</u>`;
+  } else if (d.base_unchanged === false){
+    $("#d-verdict-lb").textContent = "警告";
+    $("#d-verdict").innerHTML = `正式資料被動到了`;
+  } else {
+    $("#d-verdict-lb").textContent = "正式資料的狀態";
+    $("#d-verdict").textContent = "伺服器沒有回報 base_unchanged";
+  }
+  $("#d-dmem").innerHTML = dmem == null ? "—" : `${fnum(dmem, 2)}<u>KB</u>`;
+  $("#d-bmem").innerHTML = bmem == null ? "—" : `${fnum(bmem, 1)}<u>MB</u>`;
+  $("#d-sum").innerHTML  = fmtMs(sum);
+  $("#d-serial").innerHTML = fmtMs(ser);
+
+  /* ---- tiles ---- */
+  const tiles = $("#d-tiles");
+  clear(tiles);
+  const addTile = (lb, html, nt, cls) => {
+    const t = el("div", "tile" + (cls ? " " + cls : ""));
+    const a = el("div", "lb"); a.textContent = lb;
+    const b = el("div", "vl"); b.innerHTML = html;
+    t.appendChild(a); t.appendChild(b);
+    if (nt){ const c = el("div", "nt"); c.textContent = nt; t.appendChild(c); }
+    tiles.appendChild(t);
+  };
+  const isoAll = runs.length && runs.every(r => r.isolated === true);
+  const isoBad = runs.filter(r => r.isolated === false).length;
+  addTile("隔離檢查", isoAll ? `${nf(runs.length)}<u>／${nf(runs.length)} 通過</u>`
+          : `${nf(runs.length - isoBad)}<u>／${nf(runs.length)} 通過</u>`,
+          isoAll ? "沒有人看到別人的改動" : `${nf(isoBad)} 人看到別人的改動`,
+          isoAll ? "good" : "bad");
+  addTile("差異佔正式資料", (dmem != null && bmem) ? `1／${nf(Math.round(bmem * 1024 / Math.max(dmem, 1e-9)))}` : "—",
+          (dmem != null && bmem) ? `${fnum(dmem, 2)} KB ÷ ${fnum(bmem, 1)} MB` : "", "hi");
+  addTile("比每次全量重算快", (sum != null && ser != null && sum > 0) ? `${fnum(ser / sum, ser/sum >= 10 ? 0 : 1)}<u>×</u>` : "—",
+          (sum != null && ser != null) ? `${msWords(sum)} vs ${msWords(ser)}` : "", "hi");
+  addTile("整場演練實際耗時", fmtMs(wall), "包含開情境、送改動、逐格檢查");
+  addTile("基準全量規劃", fmtMs(base.full_ms), base.nodes ? `${nf(base.nodes)} 個節點` : "");
+  addTile("基準計畫訂單", nf(base.planned), base.late != null ? `其中遲交 ${nf(base.late)}` : "");
+
+  if (sum != null && ser != null && sum > 0){
+    const x = ser / sum;
+    $("#d-speed").textContent =
+      `這 ${nf(editsTotal)} 筆改動，引擎只重算被影響的節點，合計花 ${msWords(sum)}；`
+      + `若每一筆都把整張網路重算一次，要 ${msWords(ser)} —— 差 ${fnum(x, x >= 10 ? 0 : 1)} 倍。`
+      + `對規劃人員的意思是：改完立刻看到結果，不是送出之後去泡杯咖啡。`;
+  } else {
+    $("#d-speed").textContent = "伺服器沒有回報 sum_incr_ms／full_if_serial_ms，無法換算倍數。";
+  }
+
+  drawTimeline(d, order);
+  renderRuns(runs, order);
+  renderConclusion(d, order, bmem, dmem, sum, ser, editsTotal);
+}
+
+/* ---- timeline: planner x round, every cell labelled with its ms ---- */
+function drawTimeline(d, order){
+  const wrap = $("#tl-chart");
+  const rounds = Array.isArray(d.rounds) ? d.rounds : [];
+  clear(wrap);
+  if (!rounds.length){
+    const e = el("div", "empty"); e.textContent = "伺服器沒有回報 rounds 時序資料。";
+    wrap.appendChild(e);
+    $("#tl-note").textContent = "—";
+    return;
+  }
+  const cols = [];
+  rounds.forEach(r => { const v = num(r.round); const k = v == null ? 0 : v; if (cols.indexOf(k) < 0) cols.push(k); });
+  cols.sort((a, b) => a - b);
+  const rows = order.length ? order : [...new Set(rounds.map(r => String(r.owner || "—")))];
+
+  const avail = Math.max(280, Math.round(wrap.clientWidth || 640));
+  const narrow = avail < 520;
+  const FS = narrow ? 10 : 11;
+  const labW = narrow ? 58 : 76;
+  const cellH = narrow ? 26 : 30, rowGap = 5;
+  const minCol = narrow ? 36 : 44;
+  const colW = Math.max(minCol, (avail - labW - 6) / cols.length);
+  const W = Math.round(labW + colW * cols.length + 6);
+  const headH = 20;
+  const H = headH + rows.length * (cellH + rowGap) + 22;
+
+  const maxMs = Math.max(...rounds.map(r => num(r.ms) || 0), 0.001);
+  const s = svg("svg", { viewBox:`0 0 ${W} ${H}`, width:W, height:H, role:"img",
+    "aria-label":"併行演練時序圖：每一列是一位規劃人員，每一欄是一個回合，格子裡是該筆改動的毫秒數" });
+  s.style.fontFamily = "inherit";
+  // pin the pixel size so the scroller, not the page, takes the overflow
+  s.style.width = W + "px";
+  s.style.height = H + "px";
+
+  // column headers
+  cols.forEach((c, i) => {
+    s.appendChild(txt(labW + i * colW + colW/2, 10, `第 ${c} 回`, { size:FS, anchor:"middle" }));
+  });
+  // rows
+  rows.forEach((owner, ri) => {
+    const y = headH + ri * (cellH + rowGap);
+    const fill = OWNER_FILL[ri % OWNER_FILL.length];
+    s.appendChild(txt(labW - 8, y + cellH/2, clip(owner, narrow ? 5 : 7),
+      { size:FS, anchor:"end", fill:C.text, weight:600 }));
+    // row rail
+    s.appendChild(svg("line", { x1:labW, y1:y + cellH/2, x2:labW + colW * cols.length, y2:y + cellH/2,
+      stroke:C.grid, "stroke-width":1 }));
+    cols.forEach((c, ci) => {
+      const hit = rounds.find(r => String(r.owner || "—") === owner && (num(r.round) == null ? 0 : num(r.round)) === c);
+      if (!hit) return;
+      const ms = num(hit.ms) || 0;
+      const x = labW + ci * colW + 2;
+      const w = colW - 4;
+      const g = svg("g");
+      const box = rrect(x, y, w, cellH, 5);
+      box.setAttribute("fill", fill);
+      g.appendChild(box);
+      const lab = msCell(ms);
+      if (textW(lab, FS) + 6 < w){
+        g.appendChild(txt(x + w/2, y + cellH/2 - 3, lab,
+          { size:FS, anchor:"middle", fill:"#fff", weight:700, tabular:true }));
+      }
+      // duration hairline inside the cell, relative to the slowest edit
+      const bw = Math.max(1.5, (w - 10) * (ms / maxMs));
+      g.appendChild(svg("rect", { x:x + 5, y:y + cellH - 7, width:bw, height:2.5, rx:1.2, ry:1.2,
+        fill:"#ffffffcc" }));
+      s.appendChild(g);
+      tipOn(g, `<b>${owner}</b> · 第 ${c} 回<br>${fnum(ms, 2)} ms`
+        + (num(hit.recomputed) != null ? `<br>重算 ${nf(hit.recomputed)} 個節點` : ""));
+    });
+  });
+  s.appendChild(txt(labW, H - 6, "格子裡是毫秒；白線長度 = 相對最慢的那一筆", { size:FS - 0.5 }));
+
+  wrap.appendChild(s);
+
+  const perOwner = {};
+  rounds.forEach(r => {
+    const o = String(r.owner || "—");
+    perOwner[o] = (perOwner[o] || 0) + 1;
+  });
+  const ocount = Object.keys(perOwner).length;
+  $("#tl-note").textContent =
+    `${nf(cols.length)} 個回合、${nf(ocount)} 位規劃人員、共 ${nf(rounds.length)} 筆改動。`
+    + `每一回合所有人各送一筆，依序交錯進行 —— 沒有人需要等別人的規劃跑完才能開始，`
+    + `因為每個人動到的只有自己那一層差異，讀的是同一份正式資料。`
+    + (W > avail ? "（圖較寬，可左右滑動）" : "");
+}
+
+/* ---- per-planner result rows ---- */
+function renderRuns(runs, order){
+  const box = $("#d-runs");
+  clear(box);
+  runs.forEach(r => {
+    const owner = String(r.owner || "—");
+    const ri = Math.max(0, order.indexOf(owner));
+    const fill = OWNER_FILL[ri % OWNER_FILL.length];
+    const row = el("div", "prow");
+    row.style.borderLeft = `3px solid ${fill}`;
+
+    const head = el("div", "pt");
+    const av = el("div", "av");
+    av.style.width = "28px"; av.style.height = "28px"; av.style.fontSize = "13px";
+    av.style.background = "#fff"; av.style.borderColor = fill; av.style.color = fill;
+    av.textContent = initial(owner);
+    const nm = el("div", "nm"); nm.textContent = owner;
+    const sid = el("span", "sid"); sid.textContent = r.sid || "—";
+    const v = isoVerdict(r);
+    const bd = el("span", "badge" + (v.cls ? " " + v.cls : "")); bd.textContent = v.text;
+    head.appendChild(av); head.appendChild(nm); head.appendChild(sid); head.appendChild(bd);
+    row.appendChild(head);
+
+    const it = el("div", "it");
+    it.textContent = r.intent ? String(r.intent) : "（伺服器沒有回報這位規劃人員的意圖）";
+    const vn = el("div", "it xs");
+    vn.style.margin = "-4px 0 9px";
+    vn.textContent = v.note;
+    row.appendChild(it);
+    row.appendChild(vn);
+
+    const mini = el("div", "mini");
+    const add = (lb, html) => {
+      const d = el("div");
+      const b = el("b"); b.innerHTML = html;
+      d.appendChild(b); d.appendChild(document.createTextNode(lb));
+      mini.appendChild(d);
+    };
+    const edits = Array.isArray(r.edits) ? r.edits : [];
+    const ems = edits.reduce((a, x) => a + (num(x.ms) || 0), 0);
+    const erec = edits.reduce((a, x) => a + (num(x.recomputed) || 0), 0);
+    add("筆改動", nf(edits.length));
+    add("計畫訂單", nf(r.planned));
+    add("遲交", nf(r.late));
+    add("改掉的格子", nf(r.delta_cells));
+    add("情境記憶體", r.mem_kb == null ? "—" : `${fnum(r.mem_kb, 2)}<u>KB</u>`);
+    add("重算節點合計", nf(erec));
+    add("重算耗時合計", fmtMs(ems));
+    row.appendChild(mini);
+
+    if (edits.length){
+      const chips = el("div", "chips");
+      chips.style.marginTop = "9px";
+      edits.forEach(x => {
+        const c = el("span", "chip b");
+        const cell = `${x.table || "?"}·${clip(x.key || "?", 16)}·${x.col || "?"} = ${x.value}`;
+        c.textContent = `${cell}　${fnum(x.ms, 1)} ms`;
+        c.title = `${x.table || "?"} / ${x.key || "?"} / ${x.col || "?"} → ${x.value}`
+          + (num(x.recomputed) != null ? `\n重算 ${nf(x.recomputed)} 個節點` : "")
+          + (num(x.ms) != null ? `\n耗時 ${fnum(x.ms, 2)} ms` : "");
+        chips.appendChild(c);
+      });
+      row.appendChild(chips);
+    }
+    box.appendChild(row);
+  });
+}
+
+/* ---- plain-language conclusion, generated from the returned numbers ---- */
+function renderConclusion(d, order, bmem, dmem, sum, ser, editsTotal){
+  const runs = Array.isArray(d.runs) ? d.runs : [];
+  const body = $("#d-concl-body");
+  clear(body);
+  const p = html => { const e = el("p"); e.innerHTML = html; body.appendChild(e); };
+
+  const n = runs.length;
+  const isoOk = runs.filter(r => r.isolated === true).length;
+  const ratio = (dmem != null && bmem) ? Math.round(bmem * 1024 / Math.max(dmem, 1e-9)) : null;
+  const x = (sum != null && ser != null && sum > 0) ? ser / sum : null;
+
+  p(`剛剛有 <b>${nf(n)}</b> 位規劃人員，在同一份正式資料上各做自己的規劃，`
+    + `一共送出 <b>${nf(editsTotal)}</b> 筆改動。`
+    + (d.base_unchanged === true
+        ? `全部做完之後，正式資料<b>一個字都沒變</b> —— 沒有人的試算會污染到別人看到的數字。`
+        : d.base_unchanged === false
+          ? `但正式資料被動到了，這是不該發生的情況，需要查。`
+          : `伺服器這次沒有回報正式資料是否維持原狀。`));
+
+  p(`逐格檢查的結果：<b>${nf(isoOk)}</b>／<b>${nf(n)}</b> 位規劃人員完全看不到別人的改動。`
+    + `每個人讀到的資料，除了自己動過的那幾格，與正式資料一字不差。`
+    + `換句話說，同一時間可以有十幾個人各自做不同的版本，彼此不必協調、也不會互相覆蓋。`);
+
+  if (bmem != null && dmem != null){
+    p(`代價有多小：正式資料整份放在記憶體裡是 <b>${fnum(bmem, 1)} MB</b>，`
+      + `這 ${nf(n)} 個人的規劃全部加起來只多 <b>${fnum(dmem, 2)} KB</b>`
+      + (ratio ? `，約等於正式資料的 <b>1/${nf(ratio)}</b>` : "")
+      + `。多一個人規劃，多的不是一份資料，只是他改掉的那幾格。`);
+  }
+
+  if (x != null){
+    p(`速度：這 ${nf(editsTotal)} 筆改動，只重算被影響到的節點，合計 <b>${msWords(sum)}</b>；`
+      + `若採用「每改一筆就整張網路重算一次」的做法，同樣的工作要 <b>${msWords(ser)}</b>，`
+      + `相差 <b>${fnum(x, x >= 10 ? 0 : 1)} 倍</b>。`
+      + `這就是「多人同時規劃」能不能真的用起來的分界：改完立刻看到結果，規劃才可能在會議上當場進行。`);
+  }
+
+  p(`一句話版本：<b>一份資料、多個人、各自一疊差異</b>。`
+    + `同時規劃不需要替每個人複製一份資料，也不需要排隊等別人算完；`
+    + `正式資料更新時，每個人立刻看到新的數字，只有他自己已經改過的那幾格仍然是他的。`);
+}
+
+/* ============================================================
+   state load / boot
+   ============================================================ */
+async function loadState(){
+  const r = await api("/api/state");
+  st = r;
+  scens = Array.isArray(r.scenarios) ? r.scenarios : [];
+  smap = {};
+  scens.forEach(s => { smap[s.sid] = s; });
+  baseMemMb = num(r.base_mem_mb);
+  fullMs = num(r.full_ms);
+  totalNodes = Number((r.counts || {}).Part || 0);
+  const loaded = r.loaded != null ? !!r.loaded
+    : Object.values(r.counts || {}).some(v => Number(v) > 0);
+
+  $("#k-today").textContent  = r.today || "—";
+  $("#k-preset").textContent = r.preset || "尚未載入";
+  $("#k-mem").innerHTML      = baseMemMb == null ? "—" : `${fnum(baseMemMb, 1)}<u>MB</u>`;
+  $("#k-scn").textContent    = scens.length ? `${nf(scens.length)} 個` : "—";
+
+  $("#nodata").hidden = loaded;
+  $("#main").hidden   = !loaded;
+  return loaded;
+}
+$("#btn-recheck").onclick = ev => busy(ev.currentTarget, "檢查中", async () => {
+  const loaded = await loadState();
+  if (loaded) await boot(true);
+});
+
+async function boot(skipState){
+  try {
+    if (!skipState){
+      const loaded = await loadState();
+      if (!loaded) return;
+    }
+    nick  = lsGet(LS_NICK).slice(0, 24);
+    mySid = lsGet(LS_SID);
+    renderIdentity();
+    renderMine();
+    drawPropagation();
+    if (mySid) await loadMine();
+    await loadPlanners();
+  } catch (e) {
+    flash(e.message || String(e));
+  }
+}
+
+let rt = null;
+window.addEventListener("resize", () => {
+  clearTimeout(rt);
+  rt = setTimeout(() => {
+    if ($("#main").hidden) return;
+    drawPropagation();
+    if (!$("#pl-body").hidden){
+      const rows = plannerRows();
+      if (rows.length) drawMem(rows, rows.reduce((a, r) => a + r.kb, 0));
+    }
+    if (demo && !$("#d-result").hidden) drawTimeline(demo, ownerOrder(demo));
+  }, 160);
+});
+
+boot();
+</script>
+</body>
+</html>

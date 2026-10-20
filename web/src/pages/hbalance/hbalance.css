@@ -1,0 +1,31 @@
+/* Hierarchy balance (CONTRACTS.md §69.14): toolbar + tree table of monthly
+ * cells. Short cells (balance measure) go red; element rows are muted. */
+
+.ds-hb__tools {
+  display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; padding: 8px 12px;
+  border-bottom: 1px solid var(--ds-line); background: var(--ds-head); font-size: 12px; color: var(--ds-text2);
+}
+.ds-hb__tool { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.ds-hb__tool .ant-select { min-width: 260px; }
+.ds-hb__alert { border-radius: 0; border-left: 0; border-right: 0; border-top: 0; }
+.ds-hb__center { display: grid; place-items: center; min-height: 200px; padding: 24px; }
+
+.ds-hb__table .ant-table { font-size: 12px; }
+.ds-hb__table .ant-table-thead > tr > th { padding: 5px 8px !important; font-size: 11.5px; white-space: nowrap; }
+.ds-hb__table .ant-table-tbody > tr > td { padding: 3px 8px !important; white-space: nowrap; }
+.ds-hb__table .ant-table-row-level-0 > td { font-weight: 600; }
+
+.ds-hb__title { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; }
+.ds-hb__part { font-family: ui-monospace, Consolas, "SFMono-Regular", Menlo, monospace; font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; }
+.ds-hb__title .ant-tag { margin-inline-end: 0; line-height: 18px; font-size: 11px; padding-inline: 5px; }
+.ds-hb__elem { color: var(--ds-muted); font-style: italic; font-weight: 400; }
+.ds-hb__table tr.ds-hb__row--elem > td { color: var(--ds-text2); font-weight: 400; background: var(--ds-head); }
+
+.ds-hb__num { font-variant-numeric: tabular-nums; }
+.ds-hb__num--zero { color: var(--ds-muted); }
+.ds-hb__num--none { color: var(--ds-muted); }
+.ds-hb__table td.ds-hb__cell--short { background: var(--ds-error-soft) !important; color: var(--ds-error); font-weight: 600; }
+.ds-hb__table td.ds-hb__cell--shortage { font-variant-numeric: tabular-nums; }
+.ds-hb__table td.ds-hb__cell--shortage.ds-hb__cell--bad { color: var(--ds-error); font-weight: 600; }
+
+.ds-hb__foot { display: flex; flex-wrap: wrap; gap: 6px 16px; justify-content: space-between; font-size: 12px; color: var(--ds-muted); }

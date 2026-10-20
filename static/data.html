@@ -1,0 +1,1743 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DeltaSim · 資料瀏覽</title>
+<style>
+:root{
+  --bg:#eef2f7; --card:#fff; --line:#dfe6ef; --text:#1f2d3d; --muted:#7a8ca0;
+  --accent:#04699F; --accent2:#03567f; --soft:#e6f1f8; --blue:#4D96C1; --green:#55A4A1;
+  --grid:#e9e9e5; --ghost:#b9b9b2; --r:10px;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Courier New",monospace;
+}
+*{box-sizing:border-box}
+/* el.hidden must win over the display rules below (flex/grid beat the UA [hidden] rule) */
+[hidden]{display:none!important}
+/* <u> marks a unit next to a number — never an underline */
+u{text-decoration:none;color:inherit;margin-left:2px}
+html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--text);
+  font-family:"Noto Sans TC","Microsoft JhengHei",sans-serif;font-size:15px;line-height:1.6;
+  -webkit-font-smoothing:antialiased;overflow-x:hidden}
+h1,h2,h3{margin:0;font-weight:700;letter-spacing:.2px}
+a{color:var(--blue);text-decoration:none}
+a:hover{text-decoration:underline}
+button{font-family:inherit;font-size:14px;cursor:pointer}
+button:disabled{opacity:.45;cursor:default}
+input,select{font-family:inherit;font-size:14px;padding:8px 10px;border:1px solid var(--line);
+  border-radius:8px;background:#fff;color:var(--text);width:100%;min-width:0}
+input:focus,select:focus{outline:2px solid #e8c3bd;outline-offset:-1px;border-color:var(--accent)}
+code{font-family:var(--mono);font-size:12.5px;background:#f0efed;padding:1px 5px;border-radius:5px;overflow-wrap:anywhere;word-break:break-word;max-width:100%}
+
+/* ---------- nav ---------- */
+.nav{position:sticky;top:0;z-index:30;background:#eef2f7f2;border-bottom:1px solid var(--line)}
+.nav-in{max-width:1180px;margin:0 auto;padding:9px 16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.brand{font-weight:800;font-size:16px;margin-right:6px;white-space:nowrap}
+.brand b{color:var(--accent2)}
+.nav a{display:inline-block;padding:4px 10px;border-radius:99px;font-size:13.5px;color:var(--muted);
+  border:1px solid transparent;white-space:nowrap;text-decoration:none}
+.nav a:hover{color:var(--text);background:#ececea;text-decoration:none}
+.nav a.on{color:var(--accent2);background:var(--soft);border-color:#ecd2cd;font-weight:600}
+
+/* ---------- layout ---------- */
+.wrap{max-width:1180px;margin:0 auto;padding:0 16px 56px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px}
+.card+.card{margin-top:14px}
+.ch{display:flex;gap:10px;align-items:baseline;justify-content:space-between;flex-wrap:wrap;margin-bottom:10px}
+.ch h2{font-size:16px}
+.sec-t{font-size:13px;color:var(--muted);letter-spacing:1.4px;text-transform:uppercase;margin:26px 0 10px}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+.xs{font-size:12px}
+.hd{padding:20px 0 12px}
+.hd h1{font-size:clamp(21px,5vw,28px)}
+.hd p{margin:7px 0 0;color:#55544f;font-size:14px;max-width:72ch}
+.kv{display:flex;gap:16px;flex-wrap:wrap;margin-top:12px;font-size:13px;color:var(--muted)}
+.kv i{font-style:normal;color:var(--text);font-weight:600;font-variant-numeric:tabular-nums}
+.sep{height:1px;background:var(--line);margin:14px 0}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.rule{font-size:13px;color:#55544f;background:#fbfbfa;border:1px solid var(--line);
+  border-left:3px solid var(--blue);border-radius:8px;padding:9px 11px;margin:0 0 11px}
+.rule b{color:var(--text)}
+.rule code{background:#f0efed}
+.note{font-size:12px;color:var(--muted);margin-top:11px;border-left:2px solid var(--grid);padding-left:10px}
+
+/* ---------- flash banner ---------- */
+#flash{position:sticky;top:46px;z-index:25;margin:12px 0 0;display:flex;gap:10px;align-items:flex-start;
+  background:#fff;border:1px solid var(--accent);border-left:5px solid var(--accent);border-radius:var(--r);padding:11px 13px}
+#flash.ok{border-color:var(--green);border-left-color:var(--green)}
+#flash .bt{font-weight:700;color:var(--accent2);white-space:nowrap}
+#flash.ok .bt{color:var(--green)}
+#flash .bm{flex:1;min-width:0;font-size:13.5px;word-break:break-word}
+#flash button{border:0;background:none;color:var(--muted);font-size:18px;line-height:1;padding:0 2px}
+
+/* ---------- buttons ---------- */
+.btn{border:1px solid var(--accent);background:var(--accent);color:#fff;border-radius:8px;padding:8px 15px;font-weight:600}
+.btn:hover:not(:disabled){background:var(--accent2);border-color:var(--accent2)}
+.btn.ghost{background:var(--card);color:var(--text);border-color:var(--line);font-weight:500}
+.btn.ghost:hover:not(:disabled){background:#efefed}
+.btn.sm{padding:6px 11px;font-size:13px}
+.btn.xsm{padding:4px 9px;font-size:12px}
+.tg{border:1px solid var(--line);background:#fff;border-radius:99px;padding:6px 13px;font-size:13px;color:var(--text);white-space:nowrap}
+.tg[aria-pressed="true"]{border-color:var(--accent);background:var(--soft);color:var(--accent2);font-weight:600}
+.spin{display:inline-block;width:11px;height:11px;border:2px solid currentColor;border-top-color:transparent;
+  border-radius:99px;animation:sp .7s linear infinite;margin-right:6px;vertical-align:-1px;opacity:.8}
+@keyframes sp{to{transform:rotate(360deg)}}
+
+/* ---------- tiles ---------- */
+.tiles{display:grid;gap:9px;grid-template-columns:repeat(auto-fit,minmax(min(132px,100%),1fr))}
+.tiles.big{grid-template-columns:repeat(auto-fit,minmax(min(176px,100%),1fr))}
+.tile{background:#fbfbfa;border:1px solid var(--line);border-radius:8px;padding:10px 11px}
+.tile .lb{font-size:11.5px;color:var(--muted)}
+.tile .vl{font-size:21px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.3;word-break:break-all}
+.tile .vl u{text-decoration:none;font-size:12px;font-weight:500;color:var(--muted);margin-left:2px}
+.tile .nt{font-size:11.5px;color:var(--muted);margin-top:1px}
+.tile.hi{background:var(--soft);border-color:#ecd2cd}
+.tile.hi .vl{color:var(--accent2)}
+.tile.blue .vl{color:var(--blue)}
+.tile.good .vl{color:var(--green)}
+.tile.bad .vl{color:var(--accent2)}
+
+/* ---------- badges / chips ---------- */
+.badge{display:inline-block;font-size:11px;font-weight:700;border-radius:99px;padding:1px 8px;white-space:nowrap;
+  border:1px solid var(--line);background:#f0efed;color:var(--muted);line-height:1.6}
+.badge.ed{background:var(--soft);border-color:#ecd2cd;color:var(--accent2)}
+.badge.ps{background:#eef4ef;border-color:#cfe0d2;color:#436b49}
+.badge.ro{background:#eef1f6;border-color:#d4dae5;color:var(--blue)}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{font-size:12px;background:#f0efed;border:1px solid var(--line);border-radius:99px;padding:2px 9px;
+  white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;font-family:var(--mono)}
+.chip.b{background:#eef1f6;border-color:#d4dae5;color:var(--blue)}
+
+/* ---------- layer panels ---------- */
+.lays{display:grid;gap:11px;grid-template-columns:repeat(auto-fit,minmax(min(286px,100%),1fr));margin-top:12px}
+.lay{border:1px solid var(--line);border-radius:var(--r);padding:13px;background:#fbfbfa;
+  border-left:4px solid var(--ghost);min-width:0;display:flex;flex-direction:column}
+.lay.input{border-left-color:var(--blue)}
+.lay.control{border-left-color:var(--accent);background:#fffdfd;border-color:#ecd2cd}
+.lay.calculated{border-left-color:var(--green)}
+.lay .lt{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.lay .lt h3{font-size:15px}
+.lay.input .lt h3{color:var(--blue)}
+.lay.control .lt h3{color:var(--accent2)}
+.lay.calculated .lt h3{color:#436b49}
+.lay .lt .n{font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.lay p{margin:7px 0 0;font-size:12.5px;color:#55544f}
+.lay .lb2{display:flex;gap:5px;flex-wrap:wrap;margin-top:9px}
+.tcards{display:grid;gap:7px;margin-top:11px}
+.tc{display:block;width:100%;text-align:left;background:#fff;border:1px solid var(--line);border-radius:8px;
+  padding:8px 10px;font-family:inherit;font-size:13px;color:var(--text);min-width:0}
+.tc:hover{border-color:var(--accent);background:#fffdfd}
+.tc[aria-pressed="true"]{border-color:var(--accent);background:var(--soft);box-shadow:inset 0 0 0 1px #ecd2cd}
+.tc .t1{display:flex;gap:7px;align-items:baseline;justify-content:space-between}
+.tc .zh{font-weight:600;font-size:13.5px;min-width:0;word-break:break-all}
+.tc .rc{font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums;font-family:var(--mono);flex:0 0 auto}
+.tc .t2{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:3px}
+.tc .nm{font-family:var(--mono);font-size:11.5px;color:var(--muted)}
+.tc .src{font-size:11.5px;color:var(--muted)}
+
+/* ---------- layer bar ---------- */
+.chart{position:relative;width:100%}
+.chart svg{display:block;width:100%;height:auto}
+.lgrid{display:grid;gap:4px 14px;margin-top:9px;
+  grid-template-columns:repeat(auto-fit,minmax(min(206px,100%),1fr))}
+.lrow{display:flex;gap:8px;align-items:baseline;font-size:12.5px;min-width:0}
+.lrow .sw{width:10px;height:10px;border-radius:3px;flex:0 0 auto;display:inline-block;transform:translateY(-1px)}
+.lrow b{font-weight:600;flex:0 0 auto}
+.lrow .v{color:var(--muted);font-variant-numeric:tabular-nums;font-family:var(--mono);margin-left:auto;white-space:nowrap}
+#tip{position:fixed;z-index:60;pointer-events:none;background:#1f2d3dee;color:#fff;font-size:12.5px;
+  padding:5px 9px;border-radius:7px;white-space:nowrap;line-height:1.5}
+
+/* ---------- data grid ---------- */
+.gbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.gridbox{border:1px solid var(--line);border-radius:8px;background:#fff;
+  overflow:auto;-webkit-overflow-scrolling:touch;max-height:clamp(260px,60vh,620px);margin-top:11px}
+.gridbox table{border-collapse:separate;border-spacing:0;font-size:12.5px;width:auto;min-width:100%}
+.gridbox th,.gridbox td{padding:6px 10px;white-space:nowrap;text-align:left;
+  border-bottom:1px solid #edece9;background:#fff}
+.gridbox th{position:sticky;top:0;z-index:2;background:#fbfbfa;color:var(--muted);font-weight:600;
+  font-size:11.5px;letter-spacing:.3px;border-bottom:1px solid var(--line);cursor:pointer;user-select:none}
+.gridbox th:hover{color:var(--text);background:#f3f2ef}
+.gridbox th .ar{color:var(--accent2);margin-left:4px;font-size:10px}
+.gridbox th.srt{color:var(--accent2)}
+.gridbox td.num,.gridbox th.num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}
+.gridbox th:first-child,.gridbox td:first-child{position:sticky;left:0}
+.gridbox th:first-child{z-index:3}
+.gridbox td:first-child{z-index:1;font-family:var(--mono);font-size:11.5px;
+  box-shadow:1px 0 0 0 #edece9}
+.gridbox th:first-child{box-shadow:1px 0 0 0 var(--line)}
+.gridbox tbody tr:hover td{background:#fafaf8}
+.gridbox tbody tr:hover td:first-child{background:#fafaf8}
+.gridbox td.ed{cursor:cell;box-shadow:inset 0 -2px 0 -1px #e3d3d0}
+.gridbox td.ed:hover{background:#e6f1f866}
+.gridbox td.enum{color:var(--accent2);font-weight:600}
+.gridbox td.nul{color:var(--ghost)}
+.gridbox td.busy{background:var(--soft)}
+.gridbox td.just{background:#eef4ef}
+.gridbox td input,.gridbox td select{width:100%;min-width:104px;font-size:12.5px;padding:3px 6px;border-radius:5px}
+.gcount{font-size:12.5px;color:var(--muted);margin-top:9px;font-variant-numeric:tabular-nums}
+.pager{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:9px}
+.pager .pp{font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+
+/* ---------- warn / empty ---------- */
+.warn{border:1px solid #ecd2cd;background:var(--soft);border-radius:8px;padding:12px 13px;font-size:13px;color:#6d5a57}
+.warn b{display:block;font-size:14px;color:var(--accent2);margin-bottom:4px}
+.warn.blue{border-color:#d4dae5;background:#eef1f6;color:#4d5666}
+.warn.blue b{color:var(--blue)}
+.empty{border:1px dashed #c9c9c3;border-radius:8px;background:#fbfbfa;padding:18px 16px;text-align:center;
+  font-size:13.5px;color:var(--muted)}
+.empty b{display:block;font-size:16px;color:var(--text);margin-bottom:5px}
+.empty .row{justify-content:center;margin-top:10px}
+
+/* ---------- enum docs ---------- */
+.edoc{display:grid;gap:8px;margin-top:10px}
+.ed1{border:1px solid var(--line);border-radius:8px;padding:9px 11px;background:#fbfbfa;min-width:0}
+.ed1 .en{font-family:var(--mono);font-size:12.5px;color:var(--accent2);font-weight:700}
+.ed1 .ez{font-size:12.5px;color:var(--muted);margin-left:6px}
+.ed1 ul{margin:6px 0 0;padding-left:0;list-style:none;display:grid;gap:3px}
+.ed1 li{font-size:12.5px;color:#55544f}
+.ed1 li b{font-family:var(--mono);font-size:12px;color:var(--text);
+  background:#f0efed;border:1px solid var(--line);border-radius:5px;padding:0 5px;margin-right:6px}
+
+/* ---------- edit log ---------- */
+.logs{margin-top:10px;overflow-x:auto;-webkit-overflow-scrolling:touch}
+.logs table{border-collapse:collapse;font-size:12px;width:auto;min-width:100%}
+.logs th,.logs td{padding:5px 9px;border-bottom:1px solid #edece9;white-space:nowrap;text-align:right}
+.logs th{color:var(--muted);font-weight:500;font-size:11px;border-bottom:1px solid var(--line)}
+.logs th:first-child,.logs td:first-child,
+.logs th:nth-child(2),.logs td:nth-child(2){text-align:left}
+.logs td.mn{font-family:var(--mono);font-variant-numeric:tabular-nums}
+
+footer{color:var(--muted);font-size:12.5px;padding:20px 0 0;border-top:1px solid var(--line);margin-top:28px}
+@media(max-width:520px){
+  .nav-in{gap:6px;padding:8px 16px}
+  .nav a{padding:3px 8px;font-size:12.5px}
+  .card{padding:13px}
+  .lay{padding:11px}
+}
+</style>
+
+<link rel="stylesheet" href="/static/_theme.css">
+<script src="/static/_theme.js"></script>
+</head>
+<body>
+
+<div class="nav"><div class="nav-in">
+  <div class="brand">Delta<b>Sim</b></div>
+  <a href="/overview">總覽</a>
+  <a href="/workbook">儀表板</a>
+  <a href="/demand">需求轉換</a>
+  <a href="/scenarios">情境模擬</a>
+  <a href="/concurrent">併行規劃</a>
+  <a href="/ctp">接單試算</a>
+  <a href="/bench">效能實測</a>
+  <a href="/network">供應網路</a>
+  <a class="on" aria-current="page" href="/data">資料瀏覽</a>
+  <a href="/arch">技術架構</a>
+</div></div>
+
+<div class="wrap">
+
+  <div id="flash" hidden>
+    <span class="bt" id="ftitle">錯誤</span>
+    <span class="bm" id="fmsg"></span>
+    <button id="fx" title="關閉" aria-label="關閉">&times;</button>
+  </div>
+
+  <div class="hd">
+    <h1>資料瀏覽 · 記憶體裡現在到底存了什麼</h1>
+    <p>這一頁回答兩件事：<b>記憶體裡現在有什麼</b>，以及<b>哪些東西是我們自己要在系統裡維護的</b>。
+       表分三層 —— <b>輸入層</b>是上游餵進來的 master data，只放記憶體；<b>控制層</b>是我們自己調的設定，常駐保存、而且直接驅動引擎怎麼算；
+       <b>計算層</b>是引擎算出來的結果，查的時候才物化。不管在哪一層，下面都有一張可以搜尋、排序、翻頁的表讓你直接看到每一列。</p>
+    <div class="kv">
+      <span>基準日 <i id="k-today">—</i></span>
+      <span>資料集 <i id="k-preset">—</i></span>
+      <span>常駐記憶體 <i id="k-mem">—</i></span>
+      <span>表數 <i id="k-tn">—</i></span>
+      <span>總列數 <i id="k-rows">—</i></span>
+    </div>
+  </div>
+
+  <div id="nodata" class="card" hidden>
+    <div class="empty">
+      <b>引擎裡還沒有資料</b>
+      請先到 <a href="/overview">總覽</a> 選一個資料規模並按「載入資料」，再回來這一頁。
+      <div class="row"><button class="btn ghost sm" id="btn-recheck">重新檢查</button></div>
+    </div>
+  </div>
+
+<div id="main" hidden>
+
+  <!-- ===================== 工作情境 ===================== -->
+  <div class="sec-t">工作情境</div>
+  <div class="card">
+    <div class="ch">
+      <h2>要看哪個情境的資料</h2>
+      <span class="xs muted">GET /api/state · POST /api/scenario</span>
+    </div>
+    <div class="row">
+      <span class="small muted" style="flex:0 0 auto">情境</span>
+      <select id="scn-sel" style="flex:1 1 200px;width:auto"></select>
+      <button class="btn ghost sm" id="btn-scn-reload">重新讀取</button>
+    </div>
+    <div class="row" style="margin-top:9px">
+      <input id="new-name" placeholder="子情境名稱，例如 控制表試調" maxlength="40" style="flex:1 1 180px" autocomplete="off">
+      <button class="btn sm" id="btn-scn-new">開一個子情境</button>
+    </div>
+    <div class="xs muted" style="margin-top:7px" id="scn-note">—</div>
+  </div>
+
+  <!-- ===================== 一 · 三層總覽 ===================== -->
+  <div class="sec-t">一 · 三層總覽</div>
+  <div class="card">
+    <div class="ch">
+      <h2>輸入 · 控制 · 計算 —— 三層各是什麼、重啟後還剩什麼</h2>
+      <span class="xs muted">GET /api/tables</span>
+    </div>
+    <p class="rule">
+      <b>一句話分法：</b>上游餵進來的只放記憶體（輸入層，唯讀）；我們自己要在系統裡調的常駐保存（控制層，可改）；
+      引擎算出來的查的時候才生（計算層，用完就散）。
+      點任何一張表的卡片，下面第二節就會把那張表的實際資料撈出來。
+    </p>
+
+    <div class="row small muted" id="ov-loading" hidden>
+      <span class="spin" style="color:var(--accent)"></span><span>讀取表清單…</span>
+    </div>
+
+    <div id="ov-err" class="empty" hidden>
+      <b>還讀不到表清單</b>
+      <span id="ov-err-msg"></span>
+      <div class="row"><button class="btn ghost sm" id="btn-ov-retry">再試一次</button></div>
+    </div>
+
+    <div id="ov-body" hidden>
+      <h3 style="font-size:14px;margin-top:4px">三層的列數比例</h3>
+      <div class="xs muted" style="margin:2px 0 8px">同一條長條，依實際列數等比切三段。</div>
+      <div class="chart" id="lay-bar"></div>
+      <div class="lgrid" id="lay-legend"></div>
+      <p class="note" id="lay-note">—</p>
+      <div class="sep"></div>
+      <div class="lays" id="lays"></div>
+    </div>
+  </div>
+
+  <!-- ===================== 二 · 表格檢視 ===================== -->
+  <div class="sec-t">二 · 表格檢視</div>
+  <div class="card">
+    <div class="ch">
+      <h2 id="tv-title">挑一張表，直接看裡面的資料列</h2>
+      <span class="xs muted">GET /api/table/{name}</span>
+    </div>
+
+    <div class="gbar">
+      <span class="small muted" style="flex:0 0 auto">表</span>
+      <select id="t-sel" style="flex:1 1 210px;width:auto"></select>
+      <input id="t-q" placeholder="搜尋這張表（送到伺服器端比對）" autocomplete="off" style="flex:1 1 190px">
+      <span class="small muted" style="flex:0 0 auto">每頁</span>
+      <select id="t-limit" style="flex:0 1 102px;width:auto">
+        <option value="25">25 列</option>
+        <option value="50" selected>50 列</option>
+        <option value="100">100 列</option>
+        <option value="200">200 列</option>
+      </select>
+      <button class="btn ghost sm" id="btn-t-reload">重新讀取</button>
+    </div>
+
+    <div id="tv-meta" class="row" style="margin-top:9px" hidden>
+      <span class="badge" id="tv-layer">—</span>
+      <span class="badge" id="tv-rw">—</span>
+      <span class="badge" id="tv-ps">—</span>
+      <span class="xs muted" id="tv-desc" style="min-width:0;flex:1 1 220px"></span>
+    </div>
+
+    <div id="tv-base-warn" class="warn" style="margin-top:11px" hidden>
+      <b>這是正式資料 s0 的控制表</b>
+      在 <code id="tv-base-sid">s0</code> 改控制表，等於改掉<b>所有人共用的基準</b> —— 每個情境讀不到自己的值時都會往上拿它。
+      <div class="row" style="margin-top:9px">
+        <button class="btn sm" id="btn-branch-first">先開子情境再改</button>
+        <span class="xs muted">或照舊在這裡改，但請確定你真的要動基準。</span>
+      </div>
+    </div>
+
+    <div class="row small muted" id="tv-loading" style="margin-top:12px" hidden>
+      <span class="spin" style="color:var(--accent)"></span><span>撈資料…</span>
+    </div>
+
+    <div id="tv-err" class="empty" style="margin-top:12px" hidden>
+      <b>還讀不到這張表</b>
+      <span id="tv-err-msg"></span>
+      <div class="row"><button class="btn ghost sm" id="btn-tv-retry">再試一次</button></div>
+    </div>
+
+    <div id="tv-pick" class="empty" style="margin-top:12px">
+      <b>還沒選表</b>
+      在上面的下拉選一張，或回到第一節點任何一張表的卡片。
+    </div>
+
+    <div id="tv-body" style="margin-top:4px" hidden>
+      <div class="gridbox" id="gridbox"></div>
+      <div class="gcount" id="g-count">—</div>
+      <div class="pager" id="pager">
+        <button class="btn ghost xsm" id="pg-first">最前</button>
+        <button class="btn ghost xsm" id="pg-prev">上一頁</button>
+        <span class="pp" id="pg-pos">—</span>
+        <button class="btn ghost xsm" id="pg-next">下一頁</button>
+        <button class="btn ghost xsm" id="pg-last">最後</button>
+        <span class="xs muted" id="pg-note" style="margin-left:4px"></span>
+      </div>
+
+      <div id="cell-res" style="margin-top:12px" hidden>
+        <div class="sep"></div>
+        <div class="ch" style="margin-bottom:7px">
+          <h3 style="font-size:14px">剛剛那一格改完，引擎重算了什麼</h3>
+          <span class="xs muted">POST /api/table/{name}/cell</span>
+        </div>
+        <div class="tiles" id="cell-tiles"></div>
+        <div id="cell-chips-wrap" style="margin-top:10px" hidden>
+          <div class="xs muted" style="margin-bottom:5px" id="cell-chips-lb">這次實際重算到的節點</div>
+          <div class="chips" id="cell-chips"></div>
+        </div>
+        <p class="note" id="cell-note">—</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== 三 · 改控制表 ===================== -->
+  <div class="sec-t">三 · 改控制表</div>
+  <div class="card">
+    <div class="ch">
+      <h2>可以改的只有控制層 —— 改完當場重算</h2>
+      <span class="xs muted">POST /api/table/{name}/cell</span>
+    </div>
+    <p class="rule">
+      <b>控制層就是「我們自己在系統裡維護的設定」。</b>
+      <code>PartType</code> 決定某類料號要不要開計畫單、要不要往下展開、要不要看安全庫存；
+      <code>DemandType</code> 決定哪一種需求會沖銷 CASD 天花板；
+      <code>BOMType</code> 決定哪一種 BOM 吃 <code>option_ratio</code> 的配比。
+      這三張表加起來不到十列，卻把原本寫死在程式裡的判斷（<code>demand_type == "Order"</code>、<code>bom_type == "Planning"</code>）變成可調的設定。
+    </p>
+
+    <div id="ctl-pickone" class="warn blue" hidden>
+      <b>目前選的表不能改</b>
+      <span id="ctl-pickone-msg"></span>
+      <div class="row" style="margin-top:9px" id="ctl-jump"></div>
+    </div>
+
+    <div id="ctl-howto" hidden>
+      <div class="warn blue">
+        <b>怎麼改</b>
+        在上面第二節的表格裡<b>點任何一格</b>就會變成輸入框 —— 打完按 <code>Enter</code> 或點到別處就送出。
+        <code>processing_rule</code>、<code>explode_rule</code>、<code>safety_stock_rule</code>、<code>consumes_ceiling</code>、<code>ratio_rule</code>
+        這五個欄位是列舉型，點下去會變成下拉選單，只能選契約允許的值，不給自由輸入。主鍵欄 <code id="ctl-keycol">id</code> 不能改。
+      </div>
+      <h3 style="font-size:14px;margin-top:13px">列舉欄位的允許值</h3>
+      <div class="xs muted" style="margin-top:2px">契約 §22 定義的全部可選值，下拉選單就是照這份清單長出來的。</div>
+      <div class="edoc" id="edoc"></div>
+    </div>
+
+    <p class="rule" style="margin:13px 0 0;border-left-color:var(--green)">
+      <b>相容性：查不到就回到現行行為。</b>控制表裡沒有對應的那一列時，引擎一律退回原本的做法 ——
+      看有沒有 BOM 列決定要不要展開、安全庫存照用、<code>Order</code> 沖銷、<code>Planning</code> 吃配比。
+      所以控制層是「可以收緊的旋鈕」，不是「不設就會壞的必填值」。
+    </p>
+
+    <div id="log-wrap" style="margin-top:14px" hidden>
+      <div class="sep"></div>
+      <div class="ch" style="margin-bottom:0">
+        <h3 style="font-size:14px">這次連線改過的控制格</h3>
+        <span class="xs muted" id="log-sum">—</span>
+      </div>
+      <div class="logs" id="logs"></div>
+      <p class="note">這份清單只存在瀏覽器裡，重新整理就沒了 —— 真正留下來的是引擎裡的 delta，以及第四節按下儲存之後寫進檔案的那份。</p>
+    </div>
+  </div>
+
+  <!-- ===================== 四 · 常駐狀態 ===================== -->
+  <div class="sec-t">四 · 常駐狀態</div>
+  <div class="card">
+    <div class="ch">
+      <h2>哪些東西活過重啟</h2>
+      <span class="xs muted">GET /api/control/status · POST /api/control/save</span>
+    </div>
+    <p class="rule">
+      <b>老實說清楚：只有控制表會活過重啟。</b>
+      按「儲存控制表」會把 <b>base 情境 s0</b> 目前的控制列寫進 <code>data/control.json</code>；
+      下一次 <code>POST /api/load</code> 產生合成資料之後，只要這個檔還在，就會用它覆蓋預設值。
+      <b>輸入層與計算層都不會</b> —— 輸入層是上游餵的，重載就整批重來；計算層是引擎即時算的，本來就不該留。
+      還有一點：<b>在子情境裡改控制表只是疊了一層 delta，不會落檔</b>；要落檔得先把那個子情境 commit 回 base，再按儲存。
+    </p>
+
+    <div class="row small muted" id="cs-loading" hidden>
+      <span class="spin" style="color:var(--accent)"></span><span>讀取常駐狀態…</span>
+    </div>
+
+    <div id="cs-err" class="empty" hidden>
+      <b>還讀不到常駐狀態</b>
+      <span id="cs-err-msg"></span>
+      <div class="row"><button class="btn ghost sm" id="btn-cs-retry">再試一次</button></div>
+    </div>
+
+    <div id="cs-body" hidden>
+      <div class="tiles big" id="cs-tiles"></div>
+      <div class="xs muted" style="margin-top:8px">檔案路徑 <code id="cs-path">—</code></div>
+      <div class="row" style="margin-top:12px">
+        <button class="btn" id="btn-save">儲存控制表</button>
+        <button class="btn ghost sm" id="btn-cs-reload">重新讀取狀態</button>
+        <span class="xs muted" id="cs-hint" style="min-width:0;flex:1 1 200px"></span>
+      </div>
+      <div id="cs-dirty" class="warn" style="margin-top:11px" hidden>
+        <b>有改動還沒寫進檔案</b>
+        <span id="cs-dirty-msg"></span>
+      </div>
+      <p class="note" id="cs-note">—</p>
+    </div>
+  </div>
+
+  <footer>
+    DeltaSim PoC · 純原生前端，零外部資源（無 CDN、無網路字型、圖表自繪 SVG）·
+    所有資料來自 <code>/api/*</code>，前端不做任何規劃計算，也不自己排序或篩選資料列。
+  </footer>
+</div><!-- /main -->
+</div><!-- /wrap -->
+
+<div id="tip" hidden></div>
+
+<script>
+"use strict";
+/* ============================================================
+   DeltaSim / data browser (資料瀏覽).
+   Pure native JS + inline SVG. No external resources of any kind.
+   Palette fixed by CONTRACTS.md section 9.
+   Model from CONTRACTS.md "追加契約 v4":
+     - input      : upstream master data, memory only, read-only
+     - control    : settings WE maintain, persisted, drives the engine
+     - calculated : engine output, materialised on demand
+   Sorting / filtering / paging are ALL server side; this page never
+   reorders or filters a row set it was handed.
+   ============================================================ */
+
+const NS = "http://www.w3.org/2000/svg";
+const C = {
+  text:"#1f2d3d", muted:"#7a8ca0", line:"#dfe6ef", grid:"#e9e9e5",
+  accent:"#04699F", accent2:"#03567f", soft:"#e6f1f8", blue:"#4D96C1",
+  green:"#55A4A1", ghost:"#b9b9b2", card:"#ffffff"
+};
+const LAYER_COLOR = { input:C.blue, control:C.accent, calculated:C.green };
+const LAYER_ORDER = ["input", "control", "calculated"];
+
+/* Written-in-the-page copy for each layer. The API's own zh/desc wins when
+   present; these are the contract's wording and the honest persistence story,
+   which the registry may not carry. */
+const LAYER_FALLBACK = {
+  input: {
+    zh: "輸入層 Input",
+    desc: "上游系統餵進來的 master data：料號、供應來源、用料結構、需求、在途供給、行事曆、客戶需求、產品對應。",
+    keep: "只放記憶體，不落檔、不能在這裡改。重新載入資料就整批重來。這一層是量最大的部分。",
+    flags: [["唯讀", "ro"], ["不常駐", ""]]
+  },
+  control: {
+    zh: "控制層 Control",
+    desc: "我們自己要在系統裡維護的設定：某類料號怎麼算、哪種需求沖銷天花板、哪種 BOM 吃配比。",
+    keep: "列數極少，卻直接決定引擎的行為。改完按「儲存控制表」就寫進 data/control.json，重啟後還在。",
+    flags: [["可編輯", "ed"], ["常駐保存", "ps"]]
+  },
+  calculated: {
+    zh: "計算層 Calculated",
+    desc: "引擎算出來的結果當表查：計畫訂單、節點時程、CASD 沖銷、遲交清單。",
+    keep: "不存進 Store，查詢的時候才即時物化。重算一次就是一份新的，不需要也不該常駐。",
+    flags: [["唯讀", "ro"], ["即時物化", ""]]
+  }
+};
+
+/* CONTRACTS.md section 22 — enumerated control columns.
+   The select offers EXACTLY these values, nothing else. */
+const ENUMS = {
+  processing_rule: { zh:"這類料號怎麼跑計畫（本 PoC 只有 Ignore 會改變行為）", opts:[
+    ["MRP",       "逐期淨算開計畫單——本 PoC 唯一實作的演算法"],
+    ["MPS",       "標記為主生產排程層；本 PoC 的算法與 MRP 相同"],
+    ["MPSConfig", "標記為規劃層（CASDP／JDP）；本 PoC 的算法與 MRP 相同"],
+    ["Ignore",    "這類料不開計畫單，也不往下展開"]
+  ]},
+  explode_rule: { zh:"要不要往下展開子件", opts:[
+    ["Always", "一律照 BOM 往下展開"],
+    ["Never",  "到這裡就停，不展開子件"]
+  ]},
+  safety_stock_rule: { zh:"要不要墊安全庫存", opts:[
+    ["Always", "照 Part.safety_stock 墊水位"],
+    ["Ignore", "不看安全庫存，淨需求歸零就好"]
+  ]},
+  consumes_ceiling: { zh:"這種需求會不會沖銷 CASD 天花板", opts:[
+    ["Y", "會沖銷（取代寫死的 demand_type == \"Order\"）"],
+    ["N", "不沖銷，天花板照原樣往下算"]
+  ]},
+  ratio_rule: { zh:"這種 BOM 的配比規則", opts:[
+    ["OptionRatio", "依 option_ratio 比例展開（取代寫死的 bom_type == \"Planning\"）"],
+    ["Full",        "不看比例，全量展開"]
+  ]}
+};
+
+/* ------------------------------------------------------------ helpers */
+const $  = s => document.querySelector(s);
+const el = (t, c) => { const e = document.createElement(t); if (c) e.className = c; return e; };
+const nf = n => (n == null || isNaN(n)) ? "—" : Number(n).toLocaleString("en-US");
+function num(v){ return (v == null || v === "" || isNaN(Number(v))) ? null : Number(v); }
+function fnum(v, d){
+  const n = num(v);
+  return n === null ? "—" : n.toLocaleString("en-US", { maximumFractionDigits: d == null ? 2 : d });
+}
+function fmtMs(v){
+  const n = num(v);
+  if (n === null) return "—";
+  if (n < 1000) return `${n.toFixed(n < 10 ? 2 : 1)}<u>ms</u>`;
+  return `${(n/1000).toFixed(2)}<u>s</u>`;
+}
+function pctTxt(v){
+  const n = num(v);
+  if (n === null) return "—";
+  if (n > 0 && n < 0.01) return "<0.01%";
+  return `${n.toFixed(n >= 10 ? 1 : 2)}%`;
+}
+function clip(s, n){
+  s = String(s == null ? "" : s);
+  return s.length > n ? s.slice(0, n - 1) + "…" : s;
+}
+/* anything from the API or a form field that lands in innerHTML */
+function esc(s){
+  return String(s == null ? "" : s)
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+function clear(node){ while (node.firstChild) node.removeChild(node.firstChild); }
+function nowHM(){
+  const d = new Date();
+  const p = n => String(n).padStart(2, "0");
+  return `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+}
+
+/* ------------------------------------------------------------ flash banner */
+let flashTimer = null;
+function flash(msg, kind){
+  $("#ftitle").textContent = kind === "ok" ? "完成" : "錯誤";
+  $("#flash").classList.toggle("ok", kind === "ok");
+  $("#fmsg").textContent = msg;
+  $("#flash").hidden = false;
+  clearTimeout(flashTimer);
+  flashTimer = setTimeout(() => { $("#flash").hidden = true; }, kind === "ok" ? 7000 : 16000);
+}
+$("#fx").onclick = () => { $("#flash").hidden = true; };
+
+/* ------------------------------------------------------------ api */
+async function api(path, opts){
+  let res;
+  try {
+    res = await fetch(path, Object.assign({ headers: { "Content-Type": "application/json" } }, opts || {}));
+  } catch (e) {
+    const err = new Error(`連線失敗 ${path} — ${e.message || e}`);
+    err.offline = true;
+    throw err;
+  }
+  const txt = await res.text();
+  let body = null;
+  if (txt) { try { body = JSON.parse(txt); } catch (_) { body = null; } }
+  if (!res.ok){
+    const d = (body && (body.detail || body.error || body.message)) || (txt ? txt.slice(0, 220) : "");
+    const err = new Error(`${path} 回應 ${res.status} ${res.statusText}`
+      + (d ? " — " + (typeof d === "string" ? d : JSON.stringify(d)) : ""));
+    err.status = res.status;
+    throw err;
+  }
+  if (body === null) throw new Error(`${path} 回傳的不是 JSON`);
+  return body;
+}
+async function busy(btn, label, fn){
+  const old = btn.innerHTML, wasOff = btn.disabled;
+  btn.disabled = true;
+  btn.innerHTML = `<span class="spin"></span>${label}`;
+  try { return await fn(); }
+  catch (e) { flash(e.message || String(e)); return undefined; }
+  finally { btn.innerHTML = old; btn.disabled = wasOff; }
+}
+/* the v4 endpoints may not exist yet — say so plainly instead of失敗無聲 */
+function errText(e, path){
+  if (e && e.status === 404){
+    return `伺服器還沒有 ${path} 這個端點（回應 404）。後端把追加契約 v4 補完之後，按「再試一次」就會出現。`;
+  }
+  return (e && e.message) ? e.message : String(e);
+}
+
+/* ------------------------------------------------------------ localStorage
+   Per-viewer convenience only; every access can throw (private window,
+   blocked site data) so the page must render fine without it. */
+const LS_SID = "deltasim.data.sid";
+const LS_TBL = "deltasim.data.table";
+const LS_LIM = "deltasim.data.limit";
+function lsGet(k){ try { return localStorage.getItem(k) || ""; } catch (_) { return ""; } }
+function lsSet(k, v){ try { localStorage.setItem(k, v); } catch (_) {} }
+
+/* ------------------------------------------------------------ tooltip */
+const tip = $("#tip");
+function moveTip(ev, html){
+  tip.innerHTML = html; tip.hidden = false;
+  const r = tip.getBoundingClientRect();
+  let x = ev.clientX + 13, y = ev.clientY - r.height - 10;
+  if (x + r.width > window.innerWidth - 8) x = window.innerWidth - r.width - 8;
+  if (x < 6) x = 6;
+  if (y < 4) y = ev.clientY + 16;
+  tip.style.left = x + "px"; tip.style.top = y + "px";
+}
+const hideTip = () => { tip.hidden = true; };
+function tipOn(node, html){
+  node.addEventListener("mousemove", ev => moveTip(ev, html));
+  node.addEventListener("mouseleave", hideTip);
+}
+
+/* ------------------------------------------------------------ svg helpers */
+function svg(tag, attrs){
+  const e = document.createElementNS(NS, tag);
+  if (attrs) for (const k in attrs) if (attrs[k] !== null && attrs[k] !== undefined) e.setAttribute(k, attrs[k]);
+  return e;
+}
+function txt(x, y, s, o){
+  o = o || {};
+  const t = svg("text", { x:x, y:y, fill:o.fill || C.muted, "font-size":o.size || 11,
+    "text-anchor":o.anchor || "start", "font-weight":o.weight || 400,
+    "dominant-baseline":o.baseline || "middle" });
+  t.style.fontFamily = "inherit";
+  t.style.fontVariantNumeric = "tabular-nums";
+  t.textContent = s;
+  return t;
+}
+/* rough text width for our CJK/latin mix at a given px size */
+function textW(s, size){
+  let w = 0;
+  for (const ch of String(s)) w += (ch.charCodeAt(0) > 0x2e80 ? 1.0 : 0.56) * size;
+  return w;
+}
+function mount(container, s){
+  clear(container);
+  container.appendChild(s);
+}
+function tilesInto(box, items){
+  clear(box);
+  items.forEach(it => {
+    const d = el("div", "tile" + (it.cls ? " " + it.cls : ""));
+    const a = el("div", "lb"); a.textContent = it.lb;
+    const b = el("div", "vl"); b.innerHTML = it.vl;
+    d.appendChild(a); d.appendChild(b);
+    if (it.nt){ const c = el("div", "nt"); c.textContent = it.nt; d.appendChild(c); }
+    box.appendChild(d);
+  });
+}
+
+/* ============================================================
+   state
+   ============================================================ */
+let st    = null;      // last /api/state
+let scens = [];
+let smap  = {};
+let sid   = "";
+let meta  = null;      // last /api/tables
+let tlist = [];        // normalised table metadata
+let tmap  = {};        // name -> metadata
+let ctl   = null;      // last /api/control/status
+let ctlDirty = [];     // control edits since the last successful save
+let editLog  = [];     // this session's control-cell edits
+let qTimer   = null;
+let editing  = false;  // a cell commit is in flight
+
+/* current table view — every field here mirrors a server-side query param */
+let cur = {
+  name:"", layer:"", columns:[], rows:[], total:0,
+  offset:0, limit:50, q:"", sort:"", desc:false,
+  editable:false, key:"id", numCols:{}
+};
+{
+  const L = num(lsGet(LS_LIM));
+  if (L && [25, 50, 100, 200].indexOf(L) >= 0) cur.limit = L;
+}
+
+function layerInfo(k){
+  const a = (meta && meta.layers && meta.layers[k]) || {};
+  const f = LAYER_FALLBACK[k] || { zh:k, desc:"", keep:"", flags:[] };
+  return {
+    key: k,
+    zh:   a.zh || a.name || (a.label && a.label.zh) || f.zh,
+    desc: a.desc_zh || (a.desc && a.desc.zh) || (typeof a.desc === "string" ? a.desc : "") || a.description || f.desc,
+    keep: a.keep || a.persistence || f.keep,
+    flags: f.flags
+  };
+}
+function scName(id){
+  const s = smap[id];
+  if (!s) return id || "—";
+  return `${s.name || id}（${id}）`;
+}
+function isBase(id){ const s = smap[id]; return !!s && !s.parent; }
+function isEnum(col){ return Object.prototype.hasOwnProperty.call(ENUMS, col); }
+
+/* ============================================================
+   scenario picker
+   ============================================================ */
+function renderScen(){
+  const sel = $("#scn-sel");
+  const keep = sid;
+  clear(sel);
+  scens.forEach(s => {
+    const o = el("option");
+    o.value = s.sid;
+    o.textContent = s.parent
+      ? `${s.name || s.sid}（${s.sid}）`
+      : `${s.name || s.sid}（${s.sid}）· 正式資料`;
+    sel.appendChild(o);
+  });
+  if (!scens.length){
+    const o = el("option"); o.value = ""; o.textContent = "（沒有情境）"; sel.appendChild(o);
+    sid = "";
+  } else if (scens.some(s => s.sid === keep)){
+    sid = keep;
+  } else {
+    // default to a child: section 3 edits control tables, and s0 is everyone's baseline
+    const want = lsGet(LS_SID);
+    const saved = scens.find(s => s.sid === want && s.parent);
+    const child = scens.find(s => s.parent);
+    sid = saved ? saved.sid : (child ? child.sid : scens[0].sid);
+  }
+  sel.value = sid;
+  if (sid) lsSet(LS_SID, sid);
+  const base = isBase(sid);
+  $("#scn-note").innerHTML = base
+    ? `目前讀的是正式資料 <code>${esc(sid)}</code>（Enterprise Data）。`
+      + `看資料沒問題，但<b>在這裡改控制表會動到所有人共用的基準</b> —— 要試調就先開一個子情境。`
+    : `目前讀的是子情境 <code>${esc(sid)}</code>，母情境 <code>${esc((smap[sid] && smap[sid].parent) || "s0")}</code>。`
+      + `在這裡改控制表只疊你自己的 delta，讀不到的格子自動往上拿正式資料的值；<b>但子情境的改動不會落檔</b>，要落檔得先 commit 回 base 再儲存。`;
+  updateBaseWarn();
+  updateCsHint();
+}
+$("#scn-sel").onchange = async () => {
+  sid = $("#scn-sel").value;
+  lsSet(LS_SID, sid);
+  renderScen();
+  $("#cell-res").hidden = true;
+  await loadTables();
+  if (cur.name){ cur.offset = 0; await loadTable(); }
+};
+$("#btn-scn-reload").onclick = ev => busy(ev.currentTarget, "讀取中", async () => {
+  await loadState();
+  renderScen();
+  await loadTables();
+  if (cur.name) await loadTable();
+});
+
+async function createChild(btn, note){
+  const name = $("#new-name").value.trim() || "控制表試調";
+  const parent = isBase(sid) ? sid : ((smap[sid] && smap[sid].parent) || "s0");
+  const r = await busy(btn, "建立中", () => api("/api/scenario", {
+    method:"POST", body: JSON.stringify({ name:name, parent:parent })
+  }));
+  if (!r) return false;
+  $("#new-name").value = "";
+  if (r.sid) sid = r.sid;
+  await loadState();
+  renderScen();
+  flash(`已開子情境「${name}」（${r.sid || "?"}），母情境 ${parent}。`
+      + (note || "在這裡改控制表只影響你自己，不會動到正式資料。"), "ok");
+  await loadTables();
+  if (cur.name){ cur.offset = 0; await loadTable(); }
+  return true;
+}
+$("#btn-scn-new").onclick = ev => createChild(ev.currentTarget);
+$("#btn-branch-first").onclick = ev => createChild(ev.currentTarget, "現在可以放心改這張控制表了。");
+$("#new-name").addEventListener("keydown", ev => {
+  if (ev.key === "Enter"){ ev.preventDefault(); $("#btn-scn-new").click(); }
+});
+
+/* ============================================================
+   section 1 — three layers
+   ============================================================ */
+function normaliseTables(r){
+  const raw = Array.isArray(r && r.tables) ? r.tables : [];
+  const out = raw.map(t => {
+    const name = String((t && (t.name || t.table)) || "");
+    const layer = String((t && t.layer) || "");
+    return {
+      name: name,
+      layer: LAYER_ORDER.indexOf(layer) >= 0 ? layer : "input",
+      zh: String((t && t.zh) || name),
+      desc: String((t && (t.desc_zh || (t.desc && t.desc.zh) || (typeof t.desc === "string" ? t.desc : "") || t.description)) || ""),
+      source: String((t && t.source) || ""),
+      editable: !!(t && t.editable),
+      persisted: !!(t && t.persisted),
+      key: String((t && t.key) || "id"),
+      rows: num(t && t.rows) != null ? Number(t.rows) : null
+    };
+  }).filter(t => t.name);
+  // keep the registry's own order inside a layer, but group the layers
+  out.sort((a, b) => LAYER_ORDER.indexOf(a.layer) - LAYER_ORDER.indexOf(b.layer));
+  return out;
+}
+
+function drawLayerBar(container, segs, total){
+  const W = 760, BH = 32;
+  const s = svg("svg", { viewBox:`0 0 ${W} ${BH}`, width:"100%", role:"img",
+    "aria-label":"輸入、控制、計算三層的資料列數等比長條圖" });
+  s.style.fontFamily = "inherit";
+  if (!total){
+    s.appendChild(svg("rect", { x:0, y:0, width:W, height:BH, rx:7, ry:7, fill:"#f0efed" }));
+    s.appendChild(txt(W/2, BH/2, "沒有資料列", { anchor:"middle", size:12 }));
+    mount(container, s);
+    return;
+  }
+  const defs = svg("defs");
+  const cp = svg("clipPath", { id:"lbclip" });
+  cp.appendChild(svg("rect", { x:0, y:0, width:W, height:BH, rx:7, ry:7 }));
+  defs.appendChild(cp);
+  s.appendChild(defs);
+
+  // exact proportions, but a non-empty layer never collapses to invisible;
+  // the width borrowed by a sliver is taken back from the widest segment
+  const MIN = 4;
+  let w = segs.map(g => g.v / total * W);
+  let debt = 0;
+  w = w.map((x, i) => {
+    if (segs[i].v > 0 && x < MIN){ debt += MIN - x; return MIN; }
+    return x;
+  });
+  if (debt > 0){
+    let bi = 0;
+    for (let i = 1; i < w.length; i++) if (w[i] > w[bi]) bi = i;
+    w[bi] = Math.max(MIN, w[bi] - debt);
+  }
+
+  const g = svg("g", { "clip-path":"url(#lbclip)" });
+  let x = 0;
+  segs.forEach((seg, i) => {
+    const ww = w[i];
+    if (ww <= 0) return;
+    const r = svg("rect", { x:x, y:0, width:ww, height:BH, fill:seg.color });
+    tipOn(r, `${esc(seg.label)}<br><b>${nf(seg.v)}</b> 列 · ${pctTxt(seg.v / total * 100)}`);
+    g.appendChild(r);
+    const lab = seg.short;
+    if (ww > textW(lab, 12) + 18){
+      g.appendChild(txt(x + ww/2, BH/2 + 1, lab,
+        { anchor:"middle", size:12, weight:700, fill:"#fff" }));
+    }
+    x += ww;
+  });
+  s.appendChild(g);
+  mount(container, s);
+}
+
+function renderOverview(){
+  const byLayer = {};
+  LAYER_ORDER.forEach(k => { byLayer[k] = tlist.filter(t => t.layer === k); });
+  const rowsOf = k => byLayer[k].reduce((a, t) => a + (t.rows || 0), 0);
+  const counts = {}; LAYER_ORDER.forEach(k => { counts[k] = rowsOf(k); });
+  const total = LAYER_ORDER.reduce((a, k) => a + counts[k], 0);
+
+  /* ---- proportional bar + legend ---- */
+  drawLayerBar($("#lay-bar"), LAYER_ORDER.map(k => ({
+    key:k, v:counts[k], color:LAYER_COLOR[k],
+    label:layerInfo(k).zh, short:layerInfo(k).zh.split(" ")[0]
+  })), total);
+
+  const lg = $("#lay-legend");
+  clear(lg);
+  LAYER_ORDER.forEach(k => {
+    const inf = layerInfo(k);
+    const r = el("div", "lrow");
+    const sw = el("i", "sw"); sw.style.background = LAYER_COLOR[k];
+    const b = el("b"); b.textContent = inf.zh;
+    const v = el("span", "v");
+    v.textContent = `${nf(counts[k])} 列 · ${total ? pctTxt(counts[k] / total * 100) : "—"}`;
+    r.appendChild(sw); r.appendChild(b); r.appendChild(v);
+    lg.appendChild(r);
+  });
+
+  const cRows = counts.control, cTabs = byLayer.control.length;
+  $("#lay-note").innerHTML = total
+    ? `控制層只有 <b>${nf(cRows)}</b> 列（${cTabs} 張表），占全部 ${pctTxt(cRows / total * 100)} —— `
+      + `數量上是四捨五入的誤差，行為上卻是決定「怎麼算」的那一層。`
+      + `輸入層 ${nf(counts.input)} 列很大但唯讀，計算層 ${nf(counts.calculated)} 列是算出來的、用完就散；`
+      + `真正值得我們自己維護、也值得落檔的，就是那 ${nf(cRows)} 列。`
+    : "目前三層都沒有資料列。";
+
+  /* ---- one panel per layer ---- */
+  const box = $("#lays");
+  clear(box);
+  LAYER_ORDER.forEach(k => {
+    const inf = layerInfo(k);
+    const p = el("div", "lay " + k);
+    const lt = el("div", "lt");
+    const h = el("h3"); h.textContent = inf.zh;
+    const n = el("span", "n");
+    n.textContent = `${nf(byLayer[k].length)} 張表 · ${nf(counts[k])} 列`;
+    lt.appendChild(h); lt.appendChild(n);
+    p.appendChild(lt);
+
+    const d = el("p"); d.textContent = inf.desc; p.appendChild(d);
+    const kp = el("p"); kp.style.color = "#6b6a64"; kp.textContent = inf.keep; p.appendChild(kp);
+
+    const fb = el("div", "lb2");
+    (inf.flags || []).forEach(([lab, cls]) => {
+      const b = el("span", "badge" + (cls ? " " + cls : ""));
+      b.textContent = lab; fb.appendChild(b);
+    });
+    p.appendChild(fb);
+
+    const tc = el("div", "tcards");
+    if (!byLayer[k].length){
+      const e = el("div", "xs muted");
+      e.textContent = "這一層目前沒有表。";
+      tc.appendChild(e);
+    }
+    byLayer[k].forEach(t => tc.appendChild(tableCard(t)));
+    p.appendChild(tc);
+    box.appendChild(p);
+  });
+}
+
+function tableCard(t){
+  const b = el("button", "tc");
+  b.type = "button";
+  b.dataset.name = t.name;
+  b.setAttribute("aria-pressed", String(t.name === cur.name));
+  const t1 = el("div", "t1");
+  const zh = el("span", "zh"); zh.textContent = t.zh || t.name;
+  const rc = el("span", "rc"); rc.textContent = t.rows == null ? "—" : `${nf(t.rows)} 列`;
+  t1.appendChild(zh); t1.appendChild(rc);
+  const t2 = el("div", "t2");
+  const nm = el("span", "nm"); nm.textContent = t.name; t2.appendChild(nm);
+  if (t.source){ const s = el("span", "src"); s.textContent = "· " + t.source; t2.appendChild(s); }
+  const eb = el("span", "badge" + (t.editable ? " ed" : " ro"));
+  eb.textContent = t.editable ? "可改" : "唯讀"; t2.appendChild(eb);
+  const pb = el("span", "badge" + (t.persisted ? " ps" : ""));
+  pb.textContent = t.persisted ? "常駐" : "不常駐"; t2.appendChild(pb);
+  b.appendChild(t1); b.appendChild(t2);
+  if (t.desc) b.title = t.desc;
+  b.onclick = () => selectTable(t.name);
+  return b;
+}
+
+function markCards(){
+  document.querySelectorAll(".tc[data-name]").forEach(b => {
+    b.setAttribute("aria-pressed", String(b.dataset.name === cur.name));
+  });
+}
+
+function fillTableSelect(){
+  const sel = $("#t-sel");
+  clear(sel);
+  const o0 = el("option"); o0.value = ""; o0.textContent = "（選一張表）"; sel.appendChild(o0);
+  LAYER_ORDER.forEach(k => {
+    const list = tlist.filter(t => t.layer === k);
+    if (!list.length) return;
+    const g = el("optgroup");
+    g.label = layerInfo(k).zh;
+    list.forEach(t => {
+      const o = el("option");
+      o.value = t.name;
+      o.textContent = `${t.zh || t.name}（${t.name}）`
+        + (t.rows == null ? "" : ` · ${nf(t.rows)} 列`)
+        + (t.editable ? " · 可改" : "");
+      g.appendChild(o);
+    });
+    sel.appendChild(g);
+  });
+  sel.value = cur.name || "";
+}
+
+async function loadTables(){
+  const path = "/api/tables";
+  $("#ov-loading").hidden = false;
+  $("#ov-err").hidden = true;
+  try {
+    const r = await api(`${path}?sid=${encodeURIComponent(sid)}`);
+    meta = r;
+    tlist = normaliseTables(r);
+    tmap = {}; tlist.forEach(t => { tmap[t.name] = t; });
+    renderOverview();
+    fillTableSelect();
+    renderCtlSection();
+    const total = tlist.reduce((a, t) => a + (t.rows || 0), 0);
+    $("#k-tn").textContent   = `${nf(tlist.length)} 張`;
+    $("#k-rows").textContent = `${nf(total)} 列`;
+    $("#ov-body").hidden = false;
+    return true;
+  } catch (e) {
+    $("#ov-err-msg").textContent = errText(e, path);
+    $("#ov-err").hidden = false;
+    $("#ov-body").hidden = true;
+    return false;
+  } finally {
+    $("#ov-loading").hidden = true;
+  }
+}
+$("#btn-ov-retry").onclick = ev => busy(ev.currentTarget, "重試中", loadTables);
+
+/* ============================================================
+   section 2 — the grid
+   ============================================================ */
+function selectTable(name){
+  if (!name){ return; }
+  const same = (name === cur.name);
+  cur.name = name;
+  lsSet(LS_TBL, name);
+  if (!same){ cur.offset = 0; cur.q = ""; cur.sort = ""; cur.desc = false; $("#t-q").value = ""; }
+  $("#t-sel").value = name;
+  markCards();
+  $("#cell-res").hidden = true;
+  renderCtlSection();
+  loadTable();
+  const card = $("#tv-title");
+  if (card && card.scrollIntoView) card.scrollIntoView({ behavior:"smooth", block:"start" });
+}
+
+$("#t-sel").onchange = () => selectTable($("#t-sel").value);
+$("#t-limit").onchange = () => {
+  const v = num($("#t-limit").value) || 50;
+  cur.limit = v; cur.offset = 0;
+  lsSet(LS_LIM, String(v));
+  if (cur.name) loadTable();
+};
+$("#t-q").addEventListener("input", () => {
+  clearTimeout(qTimer);
+  qTimer = setTimeout(() => {
+    cur.q = $("#t-q").value.trim();
+    cur.offset = 0;
+    if (cur.name) loadTable();
+  }, 280);
+});
+$("#t-q").addEventListener("keydown", ev => {
+  if (ev.key === "Enter"){
+    ev.preventDefault();
+    clearTimeout(qTimer);
+    cur.q = $("#t-q").value.trim();
+    cur.offset = 0;
+    if (cur.name) loadTable();
+  }
+});
+$("#btn-t-reload").onclick = ev => busy(ev.currentTarget, "讀取中", () => loadTable());
+$("#btn-tv-retry").onclick = ev => busy(ev.currentTarget, "重試中", () => loadTable());
+
+$("#pg-first").onclick = () => { if (cur.offset > 0){ cur.offset = 0; loadTable(); } };
+$("#pg-prev").onclick  = () => { if (cur.offset > 0){ cur.offset = Math.max(0, cur.offset - cur.limit); loadTable(); } };
+$("#pg-next").onclick  = () => { if (cur.offset + cur.limit < cur.total){ cur.offset += cur.limit; loadTable(); } };
+$("#pg-last").onclick  = () => {
+  const last = Math.max(0, Math.floor(Math.max(0, cur.total - 1) / cur.limit) * cur.limit);
+  if (last !== cur.offset){ cur.offset = last; loadTable(); }
+};
+
+function updateBaseWarn(){
+  const t = tmap[cur.name];
+  const show = !!(t && t.editable && isBase(sid));
+  $("#tv-base-warn").hidden = !show;
+  $("#tv-base-sid").textContent = sid || "s0";
+}
+
+async function loadTable(){
+  if (!cur.name) return false;
+  const path = `/api/table/${encodeURIComponent(cur.name)}`;
+  const qs = new URLSearchParams({
+    sid: sid, offset: String(cur.offset), limit: String(cur.limit)
+  });
+  if (cur.q) qs.set("q", cur.q);
+  if (cur.sort){ qs.set("sort", cur.sort); qs.set("desc", cur.desc ? "true" : "false"); }
+  $("#tv-pick").hidden = true;
+  $("#tv-loading").hidden = false;
+  $("#tv-err").hidden = true;
+  try {
+    const r = await api(`${path}?${qs.toString()}`);
+    cur.columns = Array.isArray(r.columns) ? r.columns.map(String) : [];
+    cur.rows    = Array.isArray(r.rows) ? r.rows : [];
+    cur.total   = num(r.total) != null ? Number(r.total) : cur.rows.length;
+    cur.offset  = num(r.offset) != null ? Number(r.offset) : cur.offset;
+    cur.limit   = num(r.limit)  != null ? Number(r.limit)  : cur.limit;
+    cur.layer   = String(r.layer || (tmap[cur.name] && tmap[cur.name].layer) || "");
+    cur.editable = r.editable != null
+      ? !!r.editable
+      : !!(tmap[cur.name] && tmap[cur.name].editable);
+    cur.key = String(r.key || (tmap[cur.name] && tmap[cur.name].key) || "id");
+    renderGrid();
+    renderTvMeta();
+    updateBaseWarn();
+    renderCtlSection();
+    $("#tv-body").hidden = false;
+    return true;
+  } catch (e) {
+    $("#tv-err-msg").textContent = errText(e, path);
+    $("#tv-err").hidden = false;
+    $("#tv-body").hidden = true;
+    return false;
+  } finally {
+    $("#tv-loading").hidden = true;
+  }
+}
+
+function renderTvMeta(){
+  const t = tmap[cur.name] || {};
+  const inf = layerInfo(cur.layer || t.layer || "input");
+  $("#tv-title").textContent = `${t.zh || cur.name}　${cur.name}`;
+  const lb = $("#tv-layer");
+  lb.textContent = inf.zh;
+  lb.className = "badge " + (cur.layer === "control" ? "ed" : cur.layer === "calculated" ? "ps" : "ro");
+  $("#tv-rw").textContent = cur.editable ? "可編輯" : "唯讀";
+  $("#tv-rw").className = "badge " + (cur.editable ? "ed" : "");
+  const ps = t.persisted;
+  $("#tv-ps").textContent = ps ? "常駐保存" : "不常駐（重啟就沒了）";
+  $("#tv-ps").className = "badge" + (ps ? " ps" : "");
+  $("#tv-desc").textContent = [t.desc, t.source ? `來源：${t.source}` : "", `主鍵 ${cur.key}`]
+    .filter(Boolean).join("　·　");
+  $("#tv-meta").hidden = false;
+}
+
+/* a column is numeric only when every non-empty value on this page parses */
+function computeNumCols(){
+  const out = {};
+  cur.columns.forEach((c, j) => {
+    let seen = 0, ok = true;
+    for (let i = 0; i < cur.rows.length; i++){
+      const v = cur.rows[i] ? cur.rows[i][j] : null;
+      if (v === null || v === undefined || v === "") continue;
+      seen++;
+      if (typeof v === "number") continue;
+      if (typeof v === "string" && v.trim() !== "" && !isNaN(Number(v))) continue;
+      ok = false; break;
+    }
+    out[c] = ok && seen > 0 && !isEnum(c);
+  });
+  cur.numCols = out;
+}
+
+function cellText(v){
+  if (v === null || v === undefined || v === "") return "—";
+  if (typeof v === "number"){
+    return Math.abs(v - Math.round(v)) < 1e-9
+      ? Math.round(v).toLocaleString("en-US")
+      : v.toLocaleString("en-US", { maximumFractionDigits:6 });
+  }
+  return String(v);
+}
+
+function paintCell(td, v, col){
+  clear(td);
+  td.classList.toggle("nul", v === null || v === undefined || v === "");
+  td.classList.toggle("num", !!cur.numCols[col]);
+  td.classList.toggle("enum", isEnum(col) && cur.editable);
+  td.appendChild(document.createTextNode(cellText(v)));
+}
+
+function renderGrid(){
+  computeNumCols();
+  const box = $("#gridbox");
+  clear(box);
+
+  if (!cur.columns.length){
+    const e = el("div", "empty");
+    e.style.border = "0";
+    e.innerHTML = "<b>這張表沒有欄位定義</b>伺服器回的 <code>columns</code> 是空的。";
+    box.appendChild(e);
+    renderCount();
+    return;
+  }
+
+  const tb = el("table");
+  const thead = el("thead");
+  const trh = el("tr");
+  cur.columns.forEach(c => {
+    const th = el("th");
+    if (cur.numCols[c]) th.classList.add("num");
+    if (cur.sort === c) th.classList.add("srt");
+    th.textContent = c;
+    if (cur.sort === c){
+      const a = el("span", "ar");
+      a.textContent = cur.desc ? "▼" : "▲";
+      th.appendChild(a);
+    }
+    th.title = `點一下依 ${c} 排序（伺服器端），再點一下換升／降冪`;
+    th.onclick = () => {
+      if (cur.sort === c) cur.desc = !cur.desc;
+      else { cur.sort = c; cur.desc = false; }
+      cur.offset = 0;
+      loadTable();
+    };
+    trh.appendChild(th);
+  });
+  thead.appendChild(trh);
+  tb.appendChild(thead);
+
+  const tbody = el("tbody");
+  const keyJ = cur.columns.indexOf(cur.key);
+  cur.rows.forEach((row, i) => {
+    const tr = el("tr");
+    cur.columns.forEach((c, j) => {
+      const td = el("td");
+      td.dataset.r = String(i);
+      td.dataset.c = String(j);
+      const canEdit = cur.editable && j !== keyJ;
+      if (canEdit) td.classList.add("ed");
+      paintCell(td, row ? row[j] : null, c);
+      if (canEdit) td.title = isEnum(c)
+        ? `點一下從允許值裡挑一個（${ENUMS[c].opts.map(o => o[0]).join(" / ")}）`
+        : "點一下直接改，Enter 或點到別處送出";
+      tr.appendChild(td);
+    });
+    tbody.appendChild(tr);
+  });
+  tb.appendChild(tbody);
+
+  if (!cur.rows.length){
+    const tr = el("tr");
+    const td = el("td");
+    td.colSpan = cur.columns.length;
+    td.style.textAlign = "center";
+    td.style.color = "var(--muted)";
+    td.style.padding = "22px 10px";
+    td.textContent = cur.q ? `搜尋「${cur.q}」沒有符合的資料列。` : "這張表目前沒有資料列。";
+    tr.appendChild(td);
+    tbody.appendChild(tr);
+  }
+
+  tbody.addEventListener("click", ev => {
+    const td = ev.target.closest("td.ed");
+    if (!td || !cur.editable) return;
+    if (td.querySelector("input, select")) return;
+    startEdit(td);
+  });
+
+  box.appendChild(tb);
+  box.scrollTop = 0;
+  renderCount();
+}
+
+function renderCount(){
+  const from = cur.total ? cur.offset + 1 : 0;
+  const to   = Math.min(cur.offset + cur.rows.length, cur.total);
+  $("#g-count").textContent = cur.total
+    ? `顯示第 ${nf(from)}–${nf(to)} 列，共 ${nf(cur.total)} 列`
+    : (cur.q ? `顯示第 0–0 列，共 0 列（搜尋「${cur.q}」）` : "顯示第 0–0 列，共 0 列");
+
+  const pages = Math.max(1, Math.ceil(cur.total / Math.max(1, cur.limit)));
+  const page  = Math.min(pages, Math.floor(cur.offset / Math.max(1, cur.limit)) + 1);
+  $("#pg-pos").textContent = `第 ${nf(page)} / ${nf(pages)} 頁`;
+  $("#pg-first").disabled = cur.offset <= 0;
+  $("#pg-prev").disabled  = cur.offset <= 0;
+  const atEnd = cur.offset + cur.limit >= cur.total;
+  $("#pg-next").disabled = atEnd;
+  $("#pg-last").disabled = atEnd;
+  const bits = [];
+  if (cur.q)   bits.push(`搜尋 q=「${cur.q}」`);
+  if (cur.sort) bits.push(`排序 ${cur.sort} ${cur.desc ? "降冪" : "升冪"}`);
+  bits.push("搜尋、排序、翻頁都在伺服器端做");
+  $("#pg-note").textContent = bits.join("　·　");
+}
+
+/* ------------------------------------------------------------ cell edit */
+function startEdit(td){
+  if (editing) return;
+  const ri = +td.dataset.r, ci = +td.dataset.c;
+  const col = cur.columns[ci];
+  const row = cur.rows[ri];
+  if (!row) return;
+  const keyJ = cur.columns.indexOf(cur.key);
+  const rowKey = keyJ >= 0 ? row[keyJ] : null;
+  if (rowKey === null || rowKey === undefined || rowKey === ""){
+    flash(`這一列找不到主鍵欄 ${cur.key} 的值，沒辦法指定要改哪一列。`);
+    return;
+  }
+  const old = row[ci];
+  let done = false;
+  clear(td);
+
+  let field;
+  if (isEnum(col)){
+    field = el("select");
+    const opts = ENUMS[col].opts.map(o => o[0]);
+    // the current value must stay selectable even if it is not in the contract list
+    const cv = old === null || old === undefined ? "" : String(old);
+    if (cv && opts.indexOf(cv) < 0){
+      const o = el("option"); o.value = cv; o.textContent = cv + "（目前值，非契約允許值）";
+      field.appendChild(o);
+    }
+    opts.forEach(v => {
+      const o = el("option"); o.value = v; o.textContent = v;
+      field.appendChild(o);
+    });
+    field.value = cv || opts[0];
+    field.title = ENUMS[col].zh;
+  } else {
+    field = el("input");
+    field.type = "text";
+    field.autocomplete = "off";
+    field.value = old === null || old === undefined ? "" : String(old);
+  }
+  td.appendChild(field);
+  field.focus();
+  if (field.select) { try { field.select(); } catch (_) {} }
+
+  const cancel = () => {
+    if (done) return;
+    done = true;
+    paintCell(td, old, col);
+  };
+  const commit = () => {
+    if (done) return;
+    const nv = field.value;
+    const same = String(old === null || old === undefined ? "" : old) === String(nv);
+    done = true;
+    if (same){ paintCell(td, old, col); return; }
+    postCell(td, ri, ci, rowKey, col, old, nv);
+  };
+
+  field.addEventListener("keydown", ev => {
+    if (ev.key === "Enter"){ ev.preventDefault(); commit(); }
+    else if (ev.key === "Escape"){ ev.preventDefault(); cancel(); }
+  });
+  field.addEventListener("blur", commit);
+  if (isEnum(col)) field.addEventListener("change", commit);
+}
+
+async function postCell(td, ri, ci, rowKey, col, old, nv){
+  const path = `/api/table/${encodeURIComponent(cur.name)}/cell`;
+  editing = true;
+  td.classList.add("busy");
+  clear(td);
+  const s = el("span");
+  s.innerHTML = `<span class="spin" style="color:var(--accent2)"></span>重算中`;
+  s.className = "xs muted";
+  td.appendChild(s);
+  try {
+    const r = await api(path, { method:"POST", body: JSON.stringify({
+      sid: sid, key: String(rowKey), col: col, value: nv
+    })});
+    const after = (r && Object.prototype.hasOwnProperty.call(r, "after")) ? r.after : nv;
+    if (cur.rows[ri]) cur.rows[ri][ci] = after;
+    td.classList.remove("busy");
+    paintCell(td, after, col);
+    td.classList.add("just");
+    setTimeout(() => td.classList.remove("just"), 2400);
+    renderCellResult(r, rowKey, col, old, after);
+    pushLog(r, rowKey, col, old, after);
+    noteControlDirty(cur.name, rowKey, col);
+  } catch (e) {
+    td.classList.remove("busy");
+    paintCell(td, old, col);
+    flash(errText(e, path));
+  } finally {
+    editing = false;
+  }
+}
+
+function renderCellResult(r, rowKey, col, old, after){
+  const sm = (r && r.summary) || {};
+  const dirty = Array.isArray(r && r.dirty) ? r.dirty.map(String) : [];
+  const rec = num(r && r.recomputed);
+  const tot = num(r && r.total_nodes);
+  tilesInto($("#cell-tiles"), [
+    { lb:"改掉的那一格", cls:"hi",
+      vl:`<span style="font-size:14px;font-weight:600;font-family:var(--mono)">${esc(clip(col, 22))}</span>`,
+      nt:`${clip(String(rowKey), 30)}` },
+    { lb:"改成", vl:`<span style="font-size:15px;font-weight:600">${esc(clip(cellText(after), 18))}</span>`,
+      nt:`原本 ${clip(cellText(old), 18)}` },
+    { lb:"重算的節點數", vl:nf(rec), cls:"blue",
+      nt: tot ? `整張網路共 ${nf(tot)} 個節點` : "" },
+    { lb:"這次耗時", vl:fmtMs(r && r.ms), cls:"good",
+      nt: (tot && rec != null && tot > 0) ? `只動了 ${pctTxt(rec / tot * 100)} 的節點` : "" },
+    { lb:"計畫單", vl:nf(sm.planned), nt: sm.late != null ? `其中遲交 ${nf(sm.late)}` : "" },
+    { lb:"最大遲交", vl:`${nf(sm.max_late_days)}<u>天</u>`,
+      nt: sm.delta_cells != null ? `情境 delta ${nf(sm.delta_cells)} 格` : "" }
+  ]);
+
+  const box = $("#cell-chips");
+  clear(box);
+  dirty.slice(0, 24).forEach(n => {
+    const c = el("span", "chip b"); c.textContent = n; box.appendChild(c);
+  });
+  $("#cell-chips-lb").textContent = dirty.length
+    ? `這次被標記為髒節點、往下重算的起點（最多列 24 個，共 ${nf(dirty.length)} 個）`
+    : "";
+  $("#cell-chips-wrap").hidden = !dirty.length;
+
+  const t = tmap[cur.name] || {};
+  $("#cell-note").innerHTML =
+    `控制表只有 ${t.rows == null ? "幾" : nf(t.rows)} 列，但改一格的效果跟改一筆 master data 一樣 ——`
+    + `引擎把受影響的節點標髒、沿拓樸序往下算，比對不到變化的子樹當場剪掉。`
+    + (isBase(sid)
+        ? `這次是在正式資料 <code>${esc(sid)}</code> 上改的，所有情境讀不到自己的值時都會看到這個新值；要落檔請到第四節按「儲存控制表」。`
+        : `這次是在子情境 <code>${esc(sid)}</code> 上改的，只有你看得到；要讓它活過重啟，得先把這個情境 commit 回 base，再到第四節儲存。`);
+  $("#cell-res").hidden = false;
+}
+
+function pushLog(r, rowKey, col, old, after){
+  editLog.unshift({
+    at: nowHM(), sid: sid, table: cur.name, key: String(rowKey), col: col,
+    before: cellText(old), after: cellText(after),
+    rec: num(r && r.recomputed), ms: num(r && r.ms)
+  });
+  if (editLog.length > 40) editLog.length = 40;
+  renderLog();
+}
+
+function renderLog(){
+  const wrap = $("#log-wrap");
+  if (!editLog.length){ wrap.hidden = true; return; }
+  const box = $("#logs");
+  clear(box);
+  const tb = el("table");
+  const thead = el("thead"), trh = el("tr");
+  ["時間", "表 · 列 · 欄", "原值 → 新值", "情境", "重算節點", "耗時 ms"].forEach(h => {
+    const th = el("th"); th.textContent = h; trh.appendChild(th);
+  });
+  thead.appendChild(trh); tb.appendChild(thead);
+  const tbody = el("tbody");
+  editLog.forEach(g => {
+    const tr = el("tr");
+    const c = (s, cls) => { const td = el("td", cls || ""); td.textContent = s; tr.appendChild(td); };
+    c(g.at, "mn");
+    c(`${g.table} · ${clip(g.key, 26)} · ${g.col}`, "mn");
+    c(`${clip(g.before, 14)} → ${clip(g.after, 14)}`);
+    c(g.sid, "mn");
+    c(nf(g.rec), "mn");
+    c(g.ms == null ? "—" : g.ms.toFixed(g.ms < 10 ? 2 : 1), "mn");
+    tbody.appendChild(tr);
+  });
+  tb.appendChild(tbody);
+  box.appendChild(tb);
+  const totMs = editLog.reduce((a, g) => a + (g.ms || 0), 0);
+  $("#log-sum").textContent =
+    `${nf(editLog.length)} 次改動 · 重算合計 ${totMs.toFixed(totMs < 10 ? 2 : 1)} ms`;
+  wrap.hidden = false;
+}
+
+/* ============================================================
+   section 3 — control-table editing docs
+   ============================================================ */
+function renderCtlSection(){
+  const t = tmap[cur.name];
+  const editable = !!(t && t.editable) || (cur.name && cur.editable);
+  $("#ctl-howto").hidden = !editable;
+  $("#ctl-pickone").hidden = !!editable;
+  $("#ctl-keycol").textContent = cur.key || (t && t.key) || "id";
+
+  if (!editable){
+    const ctlTables = tlist.filter(x => x.editable);
+    $("#ctl-pickone-msg").innerHTML = cur.name
+      ? `<code>${esc(cur.name)}</code> 在 <b>${esc(layerInfo((t && t.layer) || cur.layer || "input").zh)}</b>，是唯讀的 ——`
+        + `輸入層由上游餵、計算層由引擎算，兩邊都不該在這裡用手改。可以改的只有控制層這幾張：`
+      : "還沒選表。可以改的只有控制層這幾張：";
+    const jump = $("#ctl-jump");
+    clear(jump);
+    if (!ctlTables.length){
+      const s = el("span", "xs muted");
+      s.textContent = "（表清單還沒讀到，或這個引擎目前沒有控制層的表。）";
+      jump.appendChild(s);
+    }
+    ctlTables.forEach(x => {
+      const b = el("button", "btn ghost sm");
+      b.type = "button";
+      b.textContent = `${x.zh || x.name}（${x.name}）`;
+      b.onclick = () => selectTable(x.name);
+      jump.appendChild(b);
+    });
+  }
+
+  // the enum reference is the contract, not the data — always rendered the same
+  const box = $("#edoc");
+  if (!box.childElementCount){
+    Object.keys(ENUMS).forEach(col => {
+      const d = el("div", "ed1");
+      const h = el("div");
+      const n = el("span", "en"); n.textContent = col;
+      const z = el("span", "ez"); z.textContent = ENUMS[col].zh;
+      h.appendChild(n); h.appendChild(z);
+      d.appendChild(h);
+      const ul = el("ul");
+      ENUMS[col].opts.forEach(([v, desc]) => {
+        const li = el("li");
+        const b = el("b"); b.textContent = v;
+        li.appendChild(b);
+        li.appendChild(document.createTextNode(desc));
+        ul.appendChild(li);
+      });
+      d.appendChild(ul);
+      box.appendChild(d);
+    });
+  }
+  renderLog();
+}
+
+/* ============================================================
+   section 4 — persistence
+   ============================================================ */
+function noteControlDirty(table, key, col){
+  const t = tmap[table];
+  if (!(t && t.persisted)) return;
+  const tag = `${table}.${col}@${key}`;
+  if (ctlDirty.indexOf(tag) < 0) ctlDirty.push(tag);
+  renderCsDirty();
+}
+function renderCsDirty(){
+  const box = $("#cs-dirty");
+  if (!ctlDirty.length){ box.hidden = true; return; }
+  $("#cs-dirty-msg").innerHTML =
+    `這次連線改了 <b>${nf(ctlDirty.length)}</b> 格控制表，還沒寫進 <code>data/control.json</code>。`
+    + (isBase(sid)
+        ? `現在按「儲存控制表」就會把 base 情境目前的控制列整批寫進去。`
+        : `目前在子情境 <code>${esc(sid)}</code>，改動只是 delta —— 儲存寫的是 base 的值，`
+          + `要把你的改動留下來得先到 <a href="/scenarios">情境模擬</a> 把這個情境 commit 回 base，再回來儲存。`);
+  box.hidden = false;
+}
+function updateCsHint(){
+  const h = $("#cs-hint");
+  if (!h) return;
+  h.innerHTML = isBase(sid)
+    ? "儲存寫的是 base 情境 s0 的控制列 —— 也就是你現在看到的這份。"
+    : `儲存寫的永遠是 base 情境的控制列，不是子情境 <code>${esc(sid)}</code> 的。`;
+}
+
+async function loadCtlStatus(){
+  const path = "/api/control/status";
+  $("#cs-loading").hidden = false;
+  $("#cs-err").hidden = true;
+  try {
+    const r = await api(path);
+    ctl = r;
+    renderCs();
+    $("#cs-body").hidden = false;
+    return true;
+  } catch (e) {
+    $("#cs-err-msg").textContent = errText(e, path);
+    $("#cs-err").hidden = false;
+    $("#cs-body").hidden = true;
+    return false;
+  } finally {
+    $("#cs-loading").hidden = true;
+  }
+}
+$("#btn-cs-retry").onclick  = ev => busy(ev.currentTarget, "重試中", loadCtlStatus);
+$("#btn-cs-reload").onclick = ev => busy(ev.currentTarget, "讀取中", loadCtlStatus);
+
+function renderCs(){
+  const r = ctl || {};
+  const exists = !!r.exists;
+  const ctlTables = tlist.filter(t => t.layer === "control");
+  const memRows = ctlTables.reduce((a, t) => a + (t.rows || 0), 0);
+  tilesInto($("#cs-tiles"), [
+    { lb:"控制表檔案", vl:`<span style="font-size:16px">${exists ? "已存在" : "還沒有"}</span>`,
+      cls: exists ? "good" : "bad",
+      nt: exists ? "重啟後會用這個檔覆蓋預設值" : "按下儲存才會產生" },
+    { lb:"檔案裡的控制列數", vl:nf(r.rows), cls:"hi",
+      nt: exists ? "上次儲存寫進去的列數" : "尚未寫入" },
+    { lb:"上次儲存時間", vl:`<span style="font-size:14px;font-weight:600">${esc(r.saved_at || "—")}</span>`,
+      nt: r.saved_at ? "" : "這個檔還沒被寫過" },
+    { lb:"記憶體裡的控制列數", vl:nf(memRows), cls:"blue",
+      nt:`${nf(ctlTables.length)} 張控制表（情境 ${sid || "—"}）` },
+    { lb:"輸入層 / 計算層", vl:`<span style="font-size:15px">不常駐</span>`,
+      nt:"重載就重來、查詢才物化" }
+  ]);
+  $("#cs-path").textContent = r.path || "（伺服器沒回路徑）";
+
+  const memRowsTxt = nf(memRows);
+  const fileRows = num(r.rows);
+  let drift = "";
+  if (exists && fileRows != null && fileRows !== memRows){
+    drift = `檔案裡是 ${nf(fileRows)} 列，記憶體裡是 ${memRowsTxt} 列 —— 兩邊不一樣，表示有改動還沒存，或是存完之後又動過。`;
+  } else if (exists && fileRows != null){
+    drift = `檔案與記憶體都是 ${memRowsTxt} 列，目前一致。`;
+  }
+  $("#cs-note").innerHTML = drift
+    + `重啟之後留下來的只有這個檔：<code>${esc(r.path || "data/control.json")}</code>。`
+    + `輸入層的 master data 會在下一次 <code>POST /api/load</code> 重新生成，計算層則是每次查詢才算 ——`
+    + `所以這一頁上唯一需要「按儲存」的，就是控制層那幾十個格子。`;
+  renderCsDirty();
+  updateCsHint();
+}
+
+$("#btn-save").onclick = ev => busy(ev.currentTarget, "寫入中", async () => {
+  const path = "/api/control/save";
+  let r;
+  try {
+    r = await api(path, { method:"POST", body:"{}" });
+  } catch (e) {
+    flash(errText(e, path));
+    return;
+  }
+  ctlDirty = [];
+  flash(`已把 ${nf(r && r.saved)} 列控制表寫進 ${(r && r.path) || "data/control.json"} —— 重啟後還在。`, "ok");
+  await loadCtlStatus();
+});
+
+/* ============================================================
+   state load / boot
+   ============================================================ */
+async function loadState(){
+  const r = await api("/api/state");
+  st = r;
+  scens = Array.isArray(r.scenarios) ? r.scenarios : [];
+  smap = {}; scens.forEach(s => { smap[s.sid] = s; });
+  const counts = r.counts || {};
+  const loaded = r.loaded != null ? !!r.loaded
+    : Object.values(counts).some(v => Number(v) > 0);
+
+  $("#k-today").textContent  = r.today || "—";
+  $("#k-preset").textContent = r.preset || "尚未載入";
+  $("#k-mem").innerHTML      = r.base_mem_mb ? `${Number(r.base_mem_mb).toFixed(1)}<u>MB</u>` : "—";
+
+  $("#nodata").hidden = loaded;
+  $("#main").hidden   = !loaded;
+  return loaded;
+}
+$("#btn-recheck").onclick = ev => busy(ev.currentTarget, "檢查中", async () => {
+  const loaded = await loadState();
+  if (loaded) await boot(true);
+});
+
+function initialTable(){
+  const h = /(?:^|[#&])t=([^&]+)/.exec(location.hash || "");
+  const fromHash = h ? decodeURIComponent(h[1]) : "";
+  if (fromHash && tmap[fromHash]) return fromHash;
+  const saved = lsGet(LS_TBL);
+  if (saved && tmap[saved]) return saved;
+  // open on the layer the business cares about most: the one we maintain
+  const c = tlist.find(t => t.layer === "control");
+  if (c) return c.name;
+  return tlist.length ? tlist[0].name : "";
+}
+
+async function boot(skipState){
+  try {
+    if (!skipState){
+      const loaded = await loadState();
+      if (!loaded) return;
+    }
+    renderScen();
+    $("#t-limit").value = String(cur.limit);
+    const ok = await loadTables();
+    renderCtlSection();
+    loadCtlStatus();   // independent of the table list — let it settle on its own
+    if (ok){
+      const first = initialTable();
+      if (first){
+        cur.name = first;
+        $("#t-sel").value = first;
+        markCards();
+        renderCtlSection();
+        await loadTable();
+      }
+    }
+  } catch (e) {
+    flash(e.message || String(e));
+  }
+}
+
+/* redraw the proportional bar when the viewport changes shape */
+let rzTimer = null;
+window.addEventListener("resize", () => {
+  clearTimeout(rzTimer);
+  rzTimer = setTimeout(() => { if (tlist.length) renderOverview(); }, 180);
+});
+
+boot();
+</script>
+</body>
+</html>

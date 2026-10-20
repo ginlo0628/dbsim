@@ -1,0 +1,863 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>效能實測 · DeltaSim</title>
+<style>
+[hidden]{display:none!important}
+:root{
+  --bg:#eef2f7; --card:#fff; --line:#dfe6ef; --text:#1f2d3d; --muted:#7a8ca0;
+  --accent:#04699F; --accent2:#03567f; --soft:#e6f1f8; --blue:#4D96C1; --green:#55A4A1;
+  --grid:#e9e9e5; --ghost:#b9b9b2;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  background:var(--bg); color:var(--text);
+  font-family:"Noto Sans TC","Microsoft JhengHei",sans-serif;
+  font-size:15px; line-height:1.65; -webkit-font-smoothing:antialiased;
+  overflow-x:hidden;
+}
+a{color:var(--blue)}
+/* ---------- nav ---------- */
+.nav{background:var(--card); border-bottom:1px solid var(--line); position:sticky; top:0; z-index:40}
+.nav .inner{max-width:1120px; margin:0 auto; padding:9px 16px; display:flex; flex-wrap:wrap; align-items:center; gap:4px 2px}
+.nav .brand{font-weight:700; letter-spacing:.04em; margin-right:12px; white-space:nowrap}
+.nav .brand span{color:var(--accent)}
+.nav a{display:inline-block; padding:5px 10px; border-radius:7px; color:var(--muted); text-decoration:none; font-size:14px; white-space:nowrap}
+.nav a:hover{background:var(--bg); color:var(--text)}
+.nav a[aria-current="page"]{background:var(--soft); color:var(--accent2); font-weight:600}
+/* ---------- layout ---------- */
+.wrap{max-width:1120px; margin:0 auto; padding:22px 16px 64px}
+h1{font-size:26px; margin:6px 0 4px; letter-spacing:.01em}
+.lede{color:var(--muted); margin:0 0 20px; max-width:62ch; font-size:14px}
+.card{background:var(--card); border:1px solid var(--line); border-radius:10px; padding:18px; margin-bottom:16px}
+.card > h2{font-size:16px; margin:0 0 4px}
+.card > .sub{color:var(--muted); font-size:13px; margin:0 0 14px}
+.sec-title{font-size:16px; margin:0 0 2px}
+.sec-sub{color:var(--muted); font-size:13px; margin:0 0 14px}
+/* ---------- controls ---------- */
+.form{display:flex; flex-wrap:wrap; gap:14px; align-items:flex-end}
+.field{display:flex; flex-direction:column; gap:5px; min-width:0}
+.field label{font-size:12px; color:var(--muted); letter-spacing:.03em}
+select,input[type=number],input[type=text],input[type=date]{
+  font-family:inherit; font-size:14px; color:var(--text); background:var(--card);
+  border:1px solid var(--line); border-radius:8px; padding:9px 11px; min-width:0; max-width:100%;
+}
+select:focus,input:focus{outline:2px solid var(--blue); outline-offset:1px}
+#preset{min-width:260px}
+#mutations{width:132px}
+button{
+  font-family:inherit; font-size:14px; font-weight:600; color:#fff; background:var(--accent);
+  border:0; border-radius:8px; padding:10px 20px; cursor:pointer;
+}
+button:hover:not(:disabled){background:var(--accent2)}
+button:disabled{background:var(--ghost); cursor:not-allowed}
+.hint{font-size:12px; color:var(--muted); margin-top:10px}
+/* ---------- status ---------- */
+.status{margin-top:14px; font-size:13px; display:flex; align-items:center; gap:10px; flex-wrap:wrap}
+.bar-track{height:4px; background:var(--grid); border-radius:2px; overflow:hidden; flex:1 1 160px; min-width:120px}
+.bar-track i{display:block; height:100%; width:38%; background:var(--accent); border-radius:2px; animation:slide 1.25s ease-in-out infinite}
+@keyframes slide{0%{transform:translateX(-100%)}100%{transform:translateX(300%)}}
+.err{background:var(--soft); border:1px solid var(--accent); color:var(--accent2); border-radius:8px; padding:11px 13px; font-size:13px}
+/* ---------- hero ---------- */
+.hero{background:var(--card); border:1px solid var(--line); border-radius:10px; padding:24px 18px; margin-bottom:16px; text-align:center}
+.hero .eq{display:flex; flex-wrap:wrap; justify-content:center; align-items:flex-end; gap:6px 18px}
+.hero .term{display:flex; flex-direction:column; align-items:center}
+.hero .term .k{font-size:12px; color:var(--muted); letter-spacing:.06em}
+.hero .term .v{font-size:30px; font-weight:700; line-height:1.15}
+.hero .term .v small{font-size:14px; font-weight:600; color:var(--muted); margin-left:3px}
+.hero .arrow{font-size:24px; color:var(--ghost); padding-bottom:6px}
+.hero .slow .v{color:var(--accent2)}
+.hero .fast .v{color:var(--blue)}
+.hero .big{margin-top:16px; padding-top:16px; border-top:1px solid var(--grid)}
+.hero .big .n{font-size:68px; font-weight:800; line-height:1; color:var(--accent); letter-spacing:-.02em}
+.hero .big .n em{font-style:normal; font-size:32px; font-weight:700; margin-left:4px}
+.hero .big .cap{font-size:13px; color:var(--muted); margin-top:6px}
+/* ---------- stat tiles ---------- */
+.tiles{display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin-bottom:16px}
+.tile{background:var(--card); border:1px solid var(--line); border-radius:10px; padding:13px 14px}
+.tile .k{font-size:12px; color:var(--muted)}
+.tile .v{font-size:24px; font-weight:700; line-height:1.25; margin-top:2px}
+.tile .v small{font-size:13px; font-weight:600; color:var(--muted); margin-left:2px}
+.tile .n{font-size:12px; color:var(--muted); margin-top:1px}
+/* ---------- charts ---------- */
+.chartwrap{position:relative; width:100%}
+.chartwrap svg{display:block; width:100%; height:auto}
+.legend{display:flex; flex-wrap:wrap; gap:6px 16px; margin:0 0 12px; font-size:12px; color:var(--muted)}
+.legend b{display:inline-flex; align-items:center; gap:6px; font-weight:500; color:var(--text)}
+.legend .sw{width:11px; height:11px; border-radius:3px; display:inline-block}
+.legend .ln{width:16px; height:2px; border-radius:1px; display:inline-block}
+.tt{
+  position:absolute; pointer-events:none; opacity:0; transition:opacity .08s;
+  background:var(--text); color:#fff; font-size:12px; line-height:1.5; padding:6px 9px;
+  border-radius:6px; white-space:nowrap; z-index:20; transform:translate(-50%,-100%);
+}
+.tt b{font-weight:600}
+.note{font-size:12px; color:var(--muted); margin-top:12px; border-left:2px solid var(--grid); padding-left:10px}
+/* ---------- tables ---------- */
+details{margin-top:12px}
+summary{font-size:12px; color:var(--blue); cursor:pointer; width:fit-content}
+summary:hover{text-decoration:underline}
+.tblwrap{max-height:340px; overflow:auto; border:1px solid var(--line); border-radius:8px; margin-top:10px}
+table{width:100%; border-collapse:collapse; font-size:13px; font-variant-numeric:tabular-nums}
+th,td{padding:7px 10px; text-align:right; white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+thead th{position:sticky; top:0; background:var(--card); color:var(--muted); font-weight:600; font-size:12px; border-bottom:1px solid var(--line); z-index:2}
+tbody tr+tr td{border-top:1px solid var(--grid)}
+tbody tr:hover td{background:#fafaf8}
+td .minib{display:inline-block; height:7px; border-radius:0 3px 3px 0; background:var(--blue); vertical-align:middle}
+/* ---------- conclusion ---------- */
+.concl{background:var(--card); border:1px solid var(--line); border-left:3px solid var(--accent); border-radius:10px; padding:18px}
+.concl h2{font-size:16px; margin:0 0 10px}
+.concl ol{margin:0; padding-left:1.3em}
+.concl li{margin-bottom:10px; font-size:14px}
+.concl li:last-child{margin-bottom:0}
+.concl b{color:var(--accent2); font-weight:700; font-variant-numeric:tabular-nums}
+.concl .kicker{font-size:13px; color:var(--muted); margin:12px 0 0; padding-top:12px; border-top:1px solid var(--grid)}
+@media (max-width:560px){
+  .nav .inner{padding:7px 16px}
+  .nav .brand{margin-right:8px; font-size:14px}
+  .nav a{padding:4px 7px; font-size:13px}
+  h1{font-size:22px}
+  .hero .big .n{font-size:52px}
+  .hero .term .v{font-size:24px}
+  .form{gap:12px}
+  .field{flex:1 1 100%}
+  #preset,#mutations{min-width:0; width:100%}
+  button{width:100%}
+}
+</style>
+
+<link rel="stylesheet" href="/static/_theme.css">
+<script src="/static/_theme.js"></script>
+</head>
+<body>
+
+<nav class="nav">
+  <div class="inner">
+    <div class="brand">Delta<span>Sim</span></div>
+    <a href="/overview">總覽</a>
+    <a href="/workbook">儀表板</a>
+    <a href="/demand">需求轉換</a>
+    <a href="/scenarios">情境模擬</a>
+    <a href="/concurrent">併行規劃</a>
+    <a href="/ctp">接單試算</a>
+    <a href="/bench" aria-current="page">效能實測</a>
+    <a href="/network">供應網路</a>
+    <a href="/data">資料瀏覽</a>
+    <a href="/arch">技術架構</a>
+  </div>
+</nav>
+
+<main class="wrap">
+  <h1>效能實測</h1>
+  <p class="lede">
+    同一份資料、同一套演算法，比較「每次改動都全量重算」與「只重算受影響節點的增量重算」。
+    下方所有數字都是這台機器當場跑出來的實測值，不是估算。
+  </p>
+
+  <section class="card">
+    <h2>實測設定</h2>
+    <p class="sub">選資料規模與隨機改動次數，按下開始後會重新載入資料、跑一次全量重算，再連續做 N 次隨機改動的增量重算。</p>
+    <div class="form">
+      <div class="field">
+        <label for="preset">資料規模</label>
+        <select id="preset">
+          <option value="small">small — 約 260 個料號</option>
+          <option value="medium" selected>medium — 約 2,600 個料號</option>
+          <option value="large">large — 約 13,000 個料號、84,000 筆 BOM</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="mutations">隨機改動次數</label>
+        <input id="mutations" type="number" value="20" min="1" max="200" step="1">
+      </div>
+      <div class="field">
+        <button id="run" type="button">開始實測</button>
+      </div>
+    </div>
+    <p class="hint">large 規模的全量重算可能要數十秒，實測期間按鈕會鎖住，請不要重新整理頁面。</p>
+    <div class="status" id="status" hidden>
+      <span id="statusText">實測進行中…</span>
+      <span class="bar-track"><i></i></span>
+    </div>
+    <div class="status" id="errBox" hidden><div class="err" id="errText"></div></div>
+  </section>
+
+  <div id="result" hidden>
+
+    <section class="hero">
+      <div class="eq">
+        <div class="term slow">
+          <div class="k">全量重算</div>
+          <div class="v" id="heroFull">—</div>
+        </div>
+        <div class="arrow">→</div>
+        <div class="term fast">
+          <div class="k">增量重算</div>
+          <div class="v" id="heroIncr">—</div>
+        </div>
+      </div>
+      <div class="big">
+        <div class="n" id="heroSpeed">—</div>
+        <div class="cap" id="heroCap">同一筆改動，重算一次所需時間的倍數差距</div>
+      </div>
+    </section>
+
+    <div class="tiles" id="tiles"></div>
+
+    <section class="card">
+      <h2 class="sec-title">重算時間：全量 vs 每一次增量</h2>
+      <p class="sec-sub" id="chartASub">兩者畫在同一條刻度上。增量重算的長條幾乎看不見，正是因為它快到這個程度。</p>
+      <div class="legend">
+        <b><i class="sw" style="background:var(--accent)"></i>全量重算（每次改動都重跑整張網路）</b>
+        <b><i class="sw" style="background:var(--blue)"></i>增量重算（只重跑受影響的節點）</b>
+      </div>
+      <div class="chartwrap" id="chartA"><div class="tt"></div></div>
+      <p class="note" id="chartANote"></p>
+    </section>
+
+    <section class="card">
+      <h2 class="sec-title">增量重算細節（放大到自己的刻度）</h2>
+      <p class="sec-sub">把增量重算單獨拉出來看每一次的差異。改到上層規劃件會牽動較多節點、時間較長；改到底層採購件幾乎不影響別人。</p>
+      <div class="chartwrap" id="chartB"><div class="tt"></div></div>
+      <details>
+        <summary>展開逐次明細資料表</summary>
+        <div class="tblwrap">
+          <table id="tblIncr">
+            <thead><tr><th>改動</th><th>受影響節點</th><th>實際重算</th><th>耗時（ms）</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </details>
+    </section>
+
+    <section class="card" id="memCard">
+      <h2 class="sec-title">記憶體：開 N 個情境不是 N 倍記憶體</h2>
+      <p class="sec-sub">情境只存「跟父情境不一樣的那幾格」，不複製整份資料。虛線區塊是因此省下來的記憶體。</p>
+      <div class="legend">
+        <b><i class="ln" style="background:var(--blue)"></i>實測總記憶體（基準資料＋所有情境差異）</b>
+        <b><i class="ln" style="background:var(--ghost)"></i>若每個情境都複製一份完整資料</b>
+      </div>
+      <div class="chartwrap" id="chartC"><div class="tt"></div></div>
+      <details>
+        <summary>展開記憶體資料表</summary>
+        <div class="tblwrap">
+          <table id="tblMem">
+            <thead><tr><th>情境數</th><th>實測總計（MB）</th><th>其中情境差異（MB）</th><th>完整複製推估（MB）</th><th>省下</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </details>
+    </section>
+
+    <section class="concl">
+      <h2>結論</h2>
+      <ol id="conclList"></ol>
+      <p class="kicker" id="conclKicker"></p>
+    </section>
+
+  </div>
+</main>
+
+<script>
+"use strict";
+/* ============================================================
+   DeltaSim / bench page.
+   Pure native JS, no external resources. All charts are inline SVG.
+   Palette is fixed by CONTRACTS.md section 9; node-type / series
+   identity therefore never relies on hue alone -- every series is
+   named in a legend and the extremes carry direct labels.
+   ============================================================ */
+
+const C = {
+  text:'#1f2d3d', muted:'#7a8ca0', line:'#dfe6ef', grid:'#e9e9e5',
+  accent:'#04699F', accent2:'#03567f', soft:'#e6f1f8', blue:'#4D96C1',
+  green:'#55A4A1', ghost:'#b9b9b2', card:'#ffffff'
+};
+const NS = 'http://www.w3.org/2000/svg';
+
+let state = { data:null, busy:false };
+
+/* ---------- small helpers ---------- */
+const $ = id => document.getElementById(id);
+
+function fmt(x, d){
+  if (x === null || x === undefined || !isFinite(x)) return '—';
+  const f = (d === undefined)
+    ? (Math.abs(x) >= 100 ? 0 : Math.abs(x) >= 10 ? 1 : 2)
+    : d;
+  return x.toLocaleString('zh-TW', {minimumFractionDigits:f, maximumFractionDigits:f});
+}
+function fmtInt(x){
+  if (x === null || x === undefined || !isFinite(x)) return '—';
+  return Math.round(x).toLocaleString('zh-TW');
+}
+/* ms -> human sentence fragment, e.g. "2,480 ms（約 2.5 秒）" */
+function msHuman(ms){
+  if (!isFinite(ms)) return '—';
+  if (ms >= 1000) return fmt(ms,0) + ' ms（約 ' + fmt(ms/1000, ms/1000 >= 10 ? 0 : 1) + ' 秒）';
+  return fmt(ms) + ' ms';
+}
+function mean(a){ return a.length ? a.reduce((s,v)=>s+v,0)/a.length : 0; }
+function median(a){
+  if (!a.length) return 0;
+  const s = a.slice().sort((x,y) => x - y), h = s.length >> 1;
+  return s.length % 2 ? s[h] : (s[h-1] + s[h]) / 2;
+}
+/* the engine reports avg_incr_ms itself; fall back to our own mean */
+function avgIncr(){
+  const d = state.data;
+  if (isFinite(d.avg_incr_ms)) return Number(d.avg_incr_ms);
+  return mean((d.incr || []).map(r => r.ms || 0));
+}
+
+function svg(tag, attrs){
+  const e = document.createElementNS(NS, tag);
+  if (attrs) for (const k in attrs) if (attrs[k] !== null && attrs[k] !== undefined) e.setAttribute(k, attrs[k]);
+  return e;
+}
+function txt(x, y, s, o){
+  o = o || {};
+  const t = svg('text', {
+    x:x, y:y, fill:o.fill || C.muted, 'font-size':o.size || 11,
+    'text-anchor':o.anchor || 'start', 'font-weight':o.weight || 400,
+    'dominant-baseline':o.baseline || 'middle'
+  });
+  t.style.fontFamily = 'inherit';
+  if (o.tabular) t.style.fontVariantNumeric = 'tabular-nums';
+  t.textContent = s;
+  return t;
+}
+/* rough text width at a given px size for our CJK/latin mix */
+function textW(s, size){
+  let w = 0;
+  for (const ch of String(s)) w += (ch.charCodeAt(0) > 0x2e80 ? 1.0 : 0.56) * size;
+  return w;
+}
+/* horizontal bar: rounded data-end on the right, square at the baseline */
+function hbarPath(x, y, w, h, r){
+  r = Math.max(0, Math.min(r, h/2, w));
+  if (r <= 0.6) return 'M'+x+','+y+'h'+w+'v'+h+'h'+(-w)+'z';
+  return 'M'+x+','+y+'h'+(w-r)+'a'+r+','+r+' 0 0 1 '+r+','+r
+       + 'v'+(h-2*r)+'a'+r+','+r+' 0 0 1 '+(-r)+','+r+'h'+(-(w-r))+'z';
+}
+function niceTicks(max, count){
+  if (!(max > 0)) return [0, 1];
+  const raw = max / count;
+  const mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const n = raw / mag;
+  const step = (n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10) * mag;
+  const out = [];
+  for (let v = 0; v <= max * 1.0000001; v += step) out.push(+v.toFixed(10));
+  if (out[out.length-1] < max) out.push(+(out[out.length-1] + step).toFixed(10));
+  return out;
+}
+/* One decimal count for the whole axis, chosen from the tick step -- otherwise
+   small ranges print duplicate labels like 0 / 1 / 1 / 2. */
+function tickFmt(ticks){
+  const step = ticks.length > 1 ? Math.abs(ticks[1] - ticks[0]) : 1;
+  const dec = step >= 1 ? 0 : step >= 0.1 ? 1 : step >= 0.01 ? 2 : 3;
+  return v => v.toLocaleString('zh-TW', {minimumFractionDigits:dec, maximumFractionDigits:dec});
+}
+function tipOn(wrap, el, html){
+  const tt = wrap.querySelector('.tt');
+  el.addEventListener('mouseenter', () => { tt.innerHTML = html; tt.style.opacity = 1; });
+  el.addEventListener('mousemove', ev => {
+    const r = wrap.getBoundingClientRect();
+    tt.style.left = Math.max(60, Math.min(r.width - 60, ev.clientX - r.left)) + 'px';
+    tt.style.top  = (ev.clientY - r.top - 10) + 'px';
+  });
+  el.addEventListener('mouseleave', () => { tt.style.opacity = 0; });
+}
+function clear(node){ while (node.firstChild) node.removeChild(node.firstChild); }
+function mount(wrapId, s){
+  const wrap = $(wrapId);
+  const old = wrap.querySelector('svg');
+  if (old) old.remove();
+  wrap.insertBefore(s, wrap.firstChild);
+  return wrap;
+}
+
+/* ============================================================
+   Chart A -- full recompute vs each incremental, one shared scale
+   ============================================================ */
+function chartA(){
+  const d = state.data;
+  const wrap = $('chartA');
+  const W = Math.max(300, wrap.clientWidth || 640);
+  const incr = d.incr || [];
+  const n = incr.length;
+  const barH = n <= 10 ? 16 : n <= 24 ? 11 : n <= 48 ? 7 : 5;
+  const gap  = Math.max(3, Math.round(barH * 0.55));
+  const labW = W < 520 ? 62 : 92;
+  const padL = labW, padR = 14, padT = 26, padB = 30;
+  const rowH = barH + gap;
+  const plotH = (n + 1) * rowH + 10;
+  const H = padT + plotH + padB;
+  const plotW = Math.max(60, W - padL - padR);
+
+  const maxV = Math.max(d.full_ms || 0, ...incr.map(r => r.ms || 0));
+  const ticks = niceTicks(maxV, W < 520 ? 3 : 5);
+  const dom = ticks[ticks.length-1] || 1;
+  const sx = v => padL + (Math.max(0, v) / dom) * plotW;
+
+  const s = svg('svg', {viewBox:'0 0 '+W+' '+H, width:W, height:H, role:'img',
+    'aria-label':'全量重算與每次增量重算的耗時比較長條圖'});
+  s.style.fontFamily = 'inherit';
+
+  // gridlines: hairline, solid, recessive
+  const tf = tickFmt(ticks);
+  ticks.forEach(t => {
+    s.appendChild(svg('line', {x1:sx(t), y1:padT-6, x2:sx(t), y2:padT+plotH,
+      stroke:t===0?C.line:C.grid, 'stroke-width':1}));
+    s.appendChild(txt(sx(t), padT+plotH+14, tf(t), {anchor:t===0?'start':'middle', size:10, tabular:true}));
+  });
+  s.appendChild(txt(padL, H-6, '毫秒（ms）', {size:10}));
+
+  const rows = [{k:'全量重算', v:d.full_ms || 0, full:true, meta:'整張網路 '+fmtInt(d.nodes)+' 個節點全部重跑'}];
+  incr.forEach((r,i) => rows.push({
+    k:'改動 '+(i+1), v:r.ms || 0, full:false,
+    meta:(r.mutation ? String(r.mutation) : '隨機改動 '+(i+1)),
+    dirty:r.dirty, rec:r.recomputed
+  }));
+
+  const worst = Math.max(0, ...incr.map(r => r.ms || 0));
+  const labelEvery = n <= 14 ? 1 : n <= 30 ? 3 : n <= 60 ? 6 : 12;
+
+  rows.forEach((r,i) => {
+    const y = padT + i * rowH;
+    const w = Math.max(r.v > 0 ? 2 : 0, sx(r.v) - padL);
+    const col = r.full ? C.accent : C.blue;
+
+    // row label (only every Nth for dense charts, but always the full bar)
+    if (r.full || (i-1) % labelEvery === 0 || i === rows.length-1){
+      s.appendChild(txt(padL - 8, y + barH/2, r.k,
+        {anchor:'end', size:r.full?11:10, fill:r.full?C.text:C.muted, weight:r.full?600:400}));
+    }
+    // 2px surface gap between adjacent bars comes from `gap` >= 3
+    const p = svg('path', {d:hbarPath(padL, y, w, barH, 4), fill:col});
+    s.appendChild(p);
+
+    // hit target wider than the mark
+    const hit = svg('rect', {x:padL, y:y-gap/2, width:plotW, height:barH+gap, fill:'transparent'});
+    s.appendChild(hit);
+    tipOn(wrap, hit, '<b>'+r.k+'</b> · '+fmt(r.v)+' ms<br>'+r.meta
+      + (r.rec !== undefined ? '<br>受影響 '+fmtInt(r.dirty)+' 個，重算 '+fmtInt(r.rec)+' 個節點' : ''));
+
+    // direct labels: only the full bar and the slowest incremental.
+    // Measure first -- a label that will not fit moves instead of being clipped.
+    const isWorst = !r.full && r.v === worst && worst > 0;
+    if (r.full || isWorst){
+      const lab = fmt(r.v) + ' ms';
+      const tw = textW(lab, 11);
+      let labEnd = null;
+      if (padL + w + 6 + tw <= W - padR){
+        s.appendChild(txt(padL + w + 6, y + barH/2, lab, {size:11, fill:C.text, weight:600, tabular:true}));
+        labEnd = padL + w + 6 + tw;
+      } else if (w > tw + 14){
+        // fits inside the bar: white on the fill clears contrast
+        s.appendChild(txt(padL + w - 7, y + barH/2, lab, {size:11, fill:'#fff', weight:600, anchor:'end', tabular:true}));
+      } else {
+        s.appendChild(txt(W - padR, y + barH/2, lab, {size:11, fill:C.text, weight:600, anchor:'end', tabular:true}));
+      }
+      const note = '（最慢的一次）';
+      if (isWorst && labEnd !== null && labEnd + 6 + textW(note, 10) <= W - padR){
+        s.appendChild(txt(labEnd + 6, y + barH/2, note, {size:10}));
+      }
+    }
+  });
+
+  mount('chartA', s);
+
+  const avg = mean(incr.map(r => r.ms || 0));
+  $('chartANote').textContent =
+    '最上面那條是全量重算 ' + fmt(d.full_ms) + ' ms；下面 ' + n +
+    ' 條是增量重算，平均 ' + fmt(avg) + ' ms、最慢 ' + fmt(worst) +
+    ' ms。它們在這張圖上細到幾乎看不見，是刻度真實的結果，不是畫錯。';
+}
+
+/* ============================================================
+   Chart B -- incremental only, own scale (small multiple, one axis)
+   ============================================================ */
+function chartB(){
+  const d = state.data;
+  const incr = d.incr || [];
+  const wrap = $('chartB');
+  const W = Math.max(300, wrap.clientWidth || 640);
+  const n = incr.length;
+  const padL = 44, padR = 16, padT = 20, padB = 34;
+  const H = Math.max(170, Math.min(300, 150 + n * 2));
+  const plotW = Math.max(60, W - padL - padR);
+  const plotH = H - padT - padB;
+
+  const maxV = Math.max(...incr.map(r => r.ms || 0), 0.001);
+  const ticks = niceTicks(maxV, 4);
+  const dom = ticks[ticks.length-1] || 1;
+  const sy = v => padT + plotH - (Math.max(0,v) / dom) * plotH;
+
+  const slot = plotW / Math.max(1, n);
+  const barW = Math.max(2, Math.min(24, slot - 2)); // 2px surface gap between neighbours
+
+  const s = svg('svg', {viewBox:'0 0 '+W+' '+H, width:W, height:H, role:'img',
+    'aria-label':'每一次增量重算的耗時直條圖'});
+  s.style.fontFamily = 'inherit';
+
+  const tf = tickFmt(ticks);
+  ticks.forEach(t => {
+    s.appendChild(svg('line', {x1:padL, y1:sy(t), x2:W-padR, y2:sy(t),
+      stroke:t===0?C.line:C.grid, 'stroke-width':1}));
+    s.appendChild(txt(padL-7, sy(t), tf(t), {anchor:'end', size:10, tabular:true}));
+  });
+  s.appendChild(txt(padL-7, padT-10, 'ms', {anchor:'end', size:10}));
+
+  const avg = mean(incr.map(r => r.ms || 0));
+  // average reference line: solid hairline in the de-emphasis hue
+  s.appendChild(svg('line', {x1:padL, y1:sy(avg), x2:W-padR, y2:sy(avg),
+    stroke:C.ghost, 'stroke-width':1}));
+  const avgLab = '平均 ' + fmt(avg) + ' ms';
+  s.appendChild(txt(W-padR, sy(avg)-9, avgLab, {anchor:'end', size:10, fill:C.text}));
+
+  let worstI = 0;
+  incr.forEach((r,i) => { if ((r.ms||0) > (incr[worstI].ms||0)) worstI = i; });
+
+  incr.forEach((r,i) => {
+    const x = padL + i * slot + (slot - barW)/2;
+    const y = sy(r.ms || 0);
+    const h = Math.max(1.5, padT + plotH - y);
+    const rr = Math.min(4, barW/2, h);
+    const p = svg('path', {
+      d:'M'+x+','+(y+rr)+'a'+rr+','+rr+' 0 0 1 '+rr+','+(-rr)+'h'+(barW-2*rr)
+        +'a'+rr+','+rr+' 0 0 1 '+rr+','+rr+'v'+(h-rr)+'h'+(-barW)+'z',
+      fill:C.blue
+    });
+    s.appendChild(p);
+    const hit = svg('rect', {x:padL + i*slot, y:padT, width:slot, height:plotH, fill:'transparent'});
+    s.appendChild(hit);
+    tipOn(wrap, hit, '<b>改動 '+(i+1)+'</b> · '+fmt(r.ms)+' ms<br>'
+      + (r.mutation ? String(r.mutation)+'<br>' : '')
+      + '受影響 '+fmtInt(r.dirty)+' 個 → 實際重算 '+fmtInt(r.recomputed)+' 個節點');
+    if (i === worstI && n > 1){
+      s.appendChild(txt(x + barW/2, y - 9, fmt(r.ms), {anchor:'middle', size:10, fill:C.text, weight:600, tabular:true}));
+    }
+  });
+
+  s.appendChild(txt(padL, H-8, '第 1 次改動', {size:10}));
+  s.appendChild(txt(W-padR, H-8, '第 '+n+' 次改動', {anchor:'end', size:10}));
+
+  mount('chartB', s);
+
+  // per-mutation table
+  const tb = $('tblIncr').querySelector('tbody');
+  clear(tb);
+  const maxMs = Math.max(...incr.map(r=>r.ms||0), 0.001);
+  incr.forEach((r,i) => {
+    const tr = document.createElement('tr');
+    const c1 = document.createElement('td');
+    c1.textContent = (i+1) + '. ' + (r.mutation !== undefined && r.mutation !== null ? String(r.mutation) : '隨機改動');
+    const c2 = document.createElement('td'); c2.textContent = fmtInt(r.dirty);
+    const c3 = document.createElement('td'); c3.textContent = fmtInt(r.recomputed);
+    const c4 = document.createElement('td');
+    const b = document.createElement('i');
+    b.className = 'minib';
+    b.style.width = Math.max(2, 46 * (r.ms||0) / maxMs) + 'px';
+    b.style.marginRight = '7px';
+    c4.appendChild(b);
+    c4.appendChild(document.createTextNode(fmt(r.ms)));
+    tr.append(c1,c2,c3,c4);
+    tb.appendChild(tr);
+  });
+}
+
+/* ============================================================
+   Chart C -- memory vs scenario count, actual vs full-copy baseline
+   ============================================================ */
+function memModel(){
+  const d = state.data;
+  const raw = (d.scenarios_mem || []).slice()
+    .filter(p => p && isFinite(p.n) && isFinite(p.mb))
+    .sort((a,b) => a.n - b.n);
+  if (raw.length < 2) return null;
+
+  // `mb` may be either the scenario DELTA only (the engine reports it that way,
+  // with the base dataset in base_mem_mb / per-point base_mb) or an absolute
+  // total. Decide from the numbers: if every mb is still well under the base,
+  // it has to be a delta.
+  let base = null;
+  if (isFinite(d.base_mem_mb)) base = Number(d.base_mem_mb);
+  else if (isFinite(raw[0].base_mb)) base = Number(raw[0].base_mb);
+  const maxMb = Math.max(...raw.map(p => p.mb));
+  const isDelta = base !== null && base > 0 && maxMb < base * 0.9;
+
+  const pts = raw.map(p => {
+    const b = isFinite(p.base_mb) ? Number(p.base_mb) : base;
+    const total = isDelta ? (b + p.mb) : p.mb;
+    // full-copy baseline: the dataset itself plus one complete copy per scenario
+    const copy = isDelta ? b * (1 + p.n)
+               : (raw[0].n > 0 ? raw[0].mb * (p.n / raw[0].n) : raw[0].mb * (1 + p.n - raw[0].n));
+    return {n:p.n, mb:total, delta:(isDelta ? p.mb : total - raw[0].mb), copy:copy};
+  });
+  const p0 = pts[0], last = pts[pts.length-1];
+  const span = Math.max(1, last.n - p0.n);
+  return {
+    pts, p0, last, base, isDelta,
+    perScenario: (last.mb - p0.mb) / span,
+    savedPct: last.copy > 0 ? (1 - last.mb / last.copy) * 100 : 0
+  };
+}
+
+function chartC(){
+  const m = state.mem;
+  const card = $('memCard');
+  if (!m){ card.hidden = true; return; }
+  card.hidden = false;
+
+  const wrap = $('chartC');
+  const W = Math.max(300, wrap.clientWidth || 640);
+  const padL = 52, padR = W < 520 ? 16 : 70, padT = 22, padB = 36;
+  const H = W < 520 ? 230 : 260;
+  const plotW = Math.max(60, W - padL - padR);
+  const plotH = H - padT - padB;
+
+  const xs = m.pts.map(p => p.n);
+  const xmin = Math.min(...xs), xmax = Math.max(...xs);
+  const ymax = Math.max(...m.pts.map(p => p.copy));
+  const ticks = niceTicks(ymax, 4);
+  const dom = ticks[ticks.length-1] || 1;
+  const sx = n => padL + (xmax === xmin ? plotW/2 : (n - xmin) / (xmax - xmin) * plotW);
+  const sy = v => padT + plotH - (Math.max(0,v) / dom) * plotH;
+
+  const s = svg('svg', {viewBox:'0 0 '+W+' '+H, width:W, height:H, role:'img',
+    'aria-label':'情境數與記憶體用量折線圖，實測與完整複製推估的比較'});
+  s.style.fontFamily = 'inherit';
+
+  const tf = tickFmt(ticks);
+  ticks.forEach(t => {
+    s.appendChild(svg('line', {x1:padL, y1:sy(t), x2:W-padR, y2:sy(t),
+      stroke:t===0?C.line:C.grid, 'stroke-width':1}));
+    s.appendChild(txt(padL-7, sy(t), tf(t), {anchor:'end', size:10, tabular:true}));
+  });
+  s.appendChild(txt(padL-7, padT-10, 'MB', {anchor:'end', size:10}));
+
+  // saved-memory band between the two series
+  const bandTop = m.pts.map(p => sx(p.n)+','+sy(p.copy)).join(' ');
+  const bandBot = m.pts.slice().reverse().map(p => sx(p.n)+','+sy(p.mb)).join(' ');
+  s.appendChild(svg('polygon', {points:bandTop+' '+bandBot, fill:C.soft}));
+
+  const line = (key, color, dashKey) => {
+    const d = m.pts.map((p,i) => (i?'L':'M') + sx(p.n) + ',' + sy(p[key])).join(' ');
+    const el = svg('path', {d:d, fill:'none', stroke:color, 'stroke-width':2,
+      'stroke-linejoin':'round', 'stroke-linecap':'round'});
+    if (dashKey) el.setAttribute('stroke-dasharray', '5 4');
+    s.appendChild(el);
+  };
+  line('copy', C.ghost, true);
+  line('mb', C.blue, false);
+
+  // x ticks + markers with a 2px surface ring
+  m.pts.forEach(p => {
+    s.appendChild(txt(sx(p.n), H-16, fmtInt(p.n), {anchor:'middle', size:10, tabular:true}));
+    const c = svg('circle', {cx:sx(p.n), cy:sy(p.mb), r:4.5, fill:C.blue, stroke:C.card, 'stroke-width':2});
+    s.appendChild(c);
+    const hit = svg('circle', {cx:sx(p.n), cy:sy(p.mb), r:16, fill:'transparent'});
+    s.appendChild(hit);
+    tipOn(wrap, hit, '<b>'+fmtInt(p.n)+' 個情境</b><br>實測總記憶體 '+fmt(p.mb)+' MB'
+      + (m.isDelta ? '（基準 '+fmt(m.base)+' ＋ 情境差異 '+fmt(p.delta,4)+'）' : '')
+      + '<br>若完整複製要 '+fmt(p.copy,0)+' MB');
+  });
+  s.appendChild(txt(padL, H-2, '同時開啟的情境數', {size:10}));
+
+  // direct labels on the endpoints only
+  const last = m.last;
+  if (W < 520){
+    s.appendChild(txt(sx(last.n), sy(last.mb)-13, fmt(last.mb)+' MB',
+      {anchor:'end', size:11, fill:C.text, weight:600, tabular:true}));
+    s.appendChild(txt(sx(last.n), sy(last.copy)+15, fmt(last.copy,0)+' MB',
+      {anchor:'end', size:11, fill:C.muted, weight:600, tabular:true}));
+  } else {
+    s.appendChild(txt(sx(last.n)+9, sy(last.mb), fmt(last.mb)+' MB',
+      {size:11, fill:C.text, weight:600, tabular:true}));
+    s.appendChild(txt(sx(last.n)+9, sy(last.copy), fmt(last.copy,0)+' MB',
+      {size:11, fill:C.muted, weight:600, tabular:true}));
+  }
+
+  mount('chartC', s);
+
+  const tb = $('tblMem').querySelector('tbody');
+  clear(tb);
+  m.pts.forEach(p => {
+    const tr = document.createElement('tr');
+    const cells = [fmtInt(p.n), fmt(p.mb), fmt(p.delta, 4), fmt(p.copy,0),
+      p.copy > 0 ? fmt((1 - p.mb/p.copy)*100, 1) + '%' : '—'];
+    cells.forEach(v => { const td = document.createElement('td'); td.textContent = v; tr.appendChild(td); });
+    tb.appendChild(tr);
+  });
+}
+
+/* ============================================================
+   Hero + tiles + conclusion (all generated from the response)
+   ============================================================ */
+function renderHeadline(){
+  const d = state.data;
+  const incr = (d.incr || []).map(r => r.ms || 0);
+  const avg = avgIncr();
+  const speed = (d.speedup !== undefined && d.speedup !== null && isFinite(d.speedup))
+    ? d.speedup
+    : (avg > 0 ? d.full_ms / avg : 0);
+
+  const fullTxt = fmt(d.full_ms, d.full_ms >= 100 ? 0 : 1);
+  $('heroFull').innerHTML = fullTxt + '<small>ms</small>';
+  $('heroIncr').innerHTML = fmt(avg) + '<small>ms</small>';
+  $('heroSpeed').innerHTML = '快 ' + fmt(speed, speed >= 100 ? 0 : 1) + '<em>倍</em>';
+  $('heroCap').textContent = '全量重算 ' + fullTxt + ' ms → 增量重算 ' + fmt(avg)
+    + ' ms（' + d.preset + ' 規模、' + fmtInt(d.nodes) + ' 個節點、' + incr.length + ' 次隨機改動的平均）';
+
+  const rec = (d.incr||[]).map(r => r.recomputed || 0);
+  const recAvg = mean(rec);
+  const pctNodes = d.nodes > 0 ? recAvg / d.nodes * 100 : 0;
+  const tiles = [
+    {k:'資料載入', v:fmt(d.load_ms), u:'ms', n:'從零產生＋載入整份資料'},
+    {k:'規劃節點數', v:fmtInt(d.nodes), u:'', n:'料號 × 廠區的組合'},
+    {k:'平均重算節點數', v:fmt(recAvg,1), u:'個', n:'全網路 ' + fmtInt(d.nodes) + ' 個中的 ' + fmt(pctNodes,1) + '%'},
+    {k:'增量中位數', v:fmt(median(incr)), u:'ms', n:'一半的改動比這更快'},
+    {k:'最慢一次增量', v:fmt(Math.max(...incr,0)), u:'ms', n:incr.length + ' 次改動中的最差值'},
+  ];
+  const box = $('tiles'); clear(box);
+  tiles.forEach(t => {
+    const div = document.createElement('div');
+    div.className = 'tile';
+    const k = document.createElement('div'); k.className='k'; k.textContent = t.k;
+    const v = document.createElement('div'); v.className='v'; v.textContent = t.v;
+    if (t.u){ const sm = document.createElement('small'); sm.textContent = t.u; v.appendChild(sm); }
+    const nn = document.createElement('div'); nn.className='n'; nn.textContent = t.n;
+    div.append(k,v,nn);
+    box.appendChild(div);
+  });
+  return speed;
+}
+
+function renderConclusion(speed){
+  const d = state.data;
+  const incr = (d.incr || []);
+  const ms = incr.map(r => r.ms || 0);
+  const avg = avgIncr(), worst = Math.max(...ms, 0), med = median(ms);
+  const rec = mean(incr.map(r => r.recomputed || 0));
+  const pct = d.nodes > 0 ? rec / d.nodes * 100 : 0;
+  const m = state.mem;
+
+  const items = [];
+  items.push('這份資料有 <b>' + fmtInt(d.nodes) + '</b> 個規劃節點。若採用「改一筆就全部重算」的做法，使用者每改一次都要等 <b>'
+    + msHuman(d.full_ms) + '</b>。');
+  items.push('DeltaSim 只重算被影響到的節點：這 <b>' + incr.length + '</b> 次隨機改動裡，平均只碰到 <b>'
+    + fmt(rec,1) + '</b> 個節點（全網路的 <b>' + fmt(pct,1) + '%</b>），平均 <b>' + fmt(avg)
+    + ' ms</b>、最慢 <b>' + fmt(worst) + ' ms</b>。'
+    + '平均值會被少數「改到最上層、牽動整條鏈」的改動拉高，看中位數更貼近日常：一半的改動在 <b>'
+    + fmt(med) + ' ms</b> 以內（等於 <b>' + fmt(med > 0 ? d.full_ms/med : 0, 0) + ' 倍</b>）。');
+  items.push('兩者差 <b>' + fmt(speed, speed>=100?0:1) + ' 倍</b>。對使用者的實際差別是：全量重算要盯著進度條等，'
+    + '增量重算是「改完立刻看到結果」—— 可以在會議上一邊討論一邊改條件，當場看完五、六個版本。');
+  items.push('整份資料從零產生並載入只花 <b>' + msHuman(d.load_ms) + '</b>，不必依賴夜間批次；'
+    + '要重來一次隨時可以重來。');
+  if (m){
+    items.push('記憶體：基準資料 <b>' + fmt(m.base !== null ? m.base : m.p0.mb) + ' MB</b>，'
+      + '開到 <b>' + fmtInt(m.last.n) + '</b> 個情境後總共也只有 <b>' + fmt(m.last.mb)
+      + ' MB</b> —— 平均每多一個情境才多 <b>' + fmt(m.perScenario, 4) + ' MB</b>，'
+      + '因為情境只存「跟父情境不一樣的那幾格」。'
+      + '如果每個情境都複製一份完整資料，同樣 ' + fmtInt(m.last.n) + ' 個情境要 <b>' + fmt(m.last.copy,0)
+      + ' MB</b> —— 省下 <b>' + fmt(m.savedPct,1) + '%</b>。這就是「開 N 個情境不是 N 倍記憶體」的意思：'
+      + '規劃人員可以放心同時開十幾個 what-if 版本。');
+  }
+
+  const ol = $('conclList'); clear(ol);
+  items.forEach(h => { const li = document.createElement('li'); li.innerHTML = h; ol.appendChild(li); });
+
+  $('conclKicker').textContent =
+    '一句話版本：同一套演算法，差別只在「要不要重算沒變的東西」。這個差別把規劃從一天一次的批次作業，'
+    + '變成可以當場互動的工具。以上數字來自 ' + d.preset + ' 規模的實測，重跑一次就能複驗。';
+}
+
+/* ============================================================
+   render / run
+   ============================================================ */
+function renderAll(){
+  if (!state.data) return;
+  const speed = renderHeadline();
+  chartA();
+  chartB();
+  chartC();
+  renderConclusion(speed);
+}
+
+let rt = null;
+window.addEventListener('resize', () => {
+  if (!state.data) return;
+  clearTimeout(rt);
+  rt = setTimeout(() => { chartA(); chartB(); chartC(); }, 160);
+});
+
+function setBusy(on, label){
+  state.busy = on;
+  $('run').disabled = on;
+  $('preset').disabled = on;
+  $('mutations').disabled = on;
+  $('status').hidden = !on;
+  if (on) $('statusText').textContent = label || '實測進行中…';
+  $('run').textContent = on ? '實測進行中…' : '開始實測';
+}
+function showError(msg){
+  $('errText').textContent = msg;
+  $('errBox').hidden = false;
+}
+
+async function run(){
+  if (state.busy) return;                 // hard guard against double-submit
+  $('errBox').hidden = true;
+  const preset = $('preset').value;
+  let mutations = parseInt($('mutations').value, 10);
+  if (!isFinite(mutations) || mutations < 1) mutations = 1;
+  if (mutations > 200) mutations = 200;
+  $('mutations').value = mutations;
+
+  const t0 = Date.now();
+  setBusy(true, '實測進行中…（' + preset + '，' + mutations + ' 次改動）已經過 0 秒');
+  const timer = setInterval(() => {
+    $('statusText').textContent = '實測進行中…（' + preset + '，' + mutations
+      + ' 次改動）已經過 ' + Math.round((Date.now()-t0)/1000) + ' 秒';
+  }, 500);
+
+  try {
+    const res = await fetch('/api/benchmark', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({preset:preset, mutations:mutations})
+    });
+    if (!res.ok){
+      let detail = '';
+      try { const j = await res.json(); detail = j.detail ? (' — ' + JSON.stringify(j.detail)) : ''; }
+      catch(e){ detail = ''; }
+      throw new Error('伺服器回應 HTTP ' + res.status + detail);
+    }
+    const data = await res.json();
+    if (!data || !isFinite(data.full_ms) || !Array.isArray(data.incr) || data.incr.length === 0){
+      throw new Error('回傳內容不完整：缺少 full_ms 或 incr。');
+    }
+    state.data = data;
+    state.mem = memModel();
+    $('result').hidden = false;
+    renderAll();
+    $('result').scrollIntoView({behavior:'smooth', block:'start'});
+  } catch (err) {
+    showError('實測失敗：' + (err && err.message ? err.message : String(err))
+      + '　請確認後端已啟動（python -m uvicorn app:app --port 8020），然後再試一次。');
+  } finally {
+    clearInterval(timer);
+    setBusy(false);
+  }
+}
+
+$('run').addEventListener('click', run);
+$('mutations').addEventListener('keydown', ev => { if (ev.key === 'Enter') run(); });
+</script>
+</body>
+</html>
