@@ -13,6 +13,7 @@ start with `docs/GUIDE.md`.
 |---|---|
 | 從零安裝到上線的完整指南 | [`docs/GUIDE.md`](docs/GUIDE.md) |
 | C4 架構圖、資料表關聯圖、流程圖 | [`docs/ARCHITECTURE-C4.md`](docs/ARCHITECTURE-C4.md) |
+| 所有演算法的說明、流程圖與實算範例 | [`docs/ALGORITHMS.html`](docs/ALGORITHMS.html)（數字由 `tools/algo_examples.py` 產生） |
 | 怎麼查 MariaDB（Adminer、SQL 範例） | [`docs/SQL.md`](docs/SQL.md) |
 | 規格（§1–§71 DeltaSim，§72 資料庫版） | [`CONTRACTS.md`](CONTRACTS.md) |
 | 交接 | [`HANDOFF.md`](HANDOFF.md) |

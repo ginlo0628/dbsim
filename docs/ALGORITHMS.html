@@ -1,0 +1,415 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script type="module">import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.esm.min.mjs"; mermaid.initialize({ startOnLoad: true, theme: matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "default" });</script>
+</head>
+<body>
+<title>DbSim 演算法全覽</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+  /* layout: a long reading column; each algorithm = text, a diagram, a worked example table */
+  :root { --bg:#f6f7f5; --surface:#ffffff; --fg:#1b2220; --muted:#5f6b67; --line:#d8ddd8; --accent:#0f7f6f; --accent-bg:#e2f3ee;
+          --warn:#b45309; --warn-bg:#fff3e0; --bad:#b3261e; --bad-bg:#fde8e6; --note-bg:#eef2ff;
+          --font-body:"Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif; --font-mono:"IBM Plex Mono",Consolas,monospace; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg:#141917; --surface:#1d2422; --fg:#e8ebe8; --muted:#9aa5a0; --line:#30393a; --accent:#5fd1b9; --accent-bg:#15362f; --warn:#f0a35a; --warn-bg:#3a2a16; --bad:#f09a8a; --bad-bg:#41231e; --note-bg:#232b48; color-scheme:dark } }
+  :root[data-theme="dark"] { --bg:#141917; --surface:#1d2422; --fg:#e8ebe8; --muted:#9aa5a0; --line:#30393a; --accent:#5fd1b9; --accent-bg:#15362f; --warn:#f0a35a; --warn-bg:#3a2a16; --bad:#f09a8a; --bad-bg:#41231e; --note-bg:#232b48; color-scheme:dark }
+  * { box-sizing:border-box }
+  body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.65 var(--font-body); padding-block:24px 56px;
+         padding-left:max(16px, env(safe-area-inset-left, 0px)); padding-right:max(16px, env(safe-area-inset-right, 0px)); }
+  main { max-width:1180px; margin:0 auto; }
+  h1 { font-size:27px; line-height:1.25; margin:0 0 6px; text-wrap:balance }
+  h2 { font-size:21px; margin:40px 0 10px; padding-top:18px; border-top:1px solid var(--line); text-wrap:balance }
+  h3 { font-size:16.5px; margin:24px 0 8px }
+  h4 { font-size:14.5px; margin:16px 0 6px; color:var(--muted) }
+  p { max-width:80ch; margin:0 0 10px }
+  ul, ol { max-width:80ch; margin:4px 0 10px; padding-left:22px } li { margin:3px 0 }
+  code { font-family:var(--font-mono); font-size:.92em; background:var(--accent-bg); padding:0 4px; border-radius:3px }
+  .lead { color:var(--muted); max-width:84ch }
+  .toc { display:grid; grid-template-columns:repeat(auto-fill, minmax(230px,1fr)); gap:4px 14px; font-size:13.5px; margin:14px 0 6px; padding:12px 14px; background:var(--surface); border:1px solid var(--line); border-radius:10px }
+  .toc a { color:var(--accent); text-decoration:none }
+  .diagram { background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:12px; overflow-x:auto; margin:10px 0 14px }
+  pre.mermaid { margin:0; min-width:0 }
+  .ex { border:1px solid var(--line); border-left:4px solid var(--accent); border-radius:0 10px 10px 0; background:var(--surface); padding:12px 14px; margin:12px 0 16px; min-width:0 }
+  .ex .tag { font-size:12px; letter-spacing:.06em; text-transform:uppercase; color:var(--accent); font-weight:600 }
+  .ex h4 { margin-top:4px; color:var(--fg) }
+  .tablewrap { overflow-x:auto; margin:8px 0 }
+  table { border-collapse:collapse; width:100%; font-size:13.5px; min-width:520px }
+  th, td { padding:6px 9px; border-bottom:1px solid var(--line); text-align:left; vertical-align:top }
+  th { background:var(--accent-bg); font-weight:600 }
+  td.n, th.n { text-align:right; font-family:var(--font-mono); font-variant-numeric:tabular-nums; white-space:nowrap }
+  tr.hl td { background:var(--warn-bg) }
+  tr.bad td { background:var(--bad-bg) }
+  .formula { font-family:var(--font-mono); font-size:13.5px; background:var(--note-bg); padding:8px 12px; border-radius:8px; margin:8px 0; overflow-x:auto; white-space:pre }
+  .note { background:var(--note-bg); border-radius:8px; padding:8px 12px; max-width:84ch; margin:8px 0 }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:14px } @media (max-width: 860px) { .grid2 { grid-template-columns:1fr } }
+  .kv { display:grid; grid-template-columns:max-content 1fr; gap:4px 14px; font-size:13.5px; max-width:84ch } .kv b { font-weight:600 }
+  .muted { color:var(--muted) }
+  .pill { display:inline-block; padding:1px 8px; border-radius:999px; font-size:12px; border:1px solid var(--line); background:var(--surface) }
+</style>
+<main>
+  <h1>DbSim／DeltaSim 規劃引擎：所有已實作的演算法，附圖與實算範例</h1>
+  <p class="lead">這份文件描述 <code>engine/</code> 與 <code>core/</code> 裡每一個會改變計畫結果的演算法：它讀什麼、怎麼算、輸出什麼。每一節的「實算範例」都是把一組手做的小資料真的丟進引擎跑出來的數字（<code>tools/algo_examples.py</code> → <code>docs/algo_examples.json</code>），規劃日 <code>TODAY = 2026-10-08</code>。改了引擎重跑那支腳本，數字就會更新。規格條文在 <code>CONTRACTS.md</code> §61–§64（四波演算法）、§56–§57（需求轉換與供需平衡）、§69（BOP）。</p>
+  <div class="toc">
+    <a href="#s1">1. 規劃主流程</a><a href="#s2">2. 單節點淨需求（net）</a><a href="#s3">3. BOM 展開與移轉（explode）</a>
+    <a href="#s4">4. 需求整形與預測消耗（shape）</a><a href="#s5">5. 需求轉換（conversion）</a><a href="#s6">6. 增量重算（incremental）</a>
+    <a href="#s7">7. 全域 pass：產能</a><a href="#s8">8. 全域 pass：替代料</a><a href="#s9">9. 全域 pass：配額與分配</a>
+    <a href="#s10">10. 全域 pass：多階搜尋 MLS</a><a href="#s11">11. 承諾 ATP／CTP</a><a href="#s12">12. Pegging 與 where-used</a>
+    <a href="#s13">13. BOP 拆細</a><a href="#s14">14. 開關的五層解析</a><a href="#s15">15. 情境 delta、Balance check、計算表</a><a href="#s16">16. 附錄：名詞、檔案、重現</a>
+  </div>
+
+  <!-- ============================================================ 1 -->
+  <h2 id="s1">1. 規劃主流程：plan()</h2>
+  <p>一次完整規劃（載入資料、或 restore 時）走 <code>engine/mrp.py:plan()</code>：先把 BOM 建成依賴圖，依<b>拓撲順序</b>（父在前、子在後）逐節點算，每個節點算完把它丟給子節點的相依需求放進 <code>dep[子][父]</code>，子節點輪到時把所有父節點給的需求合併進來。節點全部算完後，<b>全域 pass</b>（產能、替代、配額、MLS）看整張網做決策，決策寫成情境的規劃表，受影響的節點再重算，直到沒有決策改變（最多 <code>GlobalSetting.ConstraintIterations</code> 回合）。</p>
+  <div class="diagram"><pre class="mermaid">
+flowchart TD
+  G["Graph.build：BOM ＋ Transfer 來源 → 依賴圖，拓撲排序"] --> L["依拓撲順序逐節點 compute_node"]
+  subgraph N["compute_node（一個節點，純函數）"]
+    P["prepare：主要來源、前置、良率、批量、安全庫存、日曆、群組 profile"] --> S["shape：訂單／預測／在途／相依需求 → 事件時間線；預測消耗；分配與替代決策套用"]
+    S --> T["net：逐日淨算 → 計畫單（receipt／release／late_days／exception）"]
+    T --> X["explode：計畫單 × BOM（QtyPer、Scrap、OptionRatio、良率）→ 子節點相依需求；Transfer → 供應廠區"]
+  end
+  L --> N
+  X --> D["dep[子][父] = 事件；下一個節點合併進來"]
+  D --> L
+  L --> GP["settle：全域 pass 逐回合計算決策（ConstraintDeferral／SubstitutionDecision／AllocationDecision／MlsDecision）"]
+  GP -- "決策有變 → 受影響 cone 重算" --> L
+  GP -- "沒有變化" --> R["PlanResult：nodes{節點: NodeResult}、dep、capacity"]
+  </pre></div>
+  <div class="ex"><div class="tag">實算範例</div><h4>三個節點的拓撲順序</h4>
+    <p>A（Make）用 B 與 C 兩個組件：圖的拓撲序是 <code>["A@F1", "C@F1", "B@F1"]</code>，所以 A 先算出計畫單，B、C 才拿得到相依需求（第 3 節有完整數字）。同一層的順序是穩定排序，因此結果可重現。</p></div>
+  <p class="note">純函數是關鍵：<code>compute_node</code> 只看自己的列、父節點給的需求、以及開關解析結果，從不讀別的節點的結果。所以第 6 節的增量重算可以只算一部分節點，答案和冷啟動完全相同（測試 <code>tests/test_incremental.py</code> 每次改動後都斷言這件事）。</p>
+
+  <!-- ============================================================ 2 -->
+  <h2 id="s2">2. 單節點淨需求（net）：逐日淨算、安全庫存、批量、前置時間</h2>
+  <p>把節點的事件（需求、在途收料、父節點給的相依需求）按日期排好，從期初庫存開始<b>一天一期</b>往後走；每天先把當天收料加進去、需求扣掉，再看投影餘額有沒有低於當天的<b>安全目標</b>，低了就在當天開一張計畫單補缺口。一天最多一張（除非 MaximumQty 或看板把它拆開），這是標準 MRP 的週期淨算，不是逐筆需求淨算，否則多階 BOM 的訂單數會爆炸。</p>
+  <div class="formula">餘額(d) = 餘額(d−1) + 收料(d) + 已計畫收料(d) − 需求(d)
+缺口(d) = max(0, 安全目標(d) − 餘額(d))
+訂單量   = 批量(缺口)；批量(x) = max(MinimumQty, ceil(x / MultipleQty) × MultipleQty)   （LotForLot：x 本身）
+收料日   = d（需求日）
+投放日   = 收料日 − 前置時間（工作日曆）− 安全前置；若早於今天 → 夾到今天，差幾天記成 late_days</div>
+  <div class="diagram"><pre class="mermaid">
+flowchart LR
+  E["事件時間線\n(demand / receipt / planned)"] --> D1["第 d 天：加收料、扣需求"]
+  D1 --> C{"餘額 小於 安全目標？"}
+  C -- 否 --> NX["下一天"]
+  C -- 是 --> G["缺口 = 目標 − 餘額\n(DaysSupply 可把未來 N 天缺口併成一張)"]
+  G --> OG{"OrderGenerationRule"}
+  OG -- NoOrders --> EX["例外 no_orders：不下單、不展開"]
+  OG -- 正常 --> LOT["批量：Min／Multiple／MaximumQty 拆單／看板整箱"]
+  LOT --> PTF{"在計畫時間柵欄內？"}
+  PTF -- 是 --> FR["收料日移到柵欄日，例外 frozen"]
+  PTF -- 否 --> REL["投放日 = 收料日 − 前置 − 安全前置；早於今天就夾到今天 → late_days"]
+  FR --> PO["planned 列（receipt / release / qty / late_days / exception / peg）"]
+  REL --> PO
+  PO --> NX
+  NX --> D1
+  </pre></div>
+  <div class="ex"><div class="tag">實算範例 1</div><h4>期初 100、安全庫存 20、最小 60／倍數 20、前置 3 天</h4>
+    <p>料號 P@F1（Buy）：需求 D1 80（10-13）、D2 70（10-20）、D3 150（10-25）；在途 S1 50（10-16）。引擎輸出的事件與計畫單，逐日對照：</p>
+    <div class="tablewrap"><table>
+      <tr><th>日期</th><th>事件</th><th class="n">數量</th><th class="n">餘額</th><th class="n">目標</th><th class="n">缺口</th><th>批量後</th><th>計畫單</th></tr>
+      <tr><td>10-08</td><td>期初 OnHand</td><td class="n">+100</td><td class="n">100</td><td class="n">20</td><td class="n">0</td><td></td><td></td></tr>
+      <tr><td>10-13</td><td>demand D1</td><td class="n">−80</td><td class="n">20</td><td class="n">20</td><td class="n">0</td><td>剛好等於目標，不下單</td><td></td></tr>
+      <tr><td>10-16</td><td>receipt S1</td><td class="n">+50</td><td class="n">70</td><td class="n">20</td><td class="n">0</td><td></td><td></td></tr>
+      <tr class="hl"><td>10-20</td><td>demand D2</td><td class="n">−70</td><td class="n">0 → 60</td><td class="n">20</td><td class="n">20</td><td>max(60, ⌈20/20⌉×20) = <b>60</b></td><td>PO:P@F1:0　收料 10-20、投放 10-17、qty 60、late 0、peg D2</td></tr>
+      <tr class="hl"><td>10-25</td><td>demand D3</td><td class="n">−150</td><td class="n">−90 → 30</td><td class="n">20</td><td class="n">110</td><td>max(60, ⌈110/20⌉×20) = <b>120</b></td><td>PO:P@F1:1　收料 10-25、投放 10-22、qty 120、late 0、peg D3</td></tr>
+    </table></div>
+    <p class="muted">注意良率 0.9 在這一節點<b>沒有</b>放大訂單量；良率是在展開時放大組件需求（第 3 節）。</p></div>
+  <div class="ex"><div class="tag">實算範例 2</div><h4>來不及的訂單：late_days 怎麼算</h4>
+    <p>料號 L@F1 前置 5 天，需求 500 在 10-10。投放日應為 10-05，早於今天 10-08，夾到今天；引擎輸出：<code>receipt 2026-10-10、release 2026-10-08、qty 500、late_days 3</code>。計畫單仍掛在需求日，<b>late_days = 3</b> 代表實際最早能到的是 10-13。摘要 <code>summary</code>：planned 1、late 1、max_late_days 3、shortage_nodes ["L@F1"]，這就是首頁「遲交計畫單」的來源。</p></div>
+  <h3>net 的其他規則（都在 <code>engine/passes/net.py</code>，開關值由第 14 節解析）</h3>
+  <ul>
+    <li><b>安全目標</b>：FixedQuantity（Part.SafetyStock）；RangeOfCoverage（未來 SafetyStockDays 天的需求）；PercentOfDemand（再乘 SafetyStockPercent%）。DateRule=LeadTime 時今天＋前置之前目標為 0；FirstDemand 時第一筆需求前為 0；SafetyStockRule=IfDemand 時未來 90 天沒需求的節點不持安全庫存；Ignore 永遠 0。</li>
+    <li><b>DaysSupply</b>：缺口擴大到未來 N 天最壞的缺口（FromDemand）或今天起固定 N 天一期（ByPeriod），一張訂單蓋全部。</li>
+    <li><b>OrderGenerationRule = NoOrders</b>：不下單，缺口記成例外 <code>no_orders</code>，不是供給、不展開。</li>
+    <li><b>MaximumQty</b>（MaximumUsage=Use）：批量後再拆成 MaximumQty 的整份（向下取到 MultipleQty），最後一份依 LotSizeLastOrder。<b>看板</b>（Kanban）：以整箱 KanbanBinQty 補，收料＋計畫不得超過 BinQty×Bins，超過的部分記例外 <code>kanban</code>。</li>
+    <li><b>計畫時間柵欄 PTF</b>（MPS 件、AfterPTF 來源）：柵欄內的收料移到柵欄日，例外 <code>frozen</code>；late_days 含柵欄位移。</li>
+    <li><b>兩日期規劃</b>（§64.1，OrderPriority.TwoDatePlanningRule=UseRequestDate）：RequestDate 早於 DueDate 的需求以 RequestDate 排程，遲交分別記 <code>request_late_days</code> 與 <code>late_days</code>。</li>
+    <li><b>MaxPlannedOrders</b>：每節點整個期間最多 N 張；滿了最後一張吸收後面所有缺口（例外 <code>max_orders</code>／<code>swallowed</code>）。</li>
+    <li><b>效期</b>（§63.4，PartType.ExpiryRule=Use）：餘額以批次層 [(到期日, 數量)] 維護，需求先吃最早到期且 到期日 ≥ 當天＋MinimumShelfLife 的層；到期當天還在的層寫成 <code>scrap</code> 事件；缺口以「還能用的餘額」算。</li>
+    <li><b>池</b>（§64.3，PartType.PoolRule=Net）：節點拆成 node#pool 子淨算，各自餘額與計畫單；PoolFlowToCommon=Net 時池的缺口先借預設池超過目標的部分。</li>
+    <li><b>時相前置與良率</b>：UseTimePhasedLeadTime／UseTimePhasedYield 由 SNPTimePhasedLeadTimeValue／YieldValue 依生效日取值；GlobalSetting.SourceEffectivity=Y 時每張計畫單依到期日選生效的來源列。</li>
+  </ul>
+
+  <!-- ============================================================ 3 -->
+  <h2 id="s3">3. BOM 展開與移轉（explode）</h2>
+  <p>每張計畫單依 BOM 變成子節點的相依需求：日期＝這張單的<b>投放日</b>（父要開始做的那天，組件就要到），數量＝單量 × QuantityPer × (1 + Scrap)，再除以父來源的良率；Planning BOM 另外乘 OptionRatio／100。Transfer 來源把數量推到供應廠區的同名節點。有 BOM 的節點都會展開（Make 與 Config 的規劃層都算）；<code>PartType.ExplodeRule=Never</code> 關掉；例外 <code>no_orders</code> 的列不是供給所以不展開。</p>
+  <div class="formula">子需求日期 = 父計畫單.release_date
+子需求數量 = 父計畫單.qty × QuantityPer × (1 + Scrap) × (OptionRatio/100 若 Planning BOM) ÷ 父來源良率</div>
+  <div class="diagram"><pre class="mermaid">
+flowchart LR
+  D1["D1：A 100 @10-20"] --> A["A@F1 Make，前置 2\nPO 100：收料 10-20、投放 10-18"]
+  A -- "QtyPer 2、Scrap 5%：100×2×1.05 = 210 @10-18" --> B["B@F1 Buy，前置 4\nPO 210：收料 10-18、投放 10-14"]
+  A -- "QtyPer 1：100 @10-18" --> C["C@F1 Buy，前置 1，期初 30\nPO 70：收料 10-18、投放 10-17"]
+  </pre></div>
+  <div class="ex"><div class="tag">實算範例 3</div><h4>兩階 BOM：scrap、期初庫存、不同前置</h4>
+    <div class="tablewrap"><table>
+      <tr><th>節點</th><th>收到的需求</th><th>計畫單（引擎輸出）</th><th>說明</th></tr>
+      <tr><td>A@F1</td><td>D1 100 @10-20</td><td class="n">receipt 10-20 / release 10-18 / qty 100 / peg D1</td><td>前置 2 → 投放 10-18</td></tr>
+      <tr><td>B@F1</td><td>PO:A@F1:0 <b>210</b> @10-18</td><td class="n">receipt 10-18 / release 10-14 / qty 210 / peg D1</td><td>100 × 2 × (1+0.05)；前置 4</td></tr>
+      <tr><td>C@F1</td><td>PO:A@F1:0 100 @10-18</td><td class="n">receipt 10-18 / release 10-17 / qty <b>70</b> / peg D1</td><td>期初 30 先用掉，缺 70</td></tr>
+    </table></div>
+    <p>每張計畫單都帶 <code>peg = D1</code>：pegging 從頂層需求一路釘到最底層（第 12 節）。</p></div>
+  <div class="grid2">
+    <div class="ex"><div class="tag">實算範例 4</div><h4>良率放大組件需求</h4><p>A 的來源良率 0.8，需求 100：B 收到 <b>125</b>（100 ÷ 0.8），B 的計畫單 125。A 自己的計畫單仍是 100。</p></div>
+    <div class="ex"><div class="tag">實算範例 5</div><h4>Planning BOM 的 OptionRatio</h4><p>CASDP1（Config）用 Planning BOM 指到 J1（60）與 J2（40），需求 1000 @11-10：J1 收到 <b>600</b>、J2 收到 <b>400</b>，同一天、同一個 peg。這就是 CASDP → JDP 的需求分配。</p></div>
+  </div>
+  <div class="ex"><div class="tag">實算範例 6</div><h4>Transfer：需求跨廠區</h4>
+    <p>T@F1 的來源是 Transfer（從 F2 來，前置 2），T@F2 是 Buy（前置 3）。D1 40 @10-20 在 F1：T@F1 開 PO 40（收料 10-20、投放 10-18）→ T@F2 在 10-18 收到需求 40 → T@F2 開 PO 40（收料 10-18、投放 10-15）。兩段前置串成 5 天。</p></div>
+  <ul>
+    <li><b>效期窗</b>（BOMType.EffectivityRule=Always）：比較日（DateRule 選投放或收料）落在 EffectiveInDate ≤ 日 ＜ EffectiveOutDate 之外的 BOM 列對那張單不生效；Transfer 列在 SourceEffectivity=Y 時只帶到期日在窗內的單。</li>
+    <li><b>替代群組</b>（BOM 的 SubstituteGroup）：Substitute 型只把需求給 Sequence 最低的主件（第 8 節再借）；OptionRatio 型依 Target % 分。</li>
+    <li><b>Alternate BOM</b>：Alternate 欄不是 Primary 的列不展開。</li>
+  </ul>
+
+  <!-- ============================================================ 4 -->
+  <h2 id="s4">4. 需求整形與預測消耗（shape ＋ demand.consume）</h2>
+  <p><code>shape</code> 把一個節點的所有來源變成一條事件時間線：IndependentDemand 列 → 訂單事件（DemandType.ProcessingRule 決定它吃不吃月天花板）；ForecastDetail 依 ForecastCategory 的角色分成<b>天花板</b>（ceiling，按月）或<b>直接需求</b>（demand，按日）；ScheduledReceipt → 收料事件（SupplyType／SupplyStatus=Ignore 的丟掉）；父節點給的相依需求原樣加入；分配與替代的決策列套用（第 8、9 節）。排序：日期，再 receipt ＜ planned ＜ demand ＜ unmet，再 ref。</p>
+  <p><b>預測消耗</b>是一句話的算術：一個月的總需求 = max(天花板, 訂單)。訂單先吃掉自己月份的天花板，吃不完的天花板留成「剩餘預測」事件掛在月底（MONTH_DUE）；訂單超過天花板的部分照樣是需求，差額記成 <code>over</code>（超額配置）而不是擋掉。算錯這一條會把同一筆需求當預測算一次、當訂單又算一次，所以每個有預測的節點都經過 <code>engine/demand.py:consume</code>，CASD 表和規劃用同一個函數。</p>
+  <div class="diagram"><pre class="mermaid">
+flowchart LR
+  FC["ForecastDetail（角色 ceiling）\n按月加總 = 天花板"] --> CONS["consume：訂單吃天花板\n（消耗窗 Before/After 月、順序 Normal/…）"]
+  OD["IndependentDemand 訂單事件"] --> CONS
+  CONS --> REM["剩餘預測事件 FC:節點:月\n日期 = 月底"]
+  CONS --> OVR["over = 訂單超過天花板的量（報表用，不擋）"]
+  OD --> TL["事件時間線 → net"]
+  REM --> TL
+  FD["ForecastDetail（角色 demand）→ 當日需求"] --> TL
+  SR["ScheduledReceipt → receipt"] --> TL
+  DEP["父節點的相依需求"] --> TL
+  DTF["需求時間柵欄 DTF：柵欄內的預測丟掉或移到柵欄日"] --> REM
+  </pre></div>
+  <div class="ex"><div class="tag">實算範例 7</div><h4>天花板 1000，訂單 600 與 1200</h4>
+    <div class="tablewrap"><table>
+      <tr><th>情形</th><th>CASD 列（month / ceiling / orders / consumed / remaining / over）</th><th>需求事件</th><th>計畫單</th></tr>
+      <tr><td>訂單 600 @11-05</td><td class="n">2026-11 / 1000 / 600 / 600 / 400 / 0</td><td>D1 600 @11-05；<b>FC:F@F1:2026-11 400 @11-30</b></td><td>600 @11-05、400 @11-30</td></tr>
+      <tr><td>訂單 1200 @11-05</td><td class="n">2026-11 / 1000 / 1200 / 1000 / 0 / <b>200</b></td><td>D1 1200 @11-05（沒有剩餘預測）</td><td>1200 @11-05</td></tr>
+    </table></div></div>
+  <ul>
+    <li><b>消耗窗</b>（§62.1）：Part.BeforeForecastInterval／AfterForecastInterval 月；訂單先吃本月，再依 PartType.ForecastConsumptionOrder 由近到遠吃鄰月剩下的；月份依日期順序處理。</li>
+    <li><b>DemandType.ProcessingRule</b>：Regular（依 ConsumesCeiling 與群組 orders_consume 決定吃不吃）、SalesActual（一定吃）、SalesForecast（不是需求，加進天花板）、Ignore（丟掉）。</li>
+    <li><b>需求時間柵欄</b>（PartType.DTFRule ＋ Part.DemandTimeFence）：柵欄內的預測丟掉或移到柵欄日。</li>
+    <li><b>群組 profile</b>（§60.3）：ProductGroup 的 forecast_categories／ceiling_categories 限制哪些類別進這個節點。</li>
+  </ul>
+
+  <!-- ============================================================ 5 -->
+  <h2 id="s5">5. 需求轉換（conversion）：客戶需求 → SNP 分配</h2>
+  <p><code>engine/conversion.py</code> 把 CustomerDemand（產品／月／數量／單位）轉成 SNP 層的 DemandAllocation 列，AM 在「需求轉換」頁審核後發布成 ForecastDetail／IndependentDemand。純函數，每個警告帶機器碼。</p>
+  <div class="diagram"><pre class="mermaid">
+flowchart LR
+  CD["CustomerDemand\n產品 CPN、月、RequestedQty、單位 EA/MEA/WF"] --> M1["ProductToEDPart：CPN → EDPart\n（找不到：ReferencePart；還是沒有 → error no_jdp_mapping）"]
+  M1 --> M2["SNPtoJDPtoCASDP：EDPart → SNP 們\nJDP → 其 SNP；CASDP → 所有 JDP 的 SNP，比率鏈 CASDP→JDP→SNP"]
+  M2 --> R["比率：Planning BOM OptionRatio（跨廠區加總、正規化到 100）\n沒有 BOM → 政策 split_rule（Equal，warning equal_split）"]
+  R --> U["單位：EA 為工作單位；MEA ×1e6；WF = EA ÷ (GDPW × 良率)\n良率 = 政策 yield_items 當月生效值；沒有 GDPW → wafers None ＋ no_gdpw"]
+  U --> DA["DemandAllocation 一列／(需求, SNP)\nid = CustomerDemandId|SNP；AM 改過的列保留 AllocatedQty/AllocMonth/Note"]
+  </pre></div>
+  <div class="ex"><div class="tag">示意（非引擎輸出）</div><h4>單位換算</h4><p>一筆 2 MEA 的需求 = 2,000,000 EA；若 SNP 的 TM6 GDPW = 500、當月良率 0.9，則 wafers = 2,000,000 ÷ (500 × 0.9) = 4,444.44，再依政策的取整規則。CASDP 對 JDP 60/40、JDP 對 SNP 50/50 時，每個 SNP 拿到 2,000,000 × 0.6 × 0.5 = 600,000 EA。</p></div>
+
+  <!-- ============================================================ 6 -->
+  <h2 id="s6">6. 增量重算（incremental）：只算被改動波及的節點</h2>
+  <p>改一格之後不重跑整張網。<code>IncrementalPlanner</code>：(1) 從「哪張表、哪一列、哪一欄」推出<b>種子節點</b>；(2) 標成 dirty；(3) 取 dirty 的 cone（dirty ＋ 子孫，再閉包到共用 Constrained 產能、替代對、分配父節點、MLS 決策的節點）；(4) 依拓撲順序重算 cone 裡的候選節點，<b>每算完一個節點就把它新的相依需求和上次的比，沒變就不往下走</b>；(5) 全域 pass 在 cone 上 settle。結果物件是換新不是改舊，所以分支淺複製 dict 後與父情境共用未重算的節點。</p>
+  <div class="diagram"><pre class="mermaid">
+flowchart TD
+  CH["apply_change(table, idx, col, value)"] --> SE["_seeds_for：列對應的節點\nPart 列 → 自己；BOM 列 → 組件與（重新掛親）前後的父；需求／在途／來源列 → 料號節點；\nProductGroup1 → where-used 與對照表波及的節點；控制表 → 讀那條開關的所有節點"]
+  SE --> DI["dirty ∪= seeds；結構性改動先 _resync_graph"]
+  DI --> CO["cone = dirty ∪ descendants ∪ 全域 pass 耦合閉包；cone 內有決策的節點先清成無決策"]
+  CO --> RP["replan：拓撲序走候選節點，compute_node"]
+  RP --> CMP{"新 explode 給子節點的需求 == 上次 dep？"}
+  CMP -- 相同 --> SK["子節點跳過（skipped）"]
+  CMP -- 不同 --> MK["子節點標 dirty → 繼續"]
+  MK --> RP
+  SK --> ST["settle 全域 pass（只在 cone 上）"]
+  ST --> OUT["last = {mode: incremental, recomputed, skipped, nodes, ms}"]
+  </pre></div>
+  <div class="ex"><div class="tag">實算範例 8</div><h4>small 合成網路（261 節點）上的三種改動</h4>
+    <div class="tablewrap"><table>
+      <tr><th>改動</th><th class="n">重算節點數</th><th class="n">毫秒</th><th>重算了誰（前幾個）</th></tr>
+      <tr><td>冷啟動全網規劃</td><td class="n">261</td><td class="n">186</td><td>全部</td></tr>
+      <tr><td>CASDP-0001 的一筆訂單 Quantity +500</td><td class="n">81</td><td class="n">86</td><td>CASDP-0001@CORP → JDP-00002@US、JDP-00003@JP、JDP-00001@TW → SNP-00002@DC-TW、SNP-00011@F20 … → TM32-00004@F18 …（整條供應鏈往下）</td></tr>
+      <tr><td>一列 BOM 的 QuantityPer +1（TM32-00001 的組件）</td><td class="n">33</td><td class="n">32</td><td>TM32-00001@F12 → SORT／BUMP／ASSY／TEST 段 → RAW-00036@F15、RAWX-00007@AP1 …（只有這條鏈）</td></tr>
+      <tr><td>Part.Description 改字</td><td class="n">1</td><td class="n">3</td><td>只有那個節點；它的相依需求沒變，子節點全部跳過</td></tr>
+    </table></div>
+    <p>最後把增量結果和同一情境的冷啟動 <code>plan()</code> 逐節點比對：<b>完全相等</b>（<code>assert_plans_equal</code> 通過）。這是引擎的不變量之一：增量 ＝ 冷啟動。</p></div>
+  <ul>
+    <li><b>交易性</b>：重算中途丟例外（例如日期不是 ISO）就把那一格還原、用舊值重算同一批節點，再把錯誤丟回去；overlay 永遠不留壞格。</li>
+    <li><b>分支</b>：<code>clone_planner</code> 把父情境的 <code>res.nodes</code>／<code>dep</code>／<code>capacity</code>／<code>_out</code> 淺複製一份，決策表複製一份；分支重算某節點時才換成自己的物件。記憶體頁「分支自算節點 37–115／15,790」就是這個。</li>
+    <li><b>重播</b>（restore）：事件在 <code>global_.suspended()</code> 下只跑節點 pass，最後每個情境 <code>resettle()</code> 一次，等於冷啟動。</li>
+  </ul>
+
+  <!-- ============================================================ 7 -->
+  <h2 id="s7">7. 全域 pass：產能負載與順延（§63.1）</h2>
+  <p>輸入：Constraint（名稱、廠區、型別）、ConstraintAvailable（每日 Rate，從 Date 起生效）、SourceConstraint（一張計畫單對某限制的負載 = qty × ConstraintFactor ＋ FixedConstraintFactor）、ConstraintType 控制列（processing_rule：Unconstrained／LoadOnly／Constrained；bucket：週或月）。</p>
+  <ul>
+    <li><b>LoadOnly</b>：每張計畫單依投放日落到桶，<code>res.capacity[限制][桶] = {available, load}</code>，計畫不變；CapacityLoad 表與 PlannedOrder.constraint 由此讀。</li>
+    <li><b>Constrained</b>：桶依日期走，超載的桶把訂單順延：先挑 <b>PlanningPriority 數字最大</b>（最不急）的，同級再挑收料日最晚的，移到<b>第一個放得下整個負載</b>的後面桶，寫成 ConstraintDeferral 列（po_ref、node、from_bucket、to_bucket、qty）。節點的 net pass 套用：投放日 = to_bucket 第一天，收料 = 投放＋前置，late_days 對原需求日算。順延會連帶它的相依需求驅動的同桶訂單一起移（否則只是把超載往後推一桶）。放不下的鏈留在原桶當 overload。回合數上限 GlobalSetting.ConstraintIterations。</li>
+  </ul>
+  <div class="ex"><div class="tag">實算範例 9</div><h4>一台機 K：A 每單位 1 機時、B 每單位 0.5 ＋ 固定 10</h4>
+    <p>A：100 @11-10（投放 11-08，週 11-02）、50 @11-12（投放 11-10，週 11-09），優先序 1（PlanningPriority 100）；B：100 @11-11（投放 11-09，週 11-09），優先序 2（PlanningPriority 200）。B 的負載 = 100 × 0.5 ＋ 10 = 60。</p>
+    <div class="tablewrap"><table>
+      <tr><th>設定</th><th>桶（週）</th><th class="n">可用</th><th class="n">負載</th><th>結果</th></tr>
+      <tr><td rowspan="2">LoadOnly，Rate 20/日（140/週）</td><td>11-02</td><td class="n">140</td><td class="n">100</td><td>A 100</td></tr>
+      <tr><td>11-09</td><td class="n">140</td><td class="n">110</td><td>A 50 ＋ B 60；計畫不變，沒有順延</td></tr>
+      <tr class="hl"><td rowspan="3">Constrained，Rate 10/日（70/週）</td><td>11-02</td><td class="n">70</td><td class="n">100</td><td>A 100 超載 30，但後面沒有桶放得下整張 → 留著當 overload（<code>overloaded() = [K@F1, 2026-11-02, 30]</code>）</td></tr>
+      <tr class="hl"><td>11-09</td><td class="n">70</td><td class="n">50</td><td>原本 110：B（200，最不急）被順延走，剩 A 50</td></tr>
+      <tr class="hl"><td>11-16</td><td class="n">70</td><td class="n">60</td><td>B 100 落到這裡：ConstraintDeferral{po_ref PO:B@F1:0, from 11-09, to 11-16, qty 100}；B 的計畫單變成收料 <b>11-18</b>、投放 11-16、<b>late_days 7</b></td></tr>
+    </table></div></div>
+
+  <!-- ============================================================ 8 -->
+  <h2 id="s8">8. 全域 pass：替代料（§63.2）</h2>
+  <p>替代對來自 AlternatePart 列（AlternatePartType.processing_rule：Substitute 主件可借替代件；Interchangeable 互借；效期窗內）或 BOM 的 SubstituteGroup（Substitute 型：Sequence 最低者是主件，其餘是單向替代）。對借方每張計畫單（需求日 d 缺 need），看出借方在 d 的<b>超額</b>：從 d 起最小的「投影餘額 − 安全目標」，只算它的在手與在途（SubstitutionPreference=Primary）或只算在手（OnHand），<b>永遠不算它的計畫供給</b>，所以缺口不會被搬到別人的未來訂單上。搬動量 = min(need, 超額, 借方當天自己的需求)，從當天需求事件最後一筆往前扣，一筆 SubstitutionDecision 一個 (借方, 出借方, 日期, 需求 ref)；借方的 shape 把那筆需求減掉，出借方多一筆 <code>SUB:ref</code> 的需求、同一個 peg。逐回合累積到借不動為止。</p>
+  <div class="ex"><div class="tag">實算範例 10</div><h4>主件 PRI 缺 100，替代件 SUB 有 80 在手</h4>
+    <p>PRI：需求 D1 100 @11-10。SUB：在手 80、在途 40 @11-15、自己的需求 30 @11-20。SUB 在 11-10 的超額 = min(80, 80 ＋ 40 − 30) = <b>80</b>。</p>
+    <div class="tablewrap"><table>
+      <tr><th>狀態</th><th>PRI 需求事件</th><th>PRI 計畫單</th><th>SUB 需求事件</th><th>SUB 計畫單</th><th>決策列</th></tr>
+      <tr><td>規則關（processing_rule 預設）</td><td>D1 100</td><td class="n">100 @11-10</td><td>D2 30 @11-20</td><td>無</td><td>無</td></tr>
+      <tr class="hl"><td>processing_rule = Substitute</td><td>D1 <b>20</b></td><td class="n"><b>20</b> @11-10</td><td><b>SUB:D1 80 @11-10</b>、D2 30 @11-20</td><td>無（出借方不會為了借出而下單）</td><td>SD:PRI@F1&gt;SUB@F1:2026-11-10:D1　qty 80、peg D1</td></tr>
+    </table></div></div>
+  <p class="muted">PartType.ExcessRule=Fence 時只服務今天＋Part.ExcessFence 內的缺口。</p>
+
+  <!-- ============================================================ 9 -->
+  <h2 id="s9">9. 全域 pass：優先序分配、公平分配、配額（§64.2、§64.3）</h2>
+  <p>節點的 PartType.SupplyShareRule=Use（供給分享）或 AllotmentRule=Cap／Reserve（客戶配額）時參與。事件按桶（GlobalSetting.AllocationBucket：週或月）走，帶著上一桶的結餘：</p>
+  <div class="formula">桶供給 = 結轉 + 收料 + 計畫收料（桶內）− 報廢
+每筆需求的請求 = 事件量 + 前一回合已記的 unmet
+請求 > 供給 → 依優先級（OrderPriority.PlanningPriority，數字小先；相依需求看它 peg 的頂層需求；沒有則 100）逐級分：
+  級內依 AllocationType：FirstComeFirstServed（事件順序）／FairShare（按請求比例）／EqualShare（等量灌水到各自請求為止）
+拿不到的 = short → AllocationDecision(node, bucket, demand_ref, allocated_qty, short_qty)
+shape 把需求事件砍到 allocated_qty，差額記成 unmet 事件（net 不下單、不展開）；下一桶結轉 = 供給 − 已分配</div>
+  <div class="ex"><div class="tag">實算範例 11</div><h4>100 在手，D1 60（客戶 CA）、D2 90（客戶 CB）同一週：150 對 100</h4>
+    <p>節點 ALC 的來源 OrderPolicy=Frz、PlanningTimeFence 60 天、OrderGenerationRule=AfterPTF，所以柵欄內不會下單補缺口，分配才有意義。</p>
+    <div class="tablewrap"><table>
+      <tr><th>AllocationType</th><th class="n">D1 分到／短缺</th><th class="n">D2 分到／短缺</th><th>需求事件（砍後）</th><th>unmet 事件</th></tr>
+      <tr><td>FirstComeFirstServed</td><td class="n">60 / 0</td><td class="n">40 / 50</td><td>D1 60 @11-10、D2 40 @11-12</td><td>D2 50 @11-12</td></tr>
+      <tr><td>FairShare（40%：60%）</td><td class="n">40 / 20</td><td class="n">60 / 30</td><td>D1 40、D2 60</td><td>D1 20、D2 30</td></tr>
+      <tr><td>EqualShare</td><td class="n">50 / 10</td><td class="n">50 / 40</td><td>D1 50、D2 50</td><td>D1 10、D2 40</td></tr>
+    </table></div>
+    <p>三種規則分配總和都是 100，且每筆不超過它的請求。把 D2 的 PlanningPriority 改成 10（更急）時 D2 先拿 90，D1 只剩 10。</p></div>
+  <ul>
+    <li><b>配額 Allotment</b>（PartName、Site、CustomerId、Bucket、Quantity）：Cap 把客戶在桶內的總分配封頂在配額；Reserve 先把配額保留給該客戶，其餘人分剩下的，客戶超過配額的部分與他人競爭。客戶取自需求列或其頂層需求的 Customer。</li>
+    <li><b>供給分享柵欄</b> Part.SupplyShareFence 天（0 = 整個期間）。</li>
+    <li><b>池</b>（PoolRule=Net／PoolFlowToCommon）與第 2 節相同的子淨算。</li>
+  </ul>
+
+  <!-- ============================================================ 10 -->
+  <h2 id="s10">10. 全域 pass：簡化多階搜尋 MLS（§64.5）</h2>
+  <p>對每筆遲交的頂層需求（料號的 MultiLevelSearchRule.ProcessingRule=Use），找它 pegging 鏈上最嚴重的瓶頸（計畫單最晚的節點），依固定順序列出最多 GlobalSetting.MlsCandidates 個候選動作，每個候選用 CTP 式分支評估：分支情境、複製規劃器、把候選寫成 MlsDecision、只重算瓶頸（此 pass 關閉）、讀回遲交天數。比現況好的最小遲交者勝出，寫回情境，由節點 pass 讀取；沒有候選有幫助的需求寫一列空動作，不再評估。每次規劃最多 MlsMaxDemands 筆（最遲的先）。全部排序，決策是計畫的確定函數。</p>
+  <div class="diagram"><pre class="mermaid">
+flowchart LR
+  LD["遲交頂層需求"] --> BN["瓶頸 = pegging 鏈上計畫單最晚的節點"]
+  BN --> C1["release_early：瓶頸的遲交單放棄 PTF 與產能順延（只在有 frozen／deferred 時）"]
+  BN --> C2["substitute：向替代件借缺口（任何型別的 AlternatePart 對）"]
+  BN --> C3["alt_source：改用下一優先序的 PartSource"]
+  C1 --> EV["分支評估：branch → MlsDecision → 增量重算瓶頸 → 讀遲交"]
+  C2 --> EV
+  C3 --> EV
+  EV --> W{"比現況好？"}
+  W -- 是 --> WR["寫回 MlsDecision；prepare／shape／net 讀取"]
+  W -- 否 --> NO["空動作列，不再評估"]
+  </pre></div>
+
+  <!-- ============================================================ 11 -->
+  <h2 id="s11">11. 承諾 ATP／CTP（§64.1）</h2>
+  <p><b>CTP</b>（capable-to-promise）：分支情境、插入這張詢價單、增量重算、讀回它的遲交與瓶頸，然後丟掉分支（keep=True 才留）。分支繼承父情境的暖計畫，所以一張詢價的成本是一次受影響子網的增量重算，不是全網。回答含 feasible、late_days、promise_date、bottlenecks、segments（IncrementalRule=On 時分段：庫存能到期日供的、各計畫單能交的）、request_late_days。<b>ATP</b>（available-to-promise）不改計畫：節點的在手與在途（依 SupplyStatus.AvailableDateLimit 決定可用日：CalcStart／Now／Due）按日期配給既有需求，ATPCTPRule=Earliest 把需求配給它之前<b>最晚</b>的供給（留早的供給不被占），Latest 則先配最早的（FIFO）；沒被拿走的就是那天的 ATP，累計到某日就是那天前能承諾的量。</p>
+  <div class="diagram"><pre class="mermaid">
+sequenceDiagram
+  participant Q as 詢價 ctp(part, site, qty, due)
+  participant S as 父情境（暖計畫）
+  participant B as 暫時分支
+  Q->>S: branch() ＋ clone_planner（共用結果物件）
+  Q->>B: insert IndependentDemand（詢價單）
+  B->>B: apply_insert → 只重算波及節點
+  B-->>Q: 該單的 late_days、promise_date、pegging 瓶頸、segments
+  Q->>B: discard（keep=False）
+  </pre></div>
+  <div class="ex"><div class="tag">實算範例 12</div><h4>FG 在手 200（已有需求 120 @10-25）、前置 7；SUB 在手 150</h4>
+    <div class="tablewrap"><table>
+      <tr><th>詢價</th><th>feasible</th><th class="n">late_days</th><th>promise_date</th><th>bottlenecks</th><th>segments</th></tr>
+      <tr><td>60 @10-28</td><td>true</td><td class="n">0</td><td>2026-10-28</td><td>[]</td><td>[{10-28, 60}]：在手 200 − 120 = 80 ≥ 60，不用下單</td></tr>
+      <tr class="bad"><td>300 @10-12</td><td>false</td><td class="n">3</td><td>2026-10-15</td><td>FG@F1 late 3、qty 100</td><td>[{10-15, 300}]：缺的部分今天投放，前置 7 → 10-15，比 10-12 晚 3 天</td></tr>
+    </table></div>
+    <p>同一個節點的 <b>ATP</b>（10-28 之前）：available 80，by_date [{10-08, 80}]：200 在手扣掉已承諾的 120。</p></div>
+
+  <!-- ============================================================ 12 -->
+  <h2 id="s12">12. Pegging 與 where-used</h2>
+  <p>每個需求事件與計畫單都帶 <code>peg</code>＝它最終服務的頂層需求 ref（訂單 id、或剩餘預測的 FC:節點:月）。展開時 peg 原樣往下傳，所以 <code>res.pegging(depth)</code> 能把一筆頂層需求攤成整條鏈的供給段；<code>where_used(depth)</code> 反過來從組件往上找用到它的成品。GlobalSetting.PeggingDepth 控制全階 pegging 的深度。</p>
+  <div class="ex"><div class="tag">實算範例 13</div><h4>第 3 節的 D1 攤開</h4>
+    <div class="tablewrap"><table>
+      <tr><th>節點</th><th>供給段</th><th class="n">數量</th><th class="n">層</th></tr>
+      <tr><td>A@F1</td><td>PO:A@F1:0</td><td class="n">100</td><td class="n">0</td></tr>
+      <tr><td>B@F1</td><td>PO:B@F1:0</td><td class="n">210</td><td class="n">1</td></tr>
+      <tr><td>C@F1</td><td>OH:C@F1（在手）</td><td class="n">30</td><td class="n">1</td></tr>
+      <tr><td>C@F1</td><td>PO:C@F1:0</td><td class="n">70</td><td class="n">1</td></tr>
+    </table></div>
+    <p><code>pegging["D1"] = {late_days 0, nodes [A, C, B], qty 380}</code>。</p></div>
+
+  <!-- ============================================================ 13 -->
+  <h2 id="s13">13. BOP 拆細：TM32 × BOP（§69.4）</h2>
+  <p>PDM 的 TM32 BOM 已經把成品鏈切到 L1 段（節點名 <code>{stage part}_{L1}</code>）。BopRule 定義有序的 BopSegment（Seq、L1／L2／L3、SiteType、Route）。<code>engine/bop.py</code>：<code>chain()</code> 把規則展成某一層的節點後綴（level 1 正好重現 PDM 的 L1 節點）；<code>expand()</code> 把已載入 Store 裡某規則的 L1 節點改寫成更細的 L2／L3 節點：原來的子節點掛到第一個子段，消費者接到最後一個子段，BOM、PartSource、需求、在途跟著搬；<code>preview()</code> 給 /bop/tree 看不改資料。拆到哪一層、走哪條 route 由 BopPolicy 控制表決定（載入時解析），所以合成資料與真實資料可以各自設定。</p>
+  <div class="diagram"><pre class="mermaid">
+flowchart LR
+  subgraph L1["PDM 的 L1 節點"]
+    P1["成品_AS"] --> P2["成品_BP"] --> P3["成品_WF"]
+  end
+  subgraph L2["expand 到 level 2（BopRule 的段）"]
+    Q1["成品_AS-Mold"] --> Q2["成品_AS-Bond"] --> Q3["成品_BP-RW/RDL"] --> Q4["成品_BP-CoW"] --> Q5["成品_WF"]
+  end
+  P1 -. "消費者接到最後一段" .-> Q1
+  P3 -. "子節點掛到第一段" .-> Q5
+  </pre></div>
+  <p class="muted">拆細之後每一段都是一個普通節點：有自己的前置、良率、產能（SourceConstraint 可以掛 key tool）、WIP 在途。sample0723 的 what-if「CoW 貼合機降載 → 受限規劃」就是第 7 節的 Constrained 跑在這些段節點上。</p>
+
+  <!-- ============================================================ 14 -->
+  <h2 id="s14">14. 開關的五層解析（policy.resolve，§61.2）</h2>
+  <p>引擎裡沒有任何 pass 直接讀控制表；每個開關值都問 <code>engine/policy.py:resolve(knob, node=…, part_row=…, source_row=…, …)</code>，固定一個優先順序，而且每一層的預設都是「v13 的行為」：沒設定的開關永遠不會改變任何數字。目前註冊 179 條開關，116 條已實作，63 條登記為 planned（畫面看得到、不生效）。</p>
+  <div class="diagram"><pre class="mermaid">
+flowchart TD
+  K["resolve(開關, 這個節點／這一列)"] --> L1{"(1) 開關住在輸入表的欄位？\nPart / PartSource / IndependentDemand / BOM / ForecastDetail / ScheduledReceipt / OnHand / Site"}
+  L1 -- 有值 --> V["回傳"]
+  L1 -- 空 --> L2{"(2) ProductGroup profile 的欄位？\n節點的群組 → default 列 → 內建預設"}
+  L2 -- 有值 --> V
+  L2 -- 否 --> L3{"(3) 政策控制列？\nPartType ← Part.Type、DemandType ← OrderType、BOMType ← BOM.Type、\nForecastCategory、OrderPolicy、SupplyType、SupplyStatus、SafetyStockPolicy、OrderPriority"}
+  L3 -- 有列且有值 --> V
+  L3 -- 否 --> L4{"(4) GlobalSetting / ConversionPolicy 的 default 單列"}
+  L4 -- 有值 --> V
+  L4 -- 否 --> L5["(5) 註冊表 data/knobs.py 的內建預設 = v13 行為"]
+  L5 --> V
+  </pre></div>
+  <div class="ex"><div class="tag">例</div><h4>一張計畫單要不要被產能順延</h4><p><code>ConstraintType.processing_rule</code> 是第 (3) 層：找 ConstraintType 表裡 value 等於該限制 Constraint.Type 的那一列；沒有那列或欄位空 → 第 (5) 層預設 <code>LoadOnly</code>，所以第 7 節沒設定時計畫不變、只記負載。第 8 節的 <code>AlternatePartType.processing_rule</code> 同理：種子列的預設不是 Substitute，要明確設定才會借。</p></div>
+
+  <!-- ============================================================ 15 -->
+  <h2 id="s15">15. 情境 delta、Balance check、計算表</h2>
+  <div class="grid2">
+    <div class="ex"><div class="tag">core/scenario.py</div><h4>情境 overlay</h4><p>基準資料一份（Store 欄式表）；情境只存 <code>{(表, 欄): {列號: 新值}}</code>、新增列、刪除列；讀一格沿父鏈往上找，最後讀 Store。commit 併進父情境、discard 清空。決策表（ConstraintDeferral 等）是每個情境自己的規劃產物，不進 commit。詳見架構頁第六節。</p></div>
+    <div class="ex"><div class="tag">app.py _balance（§57）</div><h4>供需平衡</h4><p>每個 CASDP／JDP／SNP 節點、每月一格：demand（計畫結果的需求事件）、orders、forecast、sr／fe_supply／wip（在途依 SupplyType.bucket 分桶）、planned（planned_count=Y 才計入供給）、onhand；<code>balance = onhand + Σ(supply − demand)</code> 由最早月累計；<code>short = balance 小於 0</code>。CASD 天花板一起顯示（第 4 節）。</p></div>
+  </div>
+  <p><b>計算表</b>（<code>engine/calc_tables.py</code>）：PlannedOrder、NodePlan、Allocation、ATP、CapacityLoad、WhereUsedDemand／WhereUsedSupply 等都不儲存，每次從 PlanResult 當場物化；DbSim 另外把每次重算的結果寫進 MariaDB 的 <code>plan_run／plan_node／plan_order／plan_event</code>（CONTRACTS §72.3），有歷史。</p>
+
+  <!-- ============================================================ 16 -->
+  <h2 id="s16">16. 附錄：名詞、檔案、怎麼重現</h2>
+  <div class="kv">
+    <b>節點</b><span><code>Part.Name@Site</code>，依賴圖的頂點；一個節點的計畫是 NodeResult（events、planned、explode、casd、safety、fence、scrap、unmet）。</span>
+    <b>事件</b><span>{date, kind(demand／receipt／planned／scrap／unmet), qty, ref, peg…}，節點的供需時間線。</span>
+    <b>計畫單</b><span>planned 列：receipt_date、release_date、need_date、qty、late_days、request_late_days、exception（frozen／no_orders／max_orders／kanban／deferred）、peg、pool。</span>
+    <b>決策表</b><span>ConstraintDeferral、SubstitutionDecision、AllocationDecision、MlsDecision：全域 pass 寫、節點 pass 讀，每次 plan 重寫。</span>
+    <b>不變量</b><span>(1) 預設＝上一版行為（黃金摘要 tests/golden）；(2) 增量＝冷啟動；(3) 決策即資料；(4) 開關一律走 resolve。</span>
+  </div>
+  <div class="tablewrap"><table>
+    <tr><th>演算法</th><th>檔案</th><th>規格</th><th>測試</th></tr>
+    <tr><td>主流程、Index、pegging、where-used</td><td>engine/mrp.py</td><td>§61.1</td><td>test_mrp.py、test_pipeline_golden.py</td></tr>
+    <tr><td>prepare／shape／net／explode</td><td>engine/passes/prepare.py、shape.py、net.py、explode.py</td><td>§61–§64</td><td>test_wave1.py、test_wave2.py、test_wave3.py</td></tr>
+    <tr><td>預測消耗、CASD</td><td>engine/demand.py</td><td>§55、§57、§62.1</td><td>test_demand.py、test_casd_equivalence.py</td></tr>
+    <tr><td>需求轉換</td><td>engine/conversion.py</td><td>§56.1</td><td>test_api_v11.py</td></tr>
+    <tr><td>增量重算</td><td>engine/incremental.py</td><td>§61.1、§63、§64</td><td>test_incremental.py、test_scenario.py</td></tr>
+    <tr><td>產能／替代／分配／MLS</td><td>engine/passes/global_capacity.py、global_substitution.py、global_allocation.py、global_mls.py</td><td>§63.1、§63.2、§64.2–§64.5</td><td>test_wave2.py、test_wave3.py</td></tr>
+    <tr><td>ATP／CTP</td><td>engine/passes/promise.py（engine/ctp.py 轉出）</td><td>§64.1</td><td>test_ctp.py</td></tr>
+    <tr><td>BOP 拆細</td><td>engine/bop.py</td><td>§69.4</td><td>test_bop.py</td></tr>
+    <tr><td>開關解析</td><td>engine/policy.py、data/knobs.py</td><td>§61.2</td><td>test_knobs.py、test_control.py</td></tr>
+    <tr><td>計算表、圖表</td><td>engine/calc_tables.py、engine/charts.py</td><td>§67、§68</td><td>test_charts.py、test_charts_api.py</td></tr>
+  </table></div>
+  <p class="note">重現本頁所有數字：<code>.venv\Scripts\python tools\algo_examples.py &gt; docs\algo_examples.json</code>（約 2 秒，不碰資料庫）。範例資料全部是手做的虛構料號（P、A、B、C、FG、SUB、ALC…）與合成 small 網路。</p>
+</main>
+
+</body>
+</html>

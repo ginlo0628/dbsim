@@ -1,0 +1,814 @@
+{
+ "today": "2026-10-08",
+ "net": {
+  "events": [
+   {
+    "date": "2026-10-13",
+    "kind": "demand",
+    "qty": 80.0,
+    "ref": "D1"
+   },
+   {
+    "date": "2026-10-16",
+    "kind": "receipt",
+    "qty": 50.0,
+    "ref": "S1"
+   },
+   {
+    "date": "2026-10-20",
+    "kind": "demand",
+    "qty": 70.0,
+    "ref": "D2"
+   },
+   {
+    "date": "2026-10-20",
+    "kind": "planned",
+    "qty": 60.0,
+    "ref": "PO:P@F1:0"
+   },
+   {
+    "date": "2026-10-25",
+    "kind": "demand",
+    "qty": 150.0,
+    "ref": "D3"
+   },
+   {
+    "date": "2026-10-25",
+    "kind": "planned",
+    "qty": 120.0,
+    "ref": "PO:P@F1:1"
+   }
+  ],
+  "planned": [
+   {
+    "receipt": "2026-10-20",
+    "release": "2026-10-17",
+    "qty": 60.0,
+    "late_days": 0,
+    "exception": "",
+    "peg": "D2"
+   },
+   {
+    "receipt": "2026-10-25",
+    "release": "2026-10-22",
+    "qty": 120.0,
+    "late_days": 0,
+    "exception": "",
+    "peg": "D3"
+   }
+  ],
+  "table": [
+   {
+    "bucket": "2026-10-13",
+    "demand": 80.0,
+    "sched_receipt": 0.0,
+    "planned_receipt": 0.0,
+    "projected": 20.0,
+    "safety": 20.0,
+    "scrap": 0.0,
+    "unmet": 0.0
+   },
+   {
+    "bucket": "2026-10-16",
+    "demand": 0.0,
+    "sched_receipt": 50.0,
+    "planned_receipt": 0.0,
+    "projected": 70.0,
+    "safety": 20.0,
+    "scrap": 0.0,
+    "unmet": 0.0
+   },
+   {
+    "bucket": "2026-10-20",
+    "demand": 70.0,
+    "sched_receipt": 0.0,
+    "planned_receipt": 60.0,
+    "projected": 60.0,
+    "safety": 20.0,
+    "scrap": 0.0,
+    "unmet": 0.0
+   },
+   {
+    "bucket": "2026-10-25",
+    "demand": 150.0,
+    "sched_receipt": 0.0,
+    "planned_receipt": 120.0,
+    "projected": 30.0,
+    "safety": 20.0,
+    "scrap": 0.0,
+    "unmet": 0.0
+   }
+  ]
+ },
+ "late": {
+  "planned": [
+   {
+    "receipt": "2026-10-10",
+    "release": "2026-10-08",
+    "qty": 500.0,
+    "late_days": 3,
+    "exception": "",
+    "peg": "D1"
+   }
+  ],
+  "summary": {
+   "planned": 1,
+   "late": 1,
+   "max_late_days": 3,
+   "shortage_nodes": [
+    "L@F1"
+   ]
+  }
+ },
+ "explode": {
+  "A@F1": {
+   "planned": [
+    {
+     "receipt": "2026-10-20",
+     "release": "2026-10-18",
+     "qty": 100.0,
+     "late_days": 0,
+     "exception": "",
+     "peg": "D1"
+    }
+   ],
+   "demand": [
+    {
+     "date": "2026-10-20",
+     "kind": "demand",
+     "qty": 100.0,
+     "ref": "D1"
+    }
+   ]
+  },
+  "B@F1": {
+   "planned": [
+    {
+     "receipt": "2026-10-18",
+     "release": "2026-10-14",
+     "qty": 210.0,
+     "late_days": 0,
+     "exception": "",
+     "peg": "D1"
+    }
+   ],
+   "demand": [
+    {
+     "date": "2026-10-18",
+     "kind": "demand",
+     "qty": 210.0,
+     "ref": "PO:A@F1:0"
+    }
+   ]
+  },
+  "C@F1": {
+   "planned": [
+    {
+     "receipt": "2026-10-18",
+     "release": "2026-10-17",
+     "qty": 70.0,
+     "late_days": 0,
+     "exception": "",
+     "peg": "D1"
+    }
+   ],
+   "demand": [
+    {
+     "date": "2026-10-18",
+     "kind": "demand",
+     "qty": 100.0,
+     "ref": "PO:A@F1:0"
+    }
+   ]
+  },
+  "topo": [
+   "A@F1",
+   "C@F1",
+   "B@F1"
+  ],
+  "pegging": {
+   "D1": {
+    "peg": "D1",
+    "late_days": 0,
+    "nodes": [
+     "A@F1",
+     "C@F1",
+     "B@F1"
+    ],
+    "qty": 380.0,
+    "segments": [
+     [
+      "A@F1",
+      "PO:A@F1:0",
+      100.0,
+      0
+     ],
+     [
+      "B@F1",
+      "PO:B@F1:0",
+      210.0,
+      1
+     ],
+     [
+      "C@F1",
+      "OH:C@F1",
+      30.0,
+      1
+     ],
+     [
+      "C@F1",
+      "PO:C@F1:0",
+      70.0,
+      1
+     ]
+    ]
+   }
+  }
+ },
+ "yield": {
+  "A": [
+   {
+    "receipt": "2026-10-20",
+    "release": "2026-10-20",
+    "qty": 100.0,
+    "late_days": 0,
+    "exception": "",
+    "peg": "D1"
+   }
+  ],
+  "B_demand": [
+   {
+    "date": "2026-10-20",
+    "kind": "demand",
+    "qty": 125.0,
+    "ref": "PO:A@F1:0"
+   }
+  ],
+  "B": [
+   {
+    "receipt": "2026-10-20",
+    "release": "2026-10-20",
+    "qty": 125.0,
+    "late_days": 0,
+    "exception": "",
+    "peg": "D1"
+   }
+  ]
+ },
+ "planning_bom": {
+  "J1@F1": [
+   {
+    "date": "2026-11-10",
+    "kind": "demand",
+    "qty": 600.0,
+    "ref": "PO:CASDP1@F1:0"
+   }
+  ],
+  "J2@F1": [
+   {
+    "date": "2026-11-10",
+    "kind": "demand",
+    "qty": 400.0,
+    "ref": "PO:CASDP1@F1:0"
+   }
+  ]
+ },
+ "transfer": {
+  "T@F1": [
+   {
+    "receipt": "2026-10-20",
+    "release": "2026-10-18",
+    "qty": 40.0,
+    "late_days": 0,
+    "exception": "",
+    "peg": "D1"
+   }
+  ],
+  "T@F2_demand": [
+   {
+    "date": "2026-10-18",
+    "kind": "demand",
+    "qty": 40.0,
+    "ref": "PO:T@F1:0"
+   }
+  ],
+  "T@F2": [
+   {
+    "receipt": "2026-10-18",
+    "release": "2026-10-15",
+    "qty": 40.0,
+    "late_days": 0,
+    "exception": "",
+    "peg": "D1"
+   }
+  ]
+ },
+ "forecast": {
+  "600": {
+   "demand_events": [
+    {
+     "date": "2026-11-05",
+     "kind": "demand",
+     "qty": 600.0,
+     "ref": "D1"
+    },
+    {
+     "date": "2026-11-30",
+     "kind": "demand",
+     "qty": 400.0,
+     "ref": "FC:F@F1:2026-11"
+    }
+   ],
+   "planned": [
+    {
+     "receipt": "2026-11-05",
+     "release": "2026-11-05",
+     "qty": 600.0,
+     "late_days": 0,
+     "exception": "",
+     "peg": "D1"
+    },
+    {
+     "receipt": "2026-11-30",
+     "release": "2026-11-30",
+     "qty": 400.0,
+     "late_days": 0,
+     "exception": "",
+     "peg": "FC:F@F1:2026-11"
+    }
+   ],
+   "casd": [
+    {
+     "month": "2026-11",
+     "ceiling": 1000.0,
+     "orders": 600.0,
+     "consumed": 600.0,
+     "remaining": 400.0,
+     "over": 0.0
+    }
+   ]
+  },
+  "1200": {
+   "demand_events": [
+    {
+     "date": "2026-11-05",
+     "kind": "demand",
+     "qty": 1200.0,
+     "ref": "D1"
+    }
+   ],
+   "planned": [
+    {
+     "receipt": "2026-11-05",
+     "release": "2026-11-05",
+     "qty": 1200.0,
+     "late_days": 0,
+     "exception": "",
+     "peg": "D1"
+    }
+   ],
+   "casd": [
+    {
+     "month": "2026-11",
+     "ceiling": 1000.0,
+     "orders": 1200.0,
+     "consumed": 1000.0,
+     "remaining": 0.0,
+     "over": 200.0
+    }
+   ]
+  }
+ },
+ "incremental": {
+  "total_nodes": 261,
+  "full_ms": 175.67,
+  "demand_change": {
+   "node": "CASDP-0001@CORP",
+   "recomputed": 81,
+   "ms": 78.539,
+   "nodes": [
+    "CASDP-0001@CORP",
+    "JDP-00002@US",
+    "SNP-00002@DC-TW",
+    "SNP-00011@F20",
+    "TM32-00004@F18",
+    "JDP-00003@JP",
+    "SNP-00021@F15",
+    "SNP-00003@DC-US",
+    "SNP-00003@F15",
+    "TM32-00025@F12",
+    "JDP-00001@TW",
+    "SNP-00004@F18"
+   ]
+  },
+  "bom_change": {
+   "recomputed": 33,
+   "ms": 35.149,
+   "nodes": [
+    "TM32-00001@F12",
+    "TM32-00001-SORT@F22",
+    "TM32-00001-BUMP@AP7",
+    "TM32-00001-ASSY@AP7",
+    "TM32-00001-TEST@AP4",
+    "RAW-00036@F15",
+    "RAWX-00007@AP1",
+    "RAWX-00007@HUB",
+    "RAW-00047@F15",
+    "RAW-00009@AP5",
+    "RAW-00018@AP1",
+    "RAW-00031@AP5"
+   ]
+  },
+  "description_change": {
+   "recomputed": 1,
+   "ms": 3.148
+  },
+  "equals_cold_plan": true
+ },
+ "capacity": {
+  "LoadOnly": {
+   "rate": 20.0,
+   "capacity": {
+    "K@F1": {
+     "2026-11-02": {
+      "available": 140.0,
+      "load": 100.0
+     },
+     "2026-11-09": {
+      "available": 140.0,
+      "load": 110.0
+     }
+    }
+   },
+   "A": [
+    {
+     "receipt": "2026-11-10",
+     "release": "2026-11-08",
+     "qty": 100.0,
+     "late_days": 0,
+     "exception": "",
+     "peg": "D1"
+    },
+    {
+     "receipt": "2026-11-12",
+     "release": "2026-11-10",
+     "qty": 50.0,
+     "late_days": 0,
+     "exception": "",
+     "peg": "D3"
+    }
+   ],
+   "B": [
+    {
+     "receipt": "2026-11-11",
+     "release": "2026-11-09",
+     "qty": 100.0,
+     "late_days": 0,
+     "exception": "",
+     "peg": "D2"
+    }
+   ],
+   "deferrals": [],
+   "overloaded": []
+  },
+  "Constrained": {
+   "rate": 20.0,
+   "capacity": {
+    "K@F1": {
+     "2026-11-02": {
+      "available": 140.0,
+      "load": 100.0
+     },
+     "2026-11-09": {
+      "available": 140.0,
+      "load": 110.0
+     }
+    }
+   },
+   "A": [
+    {
+     "receipt": "2026-11-10",
+     "release": "2026-11-08",
+     "qty": 100.0,
+     "late_days": 0,
+     "exception": "",
+     "peg": "D1"
+    },
+    {
+     "receipt": "2026-11-12",
+     "release": "2026-11-10",
+     "qty": 50.0,
+     "late_days": 0,
+     "exception": "",
+     "peg": "D3"
+    }
+   ],
+   "B": [
+    {
+     "receipt": "2026-11-11",
+     "release": "2026-11-09",
+     "qty": 100.0,
+     "late_days": 0,
+     "exception": "",
+     "peg": "D2"
+    }
+   ],
+   "deferrals": [],
+   "overloaded": []
+  },
+  "Constrained_tight": {
+   "rate": 10.0,
+   "capacity": {
+    "K@F1": {
+     "2026-11-02": {
+      "available": 70.0,
+      "load": 100.0
+     },
+     "2026-11-09": {
+      "available": 70.0,
+      "load": 50.0
+     },
+     "2026-11-16": {
+      "available": 70.0,
+      "load": 60.0
+     }
+    }
+   },
+   "A": [
+    {
+     "receipt": "2026-11-10",
+     "release": "2026-11-08",
+     "qty": 100.0,
+     "late_days": 0,
+     "exception": "",
+     "peg": "D1"
+    },
+    {
+     "receipt": "2026-11-12",
+     "release": "2026-11-10",
+     "qty": 50.0,
+     "late_days": 0,
+     "exception": "",
+     "peg": "D3"
+    }
+   ],
+   "B": [
+    {
+     "receipt": "2026-11-18",
+     "release": "2026-11-16",
+     "qty": 100.0,
+     "late_days": 7,
+     "exception": "",
+     "peg": "D2"
+    }
+   ],
+   "deferrals": [
+    {
+     "id": "CD:K@F1:PO:B@F1:0",
+     "po_ref": "PO:B@F1:0",
+     "node": "B@F1",
+     "constraint": "K@F1",
+     "from_bucket": "2026-11-09",
+     "to_bucket": "2026-11-16",
+     "qty": 100.0
+    }
+   ],
+   "overloaded": [
+    [
+     "K@F1",
+     "2026-11-02",
+     30.0
+    ]
+   ]
+  }
+ },
+ "substitution_off": {
+  "PRI": [
+   {
+    "receipt": "2026-11-10",
+    "release": "2026-11-09",
+    "qty": 100.0,
+    "late_days": 0,
+    "exception": "",
+    "peg": "D1"
+   }
+  ]
+ },
+ "substitution": {
+  "decisions": [
+   {
+    "id": "SD:PRI@F1>SUB@F1:2026-11-10:D1",
+    "demand_ref": "D1",
+    "from_node": "PRI@F1",
+    "to_node": "SUB@F1",
+    "date": "2026-11-10",
+    "qty": 80.0,
+    "peg": "D1"
+   }
+  ],
+  "PRI_demand": [
+   {
+    "date": "2026-11-10",
+    "kind": "demand",
+    "qty": 20.0,
+    "ref": "D1"
+   }
+  ],
+  "PRI": [
+   {
+    "receipt": "2026-11-10",
+    "release": "2026-11-09",
+    "qty": 20.0,
+    "late_days": 0,
+    "exception": "",
+    "peg": "D1"
+   }
+  ],
+  "SUB_demand": [
+   {
+    "date": "2026-11-10",
+    "kind": "demand",
+    "qty": 80.0,
+    "ref": "SUB:D1"
+   },
+   {
+    "date": "2026-11-20",
+    "kind": "demand",
+    "qty": 30.0,
+    "ref": "D2"
+   }
+  ],
+  "SUB": []
+ },
+ "allocation": {
+  "FirstComeFirstServed": {
+   "decisions": [
+    {
+     "demand_ref": "D2",
+     "bucket": "2026-11-09",
+     "allocated_qty": 40.0,
+     "short_qty": 50.0
+    }
+   ],
+   "demand": [
+    {
+     "date": "2026-11-10",
+     "kind": "demand",
+     "qty": 60.0,
+     "ref": "D1"
+    },
+    {
+     "date": "2026-11-12",
+     "kind": "demand",
+     "qty": 40.0,
+     "ref": "D2"
+    }
+   ],
+   "unmet": [
+    {
+     "date": "2026-11-12",
+     "kind": "unmet",
+     "qty": 50.0,
+     "ref": "D2"
+    }
+   ]
+  },
+  "FairShare": {
+   "decisions": [
+    {
+     "demand_ref": "D1",
+     "bucket": "2026-11-09",
+     "allocated_qty": 40.0,
+     "short_qty": 20.0
+    },
+    {
+     "demand_ref": "D2",
+     "bucket": "2026-11-09",
+     "allocated_qty": 60.0,
+     "short_qty": 30.0
+    }
+   ],
+   "demand": [
+    {
+     "date": "2026-11-10",
+     "kind": "demand",
+     "qty": 40.0,
+     "ref": "D1"
+    },
+    {
+     "date": "2026-11-12",
+     "kind": "demand",
+     "qty": 60.0,
+     "ref": "D2"
+    }
+   ],
+   "unmet": [
+    {
+     "date": "2026-11-10",
+     "kind": "unmet",
+     "qty": 20.0,
+     "ref": "D1"
+    },
+    {
+     "date": "2026-11-12",
+     "kind": "unmet",
+     "qty": 30.0,
+     "ref": "D2"
+    }
+   ]
+  },
+  "EqualShare": {
+   "decisions": [
+    {
+     "demand_ref": "D1",
+     "bucket": "2026-11-09",
+     "allocated_qty": 50.0,
+     "short_qty": 10.0
+    },
+    {
+     "demand_ref": "D2",
+     "bucket": "2026-11-09",
+     "allocated_qty": 50.0,
+     "short_qty": 40.0
+    }
+   ],
+   "demand": [
+    {
+     "date": "2026-11-10",
+     "kind": "demand",
+     "qty": 50.0,
+     "ref": "D1"
+    },
+    {
+     "date": "2026-11-12",
+     "kind": "demand",
+     "qty": 50.0,
+     "ref": "D2"
+    }
+   ],
+   "unmet": [
+    {
+     "date": "2026-11-10",
+     "kind": "unmet",
+     "qty": 10.0,
+     "ref": "D1"
+    },
+    {
+     "date": "2026-11-12",
+     "kind": "unmet",
+     "qty": 40.0,
+     "ref": "D2"
+    }
+   ]
+  }
+ },
+ "ctp": {
+  "feasible_60": {
+   "feasible": true,
+   "late_days": 0,
+   "promise_date": "2026-10-28",
+   "bottlenecks": [],
+   "segments": [
+    {
+     "date": "2026-10-28",
+     "qty": 60.0
+    }
+   ],
+   "request_late_days": 0
+  },
+  "late_300": {
+   "feasible": false,
+   "late_days": 3,
+   "promise_date": "2026-10-15",
+   "bottlenecks": [
+    {
+     "node": "FG@F1",
+     "late_days": 3,
+     "qty": 100.0
+    }
+   ],
+   "segments": [
+    {
+     "date": "2026-10-15",
+     "qty": 300.0
+    }
+   ],
+   "request_late_days": 3
+  }
+ },
+ "atp": {
+  "node": "FG@F1",
+  "qty": 0.0,
+  "date": "2026-10-28",
+  "available": 80.0,
+  "by_date": [
+   {
+    "date": "2026-10-08",
+    "qty": 80.0
+   }
+  ],
+  "source": [],
+  "feasible": true,
+  "shortfall": 0.0
+ }
+}
