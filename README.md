@@ -16,6 +16,7 @@ start with `docs/GUIDE.md`.
 | C4 架構圖、資料表關聯圖、流程圖 | [`docs/ARCHITECTURE-C4.md`](docs/ARCHITECTURE-C4.md) |
 | 所有演算法的說明、流程圖與實算範例 | [`docs/ALGORITHMS.html`](docs/ALGORITHMS.html)（數字由 `tools/algo_examples.py` 產生） |
 | 怎麼查 MariaDB（Adminer、SQL 範例） | [`docs/SQL.md`](docs/SQL.md) |
+| Maestro sandbox 的 CD→JD 轉換工作簿研讀與對照 | [`docs/MAESTRO-CD-TO-JD.md`](docs/MAESTRO-CD-TO-JD.md) |
 | 規格（§1–§71 DeltaSim，§72 資料庫版） | [`CONTRACTS.md`](CONTRACTS.md) |
 | 交接 | [`HANDOFF.md`](HANDOFF.md) |
 | 版本紀錄 | [`docs/CHANGELOG.md`](docs/CHANGELOG.md) |
