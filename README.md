@@ -26,6 +26,7 @@ cd C:\Users\ginlo\dbsim
 .\run_db.ps1 start                      # 可攜式 MariaDB 11.8.9，port 3307（C:\Users\ginlo\mariadb，不用管理員）
 .venv\Scripts\python tools\init_db.py   # 第一次：建 database／帳號／固定表（憑證在 .env，已 gitignore）
 .\run.ps1 -bg -today 2026-10-08          # http://127.0.0.1:8030/app ；啟動時從 DB 還原上一個世代
+.\start_all.ps1                         # 一次拉起 MariaDB + 8030 + cloudflared（https://dbsim.haruannu-lab.com/app）+ Adminer（docs/SQL.md）
 .venv\Scripts\python tools\smoke_db.py small   # 載入→分支改值→假裝重啟→逐格比對 Store、情境、delta、規劃摘要
 .venv\Scripts\python -m pytest tests -q         # DeltaSim 的整套測試，跑在 dbsim_test
 ```

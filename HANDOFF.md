@@ -13,9 +13,11 @@
 
 - **路線 A 已做（§72.3）**：`dbplan.py` 把每次重算寫成 `plan_run / plan_node / plan_order / plan_event`，有歷史、可 as-of 查；讀取走 `/api/admin/plan/*`，畫面沒加（要一模一樣）。
 
+- **上線（2026-10-20 晚）**：專屬 named tunnel `dbsim`（`C:/Users/ginlo/.cloudflared/dbsim.yml`，UUID 7b1ab419…）→ https://dbsim.haruannu-lab.com/app ；和 8020 的 kinaxis tunnel 分開，重啟互不影響。開機自啟動：Startup 資料夾的 `ai-agents-startup.cmd` 多一行呼叫 `start_all.ps1`（MariaDB → 8030 → tunnel → Adminer）。
+- **查 DB**：Adminer 6.1.2 單檔在 `C:/Users/ginlo/adminer`，PHP 8.4.26 可攜式在 `C:/Users/ginlo/php`，`run_adminer.ps1` 起在 http://127.0.0.1:8081（只本機）。查詢範例在 `docs/SQL.md`。
+
 ## 0.1 DB 版還沒做
 
-- 對外網址（cloudflared）仍指 8020；8030 只在本機。
 - `scenario_delta` 是鏡像不是真相；一個情境 overlay 超過 5 萬格就不鏡像（事件照寫）。
 - 舊世代的快照表在新世代開啟時被丟掉（事件、情境、稽核留著）；要保留歷史快照得改 `dbstore.drop_others`。
 - 記憶體儀表板（§71）的數字還是 Python 程序的；DB 這邊的位元組可從 `dbstore.storage_report(load_id)` 取，還沒接到畫面（畫面要一模一樣，所以沒加）。
