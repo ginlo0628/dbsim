@@ -155,6 +155,7 @@ def test_reconcile_columns_adds_what_a_newer_schema_has(H):
     columns, Customer without InOut -> both appear as None cells on load."""
     import dbstore
     store, base = _conv_store(H)
+    registry.seed_control(store)                 # the control tables exist in a loaded store
     cp = store.table("ConversionPolicy")
     for col in ("customer_filter", "rhjd_category"):
         cp.colnames.remove(col)
