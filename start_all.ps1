@@ -9,7 +9,7 @@ New-Item -ItemType Directory -Force "$root\logs" | Out-Null
 
 # 2. web server (port 8030), only when nothing listens there
 if (-not (Get-NetTCPConnection -State Listen -LocalPort 8030 -ErrorAction SilentlyContinue)) {
-  $env:DELTASIM_TODAY = "2026-10-08"
+  $env:DELTASIM_TODAY = "2026-07-23"
   & "$root\run.ps1" -bg
 } else { Write-Output "8030 already listening" }
 

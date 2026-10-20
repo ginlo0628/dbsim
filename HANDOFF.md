@@ -7,7 +7,7 @@
 
 - **做了什麼**：README §0 的表。`persist.py` 重寫成 MariaDB；`dbstore.py` 把 Store 快照成表、`scenario_delta` 鏡像 overlay；`dbfs.py` 把 JSON 文件放進 `files` 表；`app.py` 只動 `State.load_from_db`、`load_dataset`、`_event`／`_mirror_delta`、`_replay` 尾端、三個檔案常數與四個 `os.replace`。
 - **驗證**：`tools/smoke_db.py small` 逐格比對通過（4,361 列 48 表，型別含）；DeltaSim 測試 `test_api_v7/v8/v9/v10/v11/v12/v13`、`test_v7_hardening`、`test_derived`、`test_knobs`、`test_control`、`test_memory_api` 在 MariaDB 上全綠（`test_api_v9` 原本斷言 SQLite 的 `journal_mode == "wal"`，改成也接受 InnoDB）。整套 suite 沒有一次跑完：機器只有 16 GB，8020 在跑時剩不到 1 GB，請分批跑。
-- **線上**：8030 跑 medium 合成資料集（`run.ps1 -bg -today 2026-10-08`）。**sample0723 沒有在 8030 載入**：它在 8020 佔 1.4 GB，這台機器同時跑兩份會被 OOM 殺掉；要載時先停 8020 或換機器。
+- **線上**：8030 自 2026-10-21 起跑 **sample0723 ＋ TM32×BOP**（`run.ps1 -bg -today 2026-07-23`，`start_all.ps1` 已改）：15,790 節點、BOM 91,951、TM32Bom 1,979、BopRule 18／BopSegment 53、YieldValue 416,801；載入 124 秒（匯入 64 秒、全網規劃 5.4 秒、快照 48+ 張表），程序約 1.05 GB。8020 同時還在跑 1.4 GB，靠 Windows 記憶體壓縮撐著；記憶體不夠時先停 8020。
 - **環境**：MariaDB 11.8.9 可攜式在 `C:\Users\ginlo\mariadb`（`run_db.ps1 start/stop`，root 密碼在該目錄 `.rootpw`）；應用憑證在 `.env`；database `dbsim`（正式）、`dbsim_test`（pytest）。Windows 的 MariaDB 表名不分大小寫（information_schema 回小寫），欄名也不分（spec 的 `Id` 與主鍵 `id` 同表時 dbstore 存成 `Id_`，`store_tables` 記對應）。
 - **硬規則延續**：8020 是使用者的線上系統，這個 repo 的任何東西都不碰它；`data/` 裡的 `users.json`、`workbooks.json`、`control*.json` 只是種子（第一次讀時進 DB），之後真相在 MariaDB 的 `files` 表。
 
