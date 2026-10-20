@@ -305,6 +305,7 @@ class State:
         self.store = dbstore.load_store(load_id)
         gen = dbstore.get_gen(load_id) or {}
         gen["from_db"] = True
+        gen["columns_added"] = dbstore.reconcile_columns(self.store)   # schema newer than the snapshot
         gen["db_counts"] = self.store.counts()
         self.base = Scenario(self.store, name="Enterprise Data")
         self.scenarios = {self.base.sid: self.base}

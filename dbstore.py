@@ -307,6 +307,27 @@ def load_store(load_id):
     return store
 
 
+def reconcile_columns(store):
+    """Add every column the current schema (input tables in data/schema.py,
+    control tables from the knob registry) has and the snapshot lacks, as
+    None cells, so a snapshot written before a new knob or column existed
+    still loads into a Store the code expects. Returns {table: [added]}."""
+    from data.registry import CONTROL_SCHEMA
+    from data.schema import SCHEMA
+
+    added = {}
+    for name, cols in list(SCHEMA.items()) + list(CONTROL_SCHEMA.items()):
+        t = store.tables.get(name)
+        if t is None:
+            continue
+        for c in cols:
+            if c not in t.cols:
+                t.colnames.append(c)
+                t.cols[c] = [None] * t.n
+                added.setdefault(name, []).append(c)
+    return added
+
+
 # ----------------------------------------------------------------- deltas
 
 def sync_delta(load_id, sc):

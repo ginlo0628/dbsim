@@ -148,3 +148,24 @@ def test_knobs_are_registered_with_off_defaults():
                                                                 "tail_extend_rule", "tail_extend_months",
                                                                 "actualize_rule", "actualize_cutoff",
                                                                 "day_split_rule", "rhjd_category"}
+
+
+def test_reconcile_columns_adds_what_a_newer_schema_has(H):
+    """A snapshot from an older build: ConversionPolicy without the §56.4
+    columns, Customer without InOut -> both appear as None cells on load."""
+    import dbstore
+    store, base = _conv_store(H)
+    cp = store.table("ConversionPolicy")
+    for col in ("customer_filter", "rhjd_category"):
+        cp.colnames.remove(col)
+        del cp.cols[col]
+    cu = store.table("Customer")
+    cu.colnames.remove("InOut")
+    del cu.cols["InOut"]
+    added = dbstore.reconcile_columns(store)
+    assert added["ConversionPolicy"] == ["customer_filter", "rhjd_category"] and added["Customer"] == ["InOut"]
+    assert cp.cols["customer_filter"] == [None] * cp.n and "InOut" in cu.cols
+    assert dbstore.reconcile_columns(store) == {}
+    # the policy still resolves to the Off defaults
+    pol = conversion.load_policy(base)
+    assert pol["customer_filter"] == "All" and pol["rhjd_category"] == ""
