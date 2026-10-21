@@ -176,3 +176,4 @@
 - v20-db.2：private repo（github.com/ginlo0628/dbsim）：docs/GUIDE.md 完整指南、docs/ARCHITECTURE-C4.md（C4／ER／流程）、.env.example；真實資料集的 what-if 種子移到 git-ignored 的 data/scenario_seeds_local.py，文件中的真實料號改成占位。
 - v20-db.3：AGENTS.md（給 AI 助理的專案說明：硬規則、檔案地圖、常見任務做法、讀取順序、名詞對照）、CLAUDE.md、.github/copilot-instructions.md；docs/ALGORITHMS.html；8030 載 sample0723；8020 退役。
 - v20-db.4：§56.4 CD→JD 轉換規則（engine/cdjd.py）：客戶 In/Out、前置位移、尾端推月（固定／SNP LT）、Actualization、發布按天拆、RHJD 複寫；8 個 ConversionPolicy 開關預設 Off；Customer.InOut 欄；tests/test_cdjd.py。
+- v20-db.5：前端改版（CONTRACTS §40.2、docs/UI-STYLE.md）：taste-skill「achromatic ledger」風格；介面去色、主要按鈕近黑、KPI 改分格條、頁首去卡片與圖示方塊、全站無靜止陰影、內文 14px、手機版頁首與導覽收合；tools/ui_inspect.py 可登入後跑檢查器。只動 web/，引擎與 API 不變。

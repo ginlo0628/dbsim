@@ -385,7 +385,7 @@ export default function PivotSheet({ ws, sid, isBase, version, compact = false, 
           )}
         </div>
       )}
-      <div className={`ds-sheet__grid${compact ? " ds-sheet__grid--compact" : ""}`}>
+      <div className={`ds-sheet__grid${compact ? " ds-sheet__grid--compact" : ""}`} data-ui="">
         <AgGridReact<PivotRow>
           theme={agTheme}
           suppressFieldDotNotation

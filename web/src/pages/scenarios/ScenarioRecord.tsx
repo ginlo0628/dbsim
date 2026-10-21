@@ -83,7 +83,7 @@ function SummaryTab({ rec, version }: { rec: Scenario; version: number }) {
       </div>
       <Card title={t("home.worstLate.title")} count={kpis?.top_late.length ?? 0} flush>
         {!kpis || kpis.top_late.length === 0 ? (
-          <EmptyState title={t("home.worstLate.none")} text={t("record.summary.noneText")} icon="✓" />
+          <EmptyState title={t("home.worstLate.none")} text={t("record.summary.noneText")} />
         ) : (
           <ListView
             rowKey="node"

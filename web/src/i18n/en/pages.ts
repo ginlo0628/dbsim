@@ -939,7 +939,7 @@ const pages = {
       truncated: "Too many nodes; only the first {{total}} are shown. Lower the split level or pick another end part.",
       empty: "Pick an end part to show its structure",
       loadError: "Could not load the tree",
-      hint: "Click a node for details; double-click an end part (★) to make it the root.",
+      hint: "Click a node for details; double-click an end part (the starred rows) to make it the root.",
     },
     flow: {
       title: "BOP process flow",

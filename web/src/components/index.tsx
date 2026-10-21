@@ -7,21 +7,24 @@ import type { CSSProperties, ReactNode } from "react";
 import { Table, type TableProps } from "antd";
 import { useTranslation } from "react-i18next";
 import i18n, { localeTag } from "../i18n";
-import { OBJECT_COLOR } from "../app/theme";
+import type { OBJECT_COLOR } from "../app/theme";
+
+// ------------------------------------------------------------ BrandMark
+
+/** The mark of the product: a delta (the Δ of DeltaSim) drawn as a stroke in ink. */
+export function BrandMark() {
+  return (
+    <span className="ds-brand__mark" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinejoin="round">
+        <path d="M12 3.5 L21 20.5 H3 Z" />
+      </svg>
+    </span>
+  );
+}
 
 // ----------------------------------------------------------- PageHeader
 
 export type ObjectKind = keyof typeof OBJECT_COLOR;
-
-const OBJECT_GLYPH: Record<ObjectKind, string> = {
-  home: "⌂",
-  scenario: "⑂",
-  workbook: "▦",
-  dashboard: "◪",
-  balance: "⚖",
-  admin: "⚙",
-  user: "◯",
-};
 
 export interface Highlight {
   label: string;
@@ -38,16 +41,17 @@ interface PageHeaderProps {
   children?: ReactNode;
 }
 
+/** The title row sits on the ground: the object type in grey, then the page as the
+ *  one h1 (a breadcrumb), one grey sentence under it, the real actions on the right. */
 export function PageHeader({ kind, object, title, meta, actions, highlights, children }: PageHeaderProps) {
   return (
-    <div className="ds-page-header">
+    <div className={`ds-page-header ds-page-header--${kind}`}>
       <div className="ds-page-header__row">
-        <div className="ds-page-header__icon" style={{ background: OBJECT_COLOR[kind] }} aria-hidden="true">
-          {OBJECT_GLYPH[kind]}
-        </div>
         <div className="ds-page-header__titles">
-          {object ? <div className="ds-page-header__object">{object}</div> : null}
-          <h1 className="ds-page-header__title truncate">{title}</h1>
+          <div className="ds-page-header__crumb">
+            {object ? <span className="ds-page-header__object">{object}</span> : null}
+            <h1 className="ds-page-header__title truncate">{title}</h1>
+          </div>
           {meta ? <div className="ds-page-header__meta">{meta}</div> : null}
         </div>
         {actions ? <div className="ds-page-header__actions">{actions}</div> : null}
@@ -221,10 +225,10 @@ export function ListView<T extends object>(props: TableProps<T>) {
 
 // ------------------------------------------------------------ EmptyState
 
-export function EmptyState({ title, text, action, icon = "◌" }: { title: string; text?: string; action?: ReactNode; icon?: string }) {
+export function EmptyState({ title, text, action, icon }: { title: string; text?: string; action?: ReactNode; icon?: string }) {
   return (
     <div className="ds-empty">
-      <div className="ds-empty__icon" aria-hidden="true">{icon}</div>
+      {icon ? <div className="ds-empty__icon" aria-hidden="true">{icon}</div> : null}
       <h4>{title}</h4>
       {text ? <p>{text}</p> : null}
       {action}

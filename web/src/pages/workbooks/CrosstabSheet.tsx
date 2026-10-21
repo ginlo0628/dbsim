@@ -232,7 +232,7 @@ export default function CrosstabSheet({ ws, sid, version, refreshKey, compact = 
           ) : null}
         </div>
       )}
-      <div className={`ds-sheet__grid${compact ? " ds-sheet__grid--compact" : ""}`}>
+      <div className={`ds-sheet__grid${compact ? " ds-sheet__grid--compact" : ""}`} data-ui="">
         <AgGridReact<Row>
           theme={agTheme}
           suppressFieldDotNotation

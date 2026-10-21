@@ -409,7 +409,7 @@ function NetworkInner({ ws, sid, version, refreshKey, compact = false, onOpenSet
         />
       ) : (
         <>
-          <div className={`ds-sheet__grid ds-net${compact ? " ds-sheet__grid--compact" : ""}`}>
+          <div className={`ds-sheet__grid ds-net${compact ? " ds-sheet__grid--compact" : ""}`} data-ui="">
             {/* React Flow forces position:relative inline on its root, so a plain
                 wrapper takes the sheet's absolute-fill rule and the root fills it */}
             <div className="ds-net-fill">

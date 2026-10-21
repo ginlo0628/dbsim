@@ -551,7 +551,7 @@ export default function DemandPage() {
             children: (
               <Card title={t("demand.unmapped.title")} count={unmapped.length} flush>
                 {unmapped.length === 0 ? (
-                  <EmptyState title={t("demand.unmapped.empty")} text={t("demand.unmapped.emptyText")} icon="✓" />
+                  <EmptyState title={t("demand.unmapped.empty")} text={t("demand.unmapped.emptyText")} />
                 ) : (
                   <ListView<Record<string, unknown>>
                     rowKey={(r) => String(r.__i)}

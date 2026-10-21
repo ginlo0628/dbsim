@@ -1,40 +1,60 @@
-/* Lightning-style shell for DeltaSim (CONTRACTS.md §40.2).
- * Tokens here mirror app/theme.ts; components use the --ds-* variables so a
- * palette change happens in two files, not forty.
+/* DbSim shell (CONTRACTS.md §40.2), restyled 2026-10-21 to the "achromatic
+ * ledger" app style (docs/UI-STYLE.md): the chrome carries no colour, numbers
+ * are set in ink, the one data hue (--ds-brand) goes on the main data element,
+ * status colours only on status. Tokens here mirror app/theme.ts; components
+ * use the --ds-* variables so a palette change happens in two files, not forty.
  */
 :root {
-  --ds-canvas: #F3F3F3;
+  /* ground and surfaces: a blue-grey ledger ground, white sheets, one tone step up */
+  --ds-canvas: #F2F4F7;
   --ds-card: #FFFFFF;
-  --ds-head: #FAFAF9;
-  --ds-line: #E5E5E5;
-  --ds-line-strong: #C9C9C9;
-  --ds-text: #181818;
-  --ds-text2: #444444;
-  --ds-muted: #747474;
+  --ds-head: #FAFAFA;
+  --ds-active: #ECEEF1;
+  /* lines in three steps: card edge, row rule, control border */
+  --ds-line: #E6E8EB;
+  --ds-rule: #F0F1F3;
+  --ds-line-strong: #CFD3D9;
+  /* text in three tiers, every tier at 4.5:1 or better on white and on the ground */
+  --ds-text: #111111;
+  --ds-text2: #5F6368;
+  --ds-muted: #686C72;
+  /* the one data hue (charts, the root node, joined columns) and its pale tint */
   --ds-brand: #0176D3;
   --ds-brand-hover: #014486;
-  --ds-brand-soft: #EEF4FF;
+  --ds-brand-soft: #E8F0FB;
   --ds-link: #0B5CAB;
-  --ds-success: #2E844A;
-  --ds-success-soft: #EBF7E6;
-  --ds-warning: #DD7A01;
-  --ds-warning-soft: #FEF4E6;
-  --ds-error: #BA0517;
-  --ds-error-soft: #FEF1EE;
+  /* the primary action is near-black */
+  --ds-primary: #1D1F20;
+  --ds-primary-hover: #000000;
+  /* status: a pale tint with the dark ink of the same hue */
+  --ds-success: #247B50;
+  --ds-success-soft: #DCFAE5;
+  --ds-success-ink: #04250E;
+  --ds-warning: #B45309;
+  --ds-warning-soft: #FFFBEB;
+  --ds-warning-ink: #92400E;
+  --ds-error: #C4242A;
+  --ds-error-soft: #FFEDEA;
+  --ds-error-ink: #831C1E;
   --ds-pending: #FFF7D6;
-  --ds-radius: 4px;
-  --ds-shadow: 0 2px 2px rgba(0, 0, 0, .05);
+  /* shape: tight radii (8 card / 6 control / 4 chip), no shadow at rest */
+  --ds-radius: 8px;
+  --ds-radius-control: 6px;
+  --ds-radius-chip: 4px;
+  --ds-shadow: none;
+  --ds-shadow-float: 0 8px 24px rgba(17, 17, 17, .08);
   --ds-font: "Segoe UI", "Noto Sans TC", "Microsoft JhengHei", system-ui, -apple-system, Roboto, sans-serif;
-  --ds-header-h: 50px;
+  --ds-header-h: 48px;
   --ds-nav-h: 40px;
+  --ds-gap: 16px;
 }
 
 *, *::before, *::after { box-sizing: border-box; }
 html, body, #root { height: 100%; margin: 0; }
 body {
   font-family: var(--ds-font);
-  font-size: 13px;
-  line-height: 1.5;
+  font-size: 14px;
+  line-height: 20px;
   color: var(--ds-text);
   background: var(--ds-canvas);
   -webkit-font-smoothing: antialiased;
@@ -46,174 +66,223 @@ a:hover { text-decoration: underline; }
 .muted { color: var(--ds-muted); }
 .text2 { color: var(--ds-text2); }
 .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+code { font-size: 12px; }
+
+/* Ant Design buttons: flat, no shadow or text shadow, 500 weight */
+.ant-btn { box-shadow: none !important; text-shadow: none !important; font-weight: 500; }
+.ant-btn-primary { background: var(--ds-primary) !important; border-color: var(--ds-primary) !important; }
+.ant-btn-primary:not(:disabled):hover { background: var(--ds-primary-hover) !important; border-color: var(--ds-primary-hover) !important; }
+.ant-btn-default:not(:disabled):hover { background: var(--ds-head); }
+.ant-btn-link, .ant-btn-link:hover { color: var(--ds-link); }
+.ant-tag { border-radius: var(--ds-radius-chip); font-weight: 500; }
+.ant-tabs .ant-tabs-tab-btn { text-shadow: none !important; }
+.ant-tabs .ant-tabs-tab.ant-tabs-tab-active .ant-tabs-tab-btn { font-weight: 600; }
 
 /* ------------------------------------------------------------- shell */
 /* The shell is exactly the viewport and the main area scrolls inside it, so
-   every flex size below is definite and a grid's height:100% resolves. */
+   every flex size below is definite and a grid height of 100% resolves. */
 .ds-shell { height: 100%; display: flex; flex-direction: column; }
 .ds-main { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; }
-.ds-page { padding: 16px 20px 32px; max-width: 1600px; width: 100%; margin: 0 auto; }
+/* one pair of gutters (24px) on every page; the frame is the same on every screen */
+.ds-page { padding: 20px 24px 40px; max-width: 1600px; width: 100%; margin: 0 auto; }
 .ds-page--fluid { max-width: none; }
 .ds-page--fill { flex: 1; display: flex; flex-direction: column; min-height: 0; padding-bottom: 16px; }
 
+/* top bar on the page ground: no fill, no rule; the nav under it carries the one rule
+   because content scrolls under it */
 .ds-header {
-  height: var(--ds-header-h); background: var(--ds-card); border-bottom: 1px solid var(--ds-line);
-  display: flex; align-items: center; gap: 16px; padding: 0 16px; position: sticky; top: 0; z-index: 20;
+  height: var(--ds-header-h); background: var(--ds-canvas);
+  display: flex; align-items: center; gap: 16px; padding: 0 24px; position: sticky; top: 0; z-index: 20;
 }
 .ds-brand { display: flex; align-items: center; gap: 10px; color: var(--ds-text); font-weight: 600; font-size: 15px; }
 .ds-brand:hover { text-decoration: none; }
-.ds-brand__mark {
-  width: 30px; height: 30px; border-radius: 6px; background: var(--ds-brand); color: #fff;
-  display: grid; place-items: center; font-weight: 700; font-size: 14px; letter-spacing: -.5px;
-}
-.ds-brand__sub { color: var(--ds-muted); font-weight: 400; font-size: 12px; margin-left: 2px; }
+/* the mark of the product: a delta drawn in ink, not a coloured square with a letter */
+.ds-brand__mark { width: 24px; height: 24px; display: grid; place-items: center; color: var(--ds-text); flex: none; }
+.ds-brand__mark svg { width: 22px; height: 22px; display: block; }
+.ds-brand__sub { color: var(--ds-text2); font-weight: 400; font-size: 14px; margin-left: 2px; }
 .ds-header__search { flex: 1; display: flex; justify-content: center; }
-.ds-header__search .ant-input-affix-wrapper { max-width: 520px; width: 100%; border-radius: 16px; }
-.ds-header__right { display: flex; align-items: center; gap: 6px; }
+.ds-header__search .ant-input-affix-wrapper { max-width: 520px; width: 100%; height: 36px; border-radius: var(--ds-radius-control); border-color: var(--ds-line-strong); }
+.ds-header__right { display: flex; align-items: center; gap: 4px; }
 .ds-header__icon {
-  width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
+  width: 34px; height: 34px; border-radius: var(--ds-radius-control); display: grid; place-items: center;
   color: var(--ds-text2); font-size: 16px; cursor: pointer; border: 0; background: transparent;
 }
-.ds-header__icon:hover { background: var(--ds-canvas); }
+.ds-header__icon:hover { background: var(--ds-active); color: var(--ds-text); }
 .ds-avatar {
-  width: 30px; height: 30px; border-radius: 50%; background: var(--ds-brand); color: #fff;
-  display: grid; place-items: center; font-weight: 600; font-size: 12px; cursor: pointer;
+  width: 30px; height: 30px; border-radius: 50%; background: var(--ds-active); color: var(--ds-text);
+  display: grid; place-items: center; font-weight: 600; font-size: 12px; cursor: pointer; margin-left: 4px;
 }
+.ds-avatar:hover { background: var(--ds-line-strong); }
 
 .ds-scenario-chip {
-  display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px 0 8px;
-  border: 1px solid var(--ds-line-strong); border-radius: 16px; background: var(--ds-card); cursor: pointer;
-  max-width: 320px;
+  display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 8px 0 12px;
+  border: 1px solid var(--ds-line-strong); border-radius: var(--ds-radius-control); background: var(--ds-card); cursor: pointer;
+  max-width: 360px; margin-right: 8px;
 }
-.ds-scenario-chip:hover { background: var(--ds-canvas); }
-.ds-scenario-chip__label { font-size: 11px; color: var(--ds-muted); }
+.ds-scenario-chip:hover { border-color: var(--ds-text2); }
+.ds-scenario-chip__label { font-size: 13px; color: var(--ds-text2); }
 .ds-scenario-chip__name { font-weight: 600; }
 .ds-scenario-chip .ant-select { min-width: 220px; }
 
+/* object tabs: the active one is ink with a 2px ink underline; the others grey text */
 .ds-nav {
-  height: var(--ds-nav-h); background: var(--ds-card); border-bottom: 1px solid var(--ds-line);
-  display: flex; align-items: stretch; padding: 0 16px; gap: 4px; position: sticky; top: var(--ds-header-h); z-index: 19;
+  height: var(--ds-nav-h); background: var(--ds-canvas); border-bottom: 1px solid var(--ds-line);
+  display: flex; align-items: stretch; padding: 0 24px; gap: 2px; position: sticky; top: var(--ds-header-h); z-index: 19;
+  overflow-x: auto; overflow-y: hidden; scrollbar-width: none;
 }
+.ds-nav::-webkit-scrollbar { display: none; }
 .ds-nav__app {
-  display: flex; align-items: center; font-weight: 700; font-size: 15px; padding-right: 16px; margin-right: 8px;
-  border-right: 1px solid var(--ds-line); color: var(--ds-text);
+  display: flex; align-items: center; font-weight: 600; font-size: 15px; padding-right: 20px; margin-right: 4px; color: var(--ds-text);
+  white-space: nowrap;
 }
 .ds-nav__item {
-  display: flex; align-items: center; padding: 0 14px; color: var(--ds-text2); position: relative;
-  font-size: 13px; white-space: nowrap;
+  display: flex; align-items: center; padding: 0 12px; color: var(--ds-text2); position: relative;
+  font-size: 14px; font-weight: 500; white-space: nowrap;
 }
-.ds-nav__item:hover { text-decoration: none; color: var(--ds-text); background: var(--ds-canvas); }
+.ds-nav__item:hover { text-decoration: none; color: var(--ds-text); }
 .ds-nav__item.active { color: var(--ds-text); font-weight: 600; }
 .ds-nav__item.active::after {
-  content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 3px; background: var(--ds-brand);
+  content: ""; position: absolute; left: 12px; right: 12px; bottom: -1px; height: 2px; background: var(--ds-text);
 }
 
 /* --------------------------------------------------------- page header */
-.ds-page-header {
-  background: var(--ds-card); border: 1px solid var(--ds-line); border-radius: var(--ds-radius);
-  box-shadow: var(--ds-shadow); padding: 12px 16px; margin-bottom: 12px;
-}
-.ds-page-header__row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.ds-page-header__icon {
-  width: 36px; height: 36px; border-radius: 6px; color: #fff; display: grid; place-items: center; font-size: 18px; flex: none;
-}
-/* the title block keeps a real basis so a wide action row (Convert / Publish /
-   Simulate / Discard) wraps under it instead of squeezing the title to one word */
+/* the title row sits on the ground: a breadcrumb (the object type in grey, the page as the h1),
+   one grey sentence, the real actions on the right. No card, no icon tile. */
+.ds-page-header { padding: 4px 0 0; margin-bottom: 20px; }
+.ds-page-header__row { display: flex; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
 .ds-page-header__titles { min-width: 0; flex: 1 1 360px; }
-.ds-page-header__object { font-size: 12px; color: var(--ds-muted); line-height: 1.2; }
-.ds-page-header__title { font-size: 18px; font-weight: 700; line-height: 1.3; margin: 0; }
-.ds-page-header__meta { font-size: 12px; color: var(--ds-text2); margin-top: 2px; }
-.ds-page-header__actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
-.ds-highlights {
-  display: flex; flex-wrap: wrap; gap: 8px 32px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--ds-line);
-}
+.ds-page-header__crumb { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; min-width: 0; }
+.ds-page-header__object { font-size: 16px; font-weight: 500; color: var(--ds-text2); }
+.ds-page-header__object::after { content: "/"; margin-left: 10px; color: var(--ds-line-strong); }
+.ds-page-header__title { font-size: 24px; font-weight: 600; line-height: 32px; margin: 0; letter-spacing: -.01em; }
+.ds-page-header__meta { font-size: 14px; color: var(--ds-text2); margin-top: 2px; }
+.ds-page-header__actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding-top: 2px; }
+.ds-highlights { display: flex; flex-wrap: wrap; gap: 8px 40px; margin-top: 16px; }
 .ds-highlight { min-width: 120px; }
-.ds-highlight__label { font-size: 12px; color: var(--ds-muted); }
-.ds-highlight__value { font-size: 13px; font-weight: 600; margin-top: 2px; }
+.ds-highlight__label { font-size: 13px; color: var(--ds-text2); }
+.ds-highlight__value { font-size: 14px; font-weight: 600; margin-top: 2px; }
 
 /* ----------------------------------------------------------------- card */
+/* a white sheet with a 1px edge; depth is the tone step to the ground, never a shadow */
 .ds-card {
   background: var(--ds-card); border: 1px solid var(--ds-line); border-radius: var(--ds-radius);
-  box-shadow: var(--ds-shadow); display: flex; flex-direction: column; min-width: 0;
+  display: flex; flex-direction: column; min-width: 0;
 }
 .ds-card__head {
-  display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-bottom: 1px solid var(--ds-line); min-height: 44px;
+  display: flex; align-items: center; gap: 8px; padding: 12px 20px; border-bottom: 1px solid var(--ds-rule); min-height: 48px;
 }
-.ds-card__title { font-weight: 700; font-size: 13px; margin: 0; flex: 1; min-width: 0; }
-.ds-card__count { color: var(--ds-muted); font-weight: 400; margin-left: 6px; }
-.ds-card__body { padding: 16px; }
+.ds-card__title { font-weight: 600; font-size: 15px; margin: 0; flex: 1; min-width: 0; }
+.ds-card__count { color: var(--ds-text2); font-weight: 400; margin-left: 6px; font-variant-numeric: tabular-nums; }
+.ds-card__body { padding: 20px; }
 .ds-card__body--flush { padding: 0; }
-.ds-card__foot { padding: 8px 16px; border-top: 1px solid var(--ds-line); text-align: center; font-size: 12px; }
+.ds-card__foot { padding: 10px 20px; border-top: 1px solid var(--ds-rule); font-size: 14px; }
 .ds-card--fill { flex: 1; min-height: 0; }
 .ds-card--fill .ds-card__body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 
 /* ---------------------------------------------------------------- grids */
-.ds-grid-2-1 { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 12px; align-items: start; }
-.ds-grid-1-1 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
-.ds-stack { display: flex; flex-direction: column; gap: 12px; }
-.ds-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr)); gap: 12px; }
+/* one gutter, 16px, horizontally and vertically */
+.ds-grid-2-1 { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: var(--ds-gap); align-items: start; }
+.ds-grid-1-1 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ds-gap); align-items: start; }
+.ds-stack { display: flex; flex-direction: column; gap: var(--ds-gap); }
 @media (max-width: 900px) {
   .ds-grid-2-1, .ds-grid-1-1 { grid-template-columns: 1fr; }
-  .ds-page { padding: 12px 16px 24px; }
+  .ds-page { padding: 16px 16px 32px; }
+  .ds-header, .ds-nav { padding-left: 16px; padding-right: 16px; }
+  /* the phone bar keeps the mark, the name, the scenario and the account; search and the
+     product line fold away, and the scenario chip shrinks to its name */
+  .ds-brand__sub, .ds-header__search, .ds-header__icon { display: none; }
+  .ds-header { gap: 8px; }
+  .ds-header__right { flex: 1; min-width: 0; justify-content: flex-end; }
+  .ds-scenario-chip { max-width: none; min-width: 0; flex: 1; margin-right: 4px; padding-left: 8px; }
+  .ds-scenario-chip__label { display: none; }
+  .ds-scenario-chip .ant-select { min-width: 0; width: 100%; }
+  /* the object tabs wrap into rows on a phone so none is cut at the edge */
+  .ds-nav { height: auto; flex-wrap: wrap; padding-bottom: 0; row-gap: 0; overflow: visible; }
+  .ds-nav__app { height: var(--ds-nav-h); }
+  .ds-nav__item { height: var(--ds-nav-h); }
+  /* wide things (a structure tree, a toolbar of segmented controls) scroll inside their
+     card on a phone instead of running out past the screen edge */
+  .ds-card__body, .ds-sheet__bar { overflow-x: auto; }
 }
 
-/* ------------------------------------------------------------- kpi tile */
-.ds-kpi { padding: 14px 16px; }
-.ds-kpi__label { font-size: 12px; color: var(--ds-muted); }
-.ds-kpi__value { font-size: 26px; font-weight: 700; line-height: 1.2; margin-top: 4px; font-variant-numeric: tabular-nums; }
-.ds-kpi__delta { font-size: 12px; margin-top: 4px; display: inline-flex; align-items: center; gap: 4px; }
+/* ------------------------------------------------------------- kpi strip */
+/* KPIs are type, not tiles: one white container split by 1px dividers into equal columns */
+.ds-kpis {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr));
+  background: var(--ds-card); border: 1px solid var(--ds-line); border-radius: var(--ds-radius); overflow: hidden;
+}
+.ds-kpis > .ds-kpi { border: 0; border-radius: 0; border-left: 1px solid var(--ds-rule); background: transparent; }
+.ds-kpis > .ds-kpi:first-child { border-left: 0; }
+.ds-kpi { padding: 16px 20px; }
+.ds-kpi__label { font-size: 14px; color: var(--ds-text2); }
+.ds-kpi__value { font-size: 26px; font-weight: 400; line-height: 32px; margin-top: 4px; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+.ds-kpi__delta { font-size: 13px; margin-top: 4px; display: inline-flex; align-items: center; gap: 4px; color: var(--ds-text2); }
 .ds-kpi__delta--good { color: var(--ds-success); }
 .ds-kpi__delta--bad { color: var(--ds-error); }
 .ds-kpi__delta--flat { color: var(--ds-muted); }
+@media (max-width: 900px) {
+  .ds-kpis > .ds-kpi { border-left: 0; border-top: 1px solid var(--ds-rule); }
+  .ds-kpis > .ds-kpi:first-child { border-top: 0; }
+}
 
 /* ---------------------------------------------------------- badges/lamps */
+/* a pale tint with the dark ink of the same hue; neutral states are grey chips */
 .ds-badge {
-  display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 10px;
-  font-size: 12px; font-weight: 600; line-height: 1; white-space: nowrap;
+  display: inline-flex; align-items: center; height: 20px; padding: 0 7px; border-radius: var(--ds-radius-chip);
+  font-size: 12px; font-weight: 500; line-height: 1; white-space: nowrap; flex: none;
+  background: var(--ds-active); color: var(--ds-text);
 }
-.ds-badge--active { background: var(--ds-brand-soft); color: var(--ds-link); }
-.ds-badge--committed { background: var(--ds-success-soft); color: var(--ds-success); }
-.ds-badge--base { background: #F3F3F3; color: var(--ds-text2); }
-.ds-badge--admin { background: #EEE9FF; color: #5867E8; }
-.ds-badge--planner { background: var(--ds-brand-soft); color: var(--ds-link); }
-.ds-badge--pending { background: var(--ds-pending); color: #8A6100; }
-.ds-badge--input { background: var(--ds-brand-soft); color: var(--ds-link); }
-.ds-badge--control { background: #EEE9FF; color: #5867E8; }
-.ds-badge--calculated { background: #F3F3F3; color: var(--ds-text2); }
-.ds-badge--derived { background: var(--ds-success-soft); color: var(--ds-success); }
+.ds-badge--active { background: var(--ds-active); color: var(--ds-text); }
+.ds-badge--committed { background: var(--ds-success-soft); color: var(--ds-success-ink); }
+.ds-badge--base { background: transparent; color: var(--ds-text2); box-shadow: inset 0 0 0 1px var(--ds-line-strong); }
+.ds-badge--admin { background: var(--ds-text); color: #fff; }
+.ds-badge--planner { background: var(--ds-active); color: var(--ds-text); }
+.ds-badge--pending { background: var(--ds-warning-soft); color: var(--ds-warning-ink); box-shadow: inset 0 0 0 1px #FDE68A; }
+.ds-badge--input { background: var(--ds-active); color: var(--ds-text); }
+.ds-badge--control { background: transparent; color: var(--ds-text); box-shadow: inset 0 0 0 1px var(--ds-line-strong); }
+.ds-badge--calculated { background: var(--ds-head); color: var(--ds-text2); }
+.ds-badge--derived { background: var(--ds-success-soft); color: var(--ds-success-ink); }
+.ds-badge--discarded, .ds-badge--archived { background: var(--ds-head); color: var(--ds-muted); }
 .ds-lamp { display: inline-flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
-.ds-lamp__dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.ds-lamp__dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
 .ds-lamp--ok .ds-lamp__dot { background: var(--ds-success); }
-.ds-lamp--warn .ds-lamp__dot { background: var(--ds-warning); }
+.ds-lamp--warn .ds-lamp__dot { background: #D97706; }
 .ds-lamp--late .ds-lamp__dot { background: var(--ds-error); }
+.ds-lamp--late { color: var(--ds-error); }
 
 /* ------------------------------------------------------------ list view */
-.ds-listview .ant-table-thead > tr > th { font-size: 12px; font-weight: 600; text-transform: none; }
-.ds-listview .ant-table-tbody > tr > td { font-size: 13px; }
-.ds-listview .ant-table-cell a { font-weight: 600; }
+/* tables are rules and alignment: no header band, a grey regular header, numbers right */
+.ds-listview .ant-table-thead > tr > th { font-size: 13px; font-weight: 500; color: var(--ds-text2); background: transparent; text-transform: none; }
+.ds-listview .ant-table-thead > tr > th::before { display: none; }
+.ds-listview .ant-table-tbody > tr > td { font-size: 14px; }
+.ds-listview .ant-table-cell a { font-weight: 500; }
+.ds-listview .ant-table-tbody > tr:last-child > td { border-bottom: 0; }
 .ds-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .ds-toolbar__spacer { flex: 1; }
 
 /* ---------------------------------------------------------------- empty */
-.ds-empty { padding: 40px 16px; text-align: center; color: var(--ds-text2); }
-.ds-empty__icon { font-size: 36px; color: var(--ds-line-strong); margin-bottom: 8px; }
-.ds-empty h4 { margin: 0 0 4px; font-size: 14px; }
-.ds-empty p { margin: 0 0 12px; color: var(--ds-muted); }
+/* an empty section keeps its frame and says, in the words of the trade, what would be here */
+.ds-empty { padding: 36px 20px; text-align: center; color: var(--ds-text2); }
+.ds-empty__icon { font-size: 28px; color: var(--ds-line-strong); margin-bottom: 8px; line-height: 1; }
+.ds-empty h4 { margin: 0 0 4px; font-size: 14px; font-weight: 600; color: var(--ds-text); }
+.ds-empty p { margin: 0 0 12px; color: var(--ds-text2); }
 
 /* ---------------------------------------------------------------- login */
 .ds-login { min-height: 100%; display: grid; place-items: center; background: var(--ds-canvas); padding: 24px; }
 .ds-login__card {
-  width: min(400px, 100%); background: var(--ds-card); border: 1px solid var(--ds-line); border-radius: 8px;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, .08); padding: 32px;
+  width: min(400px, 100%); background: var(--ds-card); border: 1px solid var(--ds-line); border-radius: var(--ds-radius);
+  padding: 32px;
 }
-.ds-login__brand { display: flex; align-items: center; gap: 10px; justify-content: center; margin-bottom: 24px; font-size: 18px; font-weight: 700; }
+.ds-login__brand { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; font-size: 22px; line-height: 28px; font-weight: 600; }
+.ds-login__brand .ds-brand__mark svg { width: 26px; height: 26px; }
+.ds-login__sub { color: var(--ds-text2); margin-bottom: 24px; }
 
 /* ------------------------------------------------------------ worksheets */
 .ds-sheet { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.ds-sheet__bar { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--ds-line); flex-wrap: wrap; }
+.ds-sheet__bar { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--ds-rule); flex-wrap: wrap; }
 /* AG-Grid sizes itself as height:100% of its parent. Chrome will not treat a
-   nested flex item's size as definite for that percentage, so the grid's
-   outer div is absolutely positioned to fill the box instead — an abs-pos
+   nested flex item size as definite for that percentage, so the outer div of
+   the grid is absolutely positioned to fill the box instead: an abs-pos
    containing block is always definite. Same trick for dashboard tiles. */
 /* flex-basis auto so a height the user drags in (resize handle, bottom-right
    corner) becomes the basis; the box still grows to fill spare space, and a
@@ -221,7 +290,7 @@ a:hover { text-decoration: underline; }
 .ds-sheet__grid { flex: 1 1 auto; min-height: 360px; position: relative; resize: vertical; overflow: hidden; }
 .ds-sheet__grid--compact { resize: none; }
 
-/* whole workbook (tabs + sheet) over the viewport — the escape hatch when a
+/* whole workbook (tabs + sheet) over the viewport, the escape hatch when a
    network graph or a wide table needs the room */
 .ds-wb-fs { position: fixed; inset: 0; z-index: 40; background: var(--ds-canvas); padding: 12px 16px; display: flex; flex-direction: column; }
 .ds-wb-fs > .ds-wb-tabs { flex: 1; min-height: 0; }
@@ -230,16 +299,21 @@ a:hover { text-decoration: underline; }
 /* React Flow forces position:relative inline on its root, so NetworkSheet
    wraps it in .ds-net-fill, which takes the absolute-fill rule above. */
 .ds-net-fill { position: absolute; inset: 0; }
-.ds-sheet__foot { display: flex; align-items: center; gap: 12px; padding: 6px 12px; border-top: 1px solid var(--ds-line); font-size: 12px; color: var(--ds-muted); }
+.ds-sheet__foot { display: flex; align-items: center; gap: 12px; padding: 6px 12px; border-top: 1px solid var(--ds-rule); font-size: 13px; color: var(--ds-text2); }
 .ag-cell.ds-cell-pending { background: var(--ds-pending) !important; }
 .ag-cell.ds-cell-neg { color: var(--ds-error); }
 .ag-cell.ds-cell-zero { color: var(--ds-muted); }
 .ag-cell.ds-cell-num, .ag-header-cell.ds-head-num .ag-header-cell-label { justify-content: flex-end; }
 
 /* ------------------------------------------------------------ dashboards */
-.ds-dash { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-auto-rows: 120px; gap: 12px; }
+.ds-dash { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-auto-rows: 120px; gap: var(--ds-gap); }
 .ds-dash__tile { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 .ds-dash__tile .ds-card__body { flex: 1; min-height: 0; overflow: hidden; }
 @media (max-width: 900px) { .ds-dash { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ds-dash__tile { grid-column: span 2 !important; } }
+
+/* real overlays may float */
+.ant-dropdown .ant-dropdown-menu, .ant-popover .ant-popover-inner, .ant-select-dropdown, .ant-modal .ant-modal-content, .ant-drawer .ant-drawer-content {
+  box-shadow: var(--ds-shadow-float);
+}
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

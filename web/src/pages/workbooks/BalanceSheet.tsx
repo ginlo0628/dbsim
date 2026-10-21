@@ -1165,7 +1165,7 @@ export default function BalanceSheet({ ws, sid, version, refreshKey, compact = f
         )
       ) : null}
 
-      <div className={`ds-sheet__grid${compact ? " ds-sheet__grid--compact" : ""}`}>
+      <div className={`ds-sheet__grid${compact ? " ds-sheet__grid--compact" : ""}`} data-ui="">
         <AgGridReact<Rec>
           ref={gridRef}
           theme={agTheme}

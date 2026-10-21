@@ -6,6 +6,7 @@ import { LockOutlined, UserOutlined } from "@ant-design/icons";
 import { useTranslation } from "react-i18next";
 import { errorText } from "../api";
 import { useAuth } from "../app/auth";
+import { BrandMark } from "../components";
 
 export default function Login() {
   const { user, ready, login } = useAuth();
@@ -34,10 +35,11 @@ export default function Login() {
   return (
     <div className="ds-login">
       <div className="ds-login__card">
-        <div className="ds-login__brand">
-          <span className="ds-brand__mark" aria-hidden="true">Δ</span>
-          {t("app.title")}
-        </div>
+        <h1 className="ds-login__brand">
+          <BrandMark />
+          {t("app.brand")}
+        </h1>
+        <div className="ds-login__sub">{t("app.product")}</div>
         {err ? <Alert type="error" showIcon message={err} style={{ marginBottom: 16 }} /> : null}
         <Form layout="vertical" onFinish={submit} requiredMark={false} initialValues={{ username: "", password: "" }}>
           <Form.Item name="username" label={t("login.username")} rules={[{ required: true, message: t("login.usernameRequired") }]}>
@@ -50,7 +52,7 @@ export default function Login() {
             {t("login.signIn")}
           </Button>
         </Form>
-        <div className="muted" style={{ marginTop: 16, fontSize: 12, textAlign: "center" }}>
+        <div className="text2" style={{ marginTop: 16, fontSize: 13, textAlign: "center" }}>
           {t("login.forgot")}
         </div>
       </div>

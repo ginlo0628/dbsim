@@ -310,7 +310,7 @@ export default function DashboardPage() {
                     onRemove={() => removeTile(i)}
                   />
                 ) : null}
-                <div className="ds-tile-body">
+                <div className="ds-tile-body" data-ui="">
                   <TileBody ws={ws} sid={sid} isBase={isBase} version={version} refreshKey={refreshKey} />
                 </div>
               </Card>

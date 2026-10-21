@@ -825,19 +825,19 @@ POST /api/users/{username}/password {"new"} → {"ok": true}
 - 「目前情境」是全域狀態（header 的情境切換器；localStorage `ds.sid`；預設 s0）。所有工作簿／儀表板都以目前情境取數。
 - 未登入一律導到 `/login`；非 admin 進 `/admin` 導回首頁。
 
-### 40.2 視覺規範（Salesforce Lightning 的長相，不用它的程式）
-- 畫布 `#F3F3F3`；卡片白底、邊框 `#E5E5E5`、圓角 4px、陰影 `0 2px 2px rgba(0,0,0,.05)`。
-- 品牌藍 `#0176D3`（主要按鈕、導覽底線、連結 `#0B5CAB`）、hover `#014486`；文字 `#181818`／次要 `#444`／弱化 `#747474`；
-  成功 `#2E844A`、警告 `#DD7A01`、錯誤 `#BA0517`、資訊 `#0176D3`。
-- 全域頁首（白、高 50px、底線）：左品牌方塊＋「DeltaSim」；中央全域搜尋；右側**情境切換器**（chip）、通知鈴、說明、頭像選單（姓名／角色、改密碼、登出）。
-- App 導覽列（白、高 40px、底線）：左「供應規劃」App 名；項目〔首頁／情境／工作簿／儀表板／管理〕，啟用項目底線 3px 品牌藍、字重 600。
-- 頁首（Page Header）：左側 36px 彩色圖示方塊 ＋ 上方小字物件名（情境／工作簿…）＋ 大字標題 ＋ 下方 meta；右側動作按鈕群（白底邊框按鈕；主要動作藍底）。
-- 記錄頁 Highlights：頁首下方一列「欄位名／值」。主體 2/3 ＋ 1/3 兩欄卡片，窄螢幕堆疊。
-- 清單（List View）：卡片內表格，表頭 `#FAFAF9`、字 12px 600 灰、分隔線 `#E5E5E5`、列 hover `#F3F3F3`；第一欄是連結。
-- 狀態標章：active＝藍、committed＝綠；遲交燈 0 綠／1–7 橘／>7 紅。
-- 字型：`"Segoe UI","Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif`，基本 13px。**不接外網字型／CDN。**
-- 只做亮色主題（Salesforce 的預設）；移除深色切換。
-- AntD 只用 ConfigProvider 把 token 調成上述色票；AG-Grid Quartz 以 `withParams` 對齊同一組顏色（白底、表頭 `#FAFAF9`、邊線 `#E5E5E5`、accent 品牌藍、列高 30）。
+### 40.2 視覺規範（2026-10-21 改版：achromatic ledger；細節見 docs/UI-STYLE.md）
+- 原則：**介面本身不帶顏色，顏色只給資料與狀態**。主要按鈕近黑 `#1D1F20`；資料色（圖表主序列、網路根節點、join 欄）用 `#0176D3`、連結 `#0B5CAB`；
+  成功 `#247B50`／淡底 `#DCFAE5`、警告 `#B45309`／淡底 `#FFFBEB`、錯誤 `#C4242A`／淡底 `#FFEDEA`，標章一律「淡底＋同色深字」。
+- 地面 `#F2F4F7`（藍灰帳本底）；卡片白底、邊框 `#E6E8EB`、列線 `#F0F1F3`、控制項邊框 `#CFD3D9`、圓角 8（卡）／6（控制項）／4（標章）；**靜止元件不帶陰影**，只有選單／對話框浮起。
+- 文字 `#111`／次要 `#5F6368`／弱化 `#686C72`（都 ≥ 4.5:1）；字型 `"Segoe UI","Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif`，內文 14px／20px，AG-Grid 13px。**不接外網字型／CDN。**
+- 全域頁首（地面色、高 48px、無底線）：左 Δ 線條標誌＋「DeltaSim」；中央搜尋 36px；右側情境切換器（白底 6px 圓角）、通知、說明、頭像。
+- App 導覽列（地面色、高 40px、一條底線）：啟用項目黑字 600 ＋ 2px 黑底線；手機版自動換行。
+- 頁首（Page Header）：直接放在地面上，不是卡片、沒有圖示方塊：灰字物件名＋「/」＋ 24px/600 的 h1，下方一句灰色 meta；右側動作按鈕。
+- KPI：不是一張張卡片，是**一個白色容器用 1px 直線分格**；數值 26px/400、標籤 14px 灰。管理後台的 `.ds-stats` 同款。
+- 清單（List View）：表頭無底色、13px/500 灰、數字靠右；列線 `#F0F1F3`；第一欄是連結。
+- 狀態標章：active＝灰底、committed＝綠淡底、base＝描邊、pending＝黃淡底；遲交燈 0 綠／1–7 橘／>7 紅。
+- 只做亮色主題。AntD 只用 ConfigProvider 把 token 調成上述色票；AG-Grid Quartz 以 `withParams` 對齊（白底白表頭、列高 32、表頭 36、accent 近黑）。
+- 檢查：`python tools/ui_inspect.py`（登入後跑 taste-skill 檢查器；`docs/UI-STYLE.md`）。
 
 ### 40.3 檔案配置與擁有者（三個並行工作，不互踩）
 ```

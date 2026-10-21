@@ -323,7 +323,7 @@ export default function BomSheet({ ws, sid, version, refreshKey, compact = false
               }
             />
           ) : null}
-          <div className={`ds-sheet__grid${compact ? " ds-sheet__grid--compact" : ""}`}>
+          <div className={`ds-sheet__grid${compact ? " ds-sheet__grid--compact" : ""}`} data-ui="">
             <div className="ds-bom-scroll" ref={wrapRef}>
               <Table<TreeRow>
                 size="small"

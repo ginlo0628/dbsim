@@ -9,7 +9,6 @@ import { Alert, Button, List, Spin, Tag } from "antd";
 import { api, errorText, isAbort, type Kpis, type Scenario, type Workbook } from "../api";
 import { useAuth } from "../app/auth";
 import { BASE_SID, fmtTime, scenarioLabel, useScenario } from "../app/scenario";
-import { OBJECT_COLOR } from "../app/theme";
 import { Card, EmptyState, KpiTile, Lamp, ListView, PageHeader, StatusBadge, fmt } from "../components";
 import { localeTag } from "../i18n";
 import NewScenarioModal from "./scenarios/NewScenarioModal";
@@ -179,7 +178,7 @@ export default function Home() {
                 <Spin />
               </div>
             ) : !kpis || kpis.top_late.length === 0 ? (
-              <EmptyState title={t("home.worstLate.none")} text={t("home.worstLate.noneText")} icon="✓" />
+              <EmptyState title={t("home.worstLate.none")} text={t("home.worstLate.noneText")} />
             ) : (
               <ListView
                 rowKey="node"
@@ -193,6 +192,48 @@ export default function Home() {
                   { title: t("home.worstLate.cols.late"), dataIndex: "late_days", render: (d: number) => <Lamp days={d} /> },
                   { title: t("home.worstLate.cols.orders"), dataIndex: "orders", align: "right", className: "num", render: (v: number) => fmt(v) },
                 ]}
+              />
+            )}
+          </Card>
+
+          <Card title={t("home.recent.title")} count={recent.length} flush>
+            {recent.length === 0 ? (
+              <EmptyState title={t("home.recent.empty")} />
+            ) : (
+              <List<Workbook>
+                size="small"
+                dataSource={recent}
+                renderItem={(w) => {
+                  const isDash = w.kind === "dashboard";
+                  const to = `${isDash ? "/dashboards" : "/workbooks"}/${encodeURIComponent(w.id)}`;
+                  const kind = isDash ? t("home.recent.dashboard") : t("home.recent.workbook");
+                  const owner = w.owner === "system" ? t("home.recent.systemDefault") : w.owner;
+                  return (
+                    <List.Item style={{ padding: "8px 16px" }}>
+                      <List.Item.Meta
+                        avatar={
+                          <span
+                            aria-hidden="true"
+                            style={{
+                              width: 28,
+                              height: 28,
+                              borderRadius: 6,
+                              background: "var(--ds-active)",
+                              color: "var(--ds-text2)",
+                              display: "grid",
+                              placeItems: "center",
+                              fontSize: 14,
+                            }}
+                          >
+                            {isDash ? "◪" : "▦"}
+                          </span>
+                        }
+                        title={<Link to={to}>{w.name}</Link>}
+                        description={`${kind} · ${owner}${w.updated_at ? ` · ${fmtTime(w.updated_at)}` : ""}`}
+                      />
+                    </List.Item>
+                  );
+                }}
               />
             )}
           </Card>
@@ -253,47 +294,6 @@ export default function Home() {
             )}
           </Card>
 
-          <Card title={t("home.recent.title")} count={recent.length} flush>
-            {recent.length === 0 ? (
-              <EmptyState title={t("home.recent.empty")} />
-            ) : (
-              <List<Workbook>
-                size="small"
-                dataSource={recent}
-                renderItem={(w) => {
-                  const isDash = w.kind === "dashboard";
-                  const to = `${isDash ? "/dashboards" : "/workbooks"}/${encodeURIComponent(w.id)}`;
-                  const kind = isDash ? t("home.recent.dashboard") : t("home.recent.workbook");
-                  const owner = w.owner === "system" ? t("home.recent.systemDefault") : w.owner;
-                  return (
-                    <List.Item style={{ padding: "8px 16px" }}>
-                      <List.Item.Meta
-                        avatar={
-                          <span
-                            aria-hidden="true"
-                            style={{
-                              width: 28,
-                              height: 28,
-                              borderRadius: 6,
-                              background: isDash ? OBJECT_COLOR.dashboard : OBJECT_COLOR.workbook,
-                              color: "#fff",
-                              display: "grid",
-                              placeItems: "center",
-                              fontSize: 14,
-                            }}
-                          >
-                            {isDash ? "◪" : "▦"}
-                          </span>
-                        }
-                        title={<Link to={to}>{w.name}</Link>}
-                        description={`${kind} · ${owner}${w.updated_at ? ` · ${fmtTime(w.updated_at)}` : ""}`}
-                      />
-                    </List.Item>
-                  );
-                }}
-              />
-            )}
-          </Card>
         </div>
       </div>
 

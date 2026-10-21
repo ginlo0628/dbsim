@@ -89,3 +89,6 @@ logs/
 web/node_modules/
 # what-if seeds of real data sets (order / part ids)
 data/scenario_seeds_local.py
+
+# taste-skill working files (design inspector screenshots / dealt sheet)
+.taste-skill/

@@ -10,7 +10,7 @@ import { useTranslation } from "react-i18next";
 import { api, errorText } from "../api";
 import { initials, useAuth } from "../app/auth";
 import { scenarioLabel, useScenario } from "../app/scenario";
-import { StatusBadge } from "../components";
+import { BrandMark, StatusBadge } from "../components";
 import { currentLang, setLang } from "../i18n";
 
 function ScenarioSwitcher() {
@@ -128,8 +128,8 @@ export function GlobalHeader() {
       icon: <GlobalOutlined />,
       label: t("header.language"),
       children: [
-        { key: "lang-en", label: `${lang === "en" ? "✓ " : ""}English`, onClick: () => setLang("en") },
-        { key: "lang-zh", label: `${lang === "zh" ? "✓ " : ""}繁體中文`, onClick: () => setLang("zh") },
+        { key: "lang-en", label: <span style={{ fontWeight: lang === "en" ? 600 : 400 }}>English</span>, onClick: () => setLang("en") },
+        { key: "lang-zh", label: <span style={{ fontWeight: lang === "zh" ? 600 : 400 }}>繁體中文</span>, onClick: () => setLang("zh") },
       ],
     },
     ...(isAdmin ? [{ key: "admin", icon: <SettingOutlined />, label: t("header.admin"), onClick: () => nav("/admin") }] : []),
@@ -140,7 +140,7 @@ export function GlobalHeader() {
   return (
     <header className="ds-header">
       <Link to="/" className="ds-brand">
-        <span className="ds-brand__mark" aria-hidden="true">Δ</span>
+        <BrandMark />
         {t("app.brand")}
         <span className="ds-brand__sub">{t("app.product")}</span>
       </Link>
