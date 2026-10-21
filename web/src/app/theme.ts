@@ -52,8 +52,11 @@ export const OBJECT_COLOR = {
 } as const;
 
 /** Chart series: the data hue first, then ink and greys, status hues last. */
+/** chart series: the data hue first, then ink and greys (docs/UI-STYLE.md: colour belongs to data and
+ * status, never to decoration); status colours stay out of the categorical run so a "third series" never
+ * reads as "bad" */
 export const CATEGORICAL = [
-  "#0176D3", "#181818", "#8A8F98", "#247B50", "#D97706", "#C4242A", "#6F9FD8", "#B8BCC4",
+  "#0176D3", "#1D1F20", "#8A8F98", "#6F9FD8", "#4A4E55", "#B8BCC4", "#0B5CAB", "#CFD3D9",
 ] as const;
 
 export const LAMP = { ok: slds.success, warn: "#D97706", late: slds.error } as const;

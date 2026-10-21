@@ -6134,6 +6134,46 @@ def derived_graph(request: Request):
     return {"nodes": [{"id": k, "kind": v} for k, v in nodes.items()], "edges": edges}
 
 
+@app.get("/api/derived/{did}/lineage")
+def derived_lineage(did: str, request: Request):
+    """Section 67.8: the tables behind a derived table, all the way up, and where
+    each of its columns comes from. Definition-level only (nothing is
+    materialised), so it answers in milliseconds on any dataset."""
+    u = user_of(request)
+    d = _derived_or_404(did)
+    if not d["visible"] and u.get("role") not in _DERIVED_ROLES:
+        raise HTTPException(404, msg("derived.not_found", id=did))
+    lineage = {}
+
+    def cols_of(name):
+        if dvt.is_derived(name):
+            return [c["col"] for c in lin_of(name)["columns"]]
+        return _table_columns_hint(name)
+
+    def lin_of(x):
+        if x not in lineage:
+            lineage[x] = dvt.column_lineage(dvt.get(x)["query"], cols_of)
+        return lineage[x]
+
+    nodes, edges = [], []
+    for dd in dvt.closure(did):                    # dependencies first
+        ln = lin_of(dd["id"])
+        nodes.append({"id": dd["id"], "kind": "derived", "layer": "derived", "name": dd["name"],
+                      "visible": dd["visible"], "refresh": dd["refresh"],
+                      "columns": [c["col"] for c in ln["columns"]]})
+        edges.append({"from": ln["source"], "to": dd["id"], "role": "source"})
+        for j in ln["joins"]:
+            edges.append({"from": j["table"], "to": dd["id"], "role": "join", "type": j["type"],
+                          "mode": j["mode"], "prefix": j["prefix"], "on": j["on"],
+                          "columns": j["columns"]})
+    for t in dvt.base_tables(did):
+        meta = _table_meta(t)
+        nodes.append({"id": t, "kind": "table", "layer": meta["layer"] if meta else None,
+                      "name": None, "columns": _table_columns_hint(t)})
+    trace = {c["col"]: dvt.trace_column(did, c["col"], lineage) for c in lineage[did]["columns"]}
+    return {"root": did, "nodes": nodes, "edges": edges, "lineage": lineage, "trace": trace}
+
+
 @app.get("/api/derived/{did}")
 def derived_get(did: str, request: Request, sid: str = "s0"):
     """One definition with its status in ``sid`` (section 67.5 addendum).

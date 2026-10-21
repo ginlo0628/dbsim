@@ -1926,6 +1926,39 @@ manual 改一格後不變、重載後仍是同一份快照；publish 把 `Part.R
   publish 區塊仍只有 admin 看得到。join 編輯器支援 mode=first 的排序欄（`order`）。
 - `auto` 的失效判斷除契約的 stamp 外，再加情境覆蓋層的簽章（sid、表、欄、格數、crc32），因為一般欄位的 what-if 不動 epoch。
 
+### 67.8 資料來源追溯（lineage，v20-db.6）
+使用者要能從結果表的任一欄位一路往回看到它是哪張表的哪一欄算出來的。這是**定義層**的推導（不物化、不碰列資料），
+所以任何資料量都在毫秒內回。
+
+```
+GET /api/derived/{id}/lineage     （要登入；不可見的表對 am／buod／ppd 回 404，同 GET /api/derived/{id}）
+→ {
+  root:    id,
+  nodes:   [{id, kind:"derived"|"table", layer, name(衍生表名；表為 null), visible?, refresh?, columns:[欄名…]}],
+           衍生表依相依順序（上游先），再接所有讀到的非衍生表
+  edges:   [{from, to, role:"source"} | {from, to, role:"join", type, mode, prefix, on:[{left, right, left_from:{table,col}|null}], columns:[帶進的欄名…]}],
+  lineage: {衍生表 id: {source, joins, filter:{q, where:[{col, op, value, from}]}, group_by:[{col, from}],
+                        columns:[{col, from:{table, col}|null, via:[tag…]}]}},
+  trace:   {root 的每個輸出欄: [{node, col, via?}, …]}   從 root 往上游走到非衍生表（或自動產生的欄）為止
+}
+```
+- `from` 是**緊鄰上游**那張表的欄；`col` 為 null 表示「那張表的列」（count）。`via` 依發生順序列出：
+  `join`（join 帶進）、`agg:<agg>`（join aggregate 或 group_by 的聚合）、`group`（分組鍵）、`rename`、`count`、
+  `synthetic`（物化時補的 `id`）；原樣帶過的來源欄是 `[]`。
+- 推導只看定義：來源表欄位用 `_table_columns_hint`，上游衍生表的欄位用它自己的 lineage 輸出（所以沒選欄、沒 group_by
+  的衍生表也含 join 欄）。join 預設（prefix `<表>.`、columns 空＝右表非鍵非 id 欄、同名略過）在 `data/derived.py`
+  `_join_defaults` 鏡射 `_norm_joins`，兩邊要一起改。
+- 純函式：`dvt.column_lineage(query, cols_of)`、`dvt.trace_column(root, col, lineage)`；端點只負責組 nodes／edges。
+- 前端：衍生表清單每列多「追溯」按鈕、相依關係卡的名稱可點，開 `DerivedLineage.tsx`（抽屜，React Flow＋dagre 由左到右）：
+  每張表一個節點、欄位一列一列、欄到欄的連線；預設只列「下游有用到」的欄（其餘摺成「另有 N 欄」），可切「全部欄位」；
+  衍生表節點上方列 recipe（來源、join on、where、group by）；點一欄＝上下游整條鏈變黑、其餘淡化、連線標 via，
+  下方條列出「欄 ← 怎麼來 ← 上游欄 … ← 基礎表的欄」。節點、連線顏色只有墨色與灰（docs/UI-STYLE.md）。
+- 驗收（tests/test_derived.py `test_lineage_traces_columns_back_to_source_tables`）：三層鏈（join＋改名 → where＋group_by＋
+  聚合 → 再 join）的 nodes／edges／每層 columns／trace 全部對；隱藏表對 am 404；中間層也能查。
+- 範例鏈（在正式 8030 上用 API 建，不進 git）：`dv_demo_demand_lines`（IndependentDemand ⨝ Part ⨝ Customer）→
+  `dv_demo_open_demand`（Quantity>0、DueDate≥規劃日，依 PartName/Site/ProductFamily 彙總）→ `dv_demo_demand_supply`
+  （⨝ OnHand sum ⨝ PartSource first by Priority）。
+
 ## 68. 圖表類型（參考 Excel 圖形與其資料形狀）
 
 ### 68.1 工作表（table kind）新增 `chart` 設定，舊欄位相容

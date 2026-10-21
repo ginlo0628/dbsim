@@ -65,3 +65,20 @@ node $HOME\.claude\skills\design-taste-frontend\scripts\lint.mjs --app web\src
 | lint（web/src） | 9 FAIL、23 WARN | 0 FAIL、24 WARN |
 
 改版前截圖在 `.taste-skill/before/`、改版後在 `.taste-skill/after/`（本機，不進 git）。
+
+## 6. 圖表（v20-db.6，2026-10-22）
+
+儀表板的 recharts 圖（`web/src/pages/dashboards/widgets/ChartWidget.tsx`）與 KPI 磚照 taste-skill app-screens §6 改：
+
+| 項目 | 規則 |
+|---|---|
+| 序列色 | `CATEGORICAL`＝資料藍 `#0176D3`、墨 `#1D1F20`、灰 `#8A8F98`、淡藍、深灰、淡灰…；狀態色（綠／橙／紅）不進序列，只給瀑布圖方向與達標率 |
+| 格線 | 只有水平（橫條圖只有垂直）、`--ds-line`；沒有 y 軸線，x 軸基線 `--ds-line-strong` 是唯一較重的線 |
+| 線 | 2px 直線（`type="linear"`）、沒有點；面積填色 10% |
+| 長條 | 方角（`radius={0}`）、最寬 40px |
+| 文字 | 刻度 11px 灰；tooltip 白底 1px 邊、無陰影 |
+| KPI | 數值 26px／400、標籤 13px `--ds-text2`；儀表（gauge）同 |
+| 圖例 | 一個序列不顯示 |
+| Treemap | 淡色格子用墨字、深色格子用白字（`inkOn`） |
+
+衍生表追溯圖（`DerivedLineage.tsx`）也是同一套：節點白卡 1px 線、結果表 2px 墨框、連線灰、選中整條鏈變墨色，其餘淡化。

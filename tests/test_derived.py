@@ -463,3 +463,95 @@ def test_publish_runs_on_load_in_dag_order(loaded, admin):
     assert all(r["Product"] == r["EDPartName"] and r["id"].startswith("dv_cfg_products:") for r in rows)
     assert r.json()["counts"]["ProductToEDPart"] == 11
     assert appmod.ST.planners["s0"].last["mode"] == "full"
+
+
+# ----------------------------------------------------------- lineage (§67.8)
+
+def _chain(tr):
+    return [(s["node"], s["col"]) for s in tr]
+
+
+def test_lineage_traces_columns_back_to_source_tables(loaded, planner, am):
+    a = planner.post("/api/derived", json={
+        "name": "Lineage A", "id": "dv_ln_a",
+        "query": {"source": "Part",
+                  "joins": [{"table": "PartSource", "on": [["Name", "PartName"], ["Site", "Site"]],
+                             "columns": ["FixedLeadTime", "Type"]}],
+                  "columns": [{"col": "id"}, {"col": "Name"}, {"col": "Site"},
+                              {"col": "Type", "as": "PartType"},
+                              {"col": "PartSource.FixedLeadTime", "as": "LT"}]}})
+    assert a.status_code == 200, a.text
+    b = planner.post("/api/derived", json={
+        "name": "Lineage B", "id": "dv_ln_b",
+        "query": {"source": "dv_ln_a",
+                  "filter": {"where": [{"col": "PartType", "op": "=", "value": "Buy"}]},
+                  "group_by": ["Site"], "columns": [{"col": "Site", "as": "Plant"}],
+                  "aggregates": [{"col": "LT", "agg": "avg", "as": "AvgLT"},
+                                 {"col": None, "agg": "count", "as": "N"}]}})
+    assert b.status_code == 200, b.text
+    c = planner.post("/api/derived", json={
+        "name": "Lineage C", "id": "dv_ln_c", "visible": False,
+        "query": {"source": "dv_ln_b",
+                  "joins": [{"table": "Site", "on": [["Plant", "Value"]], "columns": ["Region"],
+                             "prefix": "S."}]}})
+    assert c.status_code == 200, c.text
+
+    r = planner.get("/api/derived/dv_ln_c/lineage")
+    assert r.status_code == 200, r.text
+    ln = r.json()
+    assert ln["root"] == "dv_ln_c"
+    kinds = {n["id"]: n["kind"] for n in ln["nodes"]}
+    assert kinds == {"dv_ln_c": "derived", "dv_ln_b": "derived", "dv_ln_a": "derived",
+                     "Part": "table", "PartSource": "table", "Site": "table"}
+    layers = {n["id"]: n["layer"] for n in ln["nodes"]}
+    assert layers["Part"] == "input" and layers["dv_ln_a"] == "derived"
+    cols = {n["id"]: n["columns"] for n in ln["nodes"]}
+    assert cols["dv_ln_a"] == ["id", "Name", "Site", "PartType", "LT"]
+    assert cols["dv_ln_b"] == ["id", "Plant", "AvgLT", "N"]          # synthetic id first
+    assert cols["dv_ln_c"] == ["id", "Plant", "AvgLT", "N", "S.Region"]
+    assert "FixedLeadTime" in cols["PartSource"] and "Region" in cols["Site"]
+
+    edges = {(e["from"], e["to"]): e for e in ln["edges"]}
+    assert edges[("dv_ln_b", "dv_ln_c")]["role"] == "source"
+    j = edges[("Site", "dv_ln_c")]
+    assert j["role"] == "join" and j["type"] == "left" and j["mode"] == "first" and j["prefix"] == "S."
+    assert j["on"] == [{"left": "Plant", "right": "Value", "left_from": {"table": "dv_ln_b", "col": "Plant"}}]
+    assert edges[("Part", "dv_ln_a")]["role"] == "source"
+    assert edges[("PartSource", "dv_ln_a")]["on"][0]["left_from"] == {"table": "Part", "col": "Name"}
+    assert set(edges) == {("dv_ln_b", "dv_ln_c"), ("Site", "dv_ln_c"), ("dv_ln_a", "dv_ln_b"),
+                          ("Part", "dv_ln_a"), ("PartSource", "dv_ln_a")}
+
+    # one step up, per derived table
+    la = {x["col"]: x for x in ln["lineage"]["dv_ln_a"]["columns"]}
+    assert la["Name"]["from"] == {"table": "Part", "col": "Name"} and la["Name"]["via"] == []
+    assert la["PartType"]["from"] == {"table": "Part", "col": "Type"} and la["PartType"]["via"] == ["rename"]
+    assert la["LT"]["from"] == {"table": "PartSource", "col": "FixedLeadTime"} and la["LT"]["via"] == ["join", "rename"]
+    lb = {x["col"]: x for x in ln["lineage"]["dv_ln_b"]["columns"]}
+    assert lb["id"]["from"] is None and lb["id"]["via"] == ["synthetic"]
+    assert lb["Plant"]["from"] == {"table": "dv_ln_a", "col": "Site"} and lb["Plant"]["via"] == ["group", "rename"]
+    assert lb["AvgLT"]["from"] == {"table": "dv_ln_a", "col": "LT"} and lb["AvgLT"]["via"] == ["agg:avg"]
+    assert lb["N"]["from"] == {"table": "dv_ln_a", "col": None} and lb["N"]["via"] == ["count"]
+    assert ln["lineage"]["dv_ln_b"]["filter"]["where"] == [
+        {"col": "PartType", "op": "=", "value": "Buy", "from": {"table": "dv_ln_a", "col": "PartType"}}]
+    assert ln["lineage"]["dv_ln_b"]["group_by"] == [{"col": "Site", "from": {"table": "dv_ln_a", "col": "Site"}}]
+    lc = {x["col"]: x for x in ln["lineage"]["dv_ln_c"]["columns"]}
+    assert lc["S.Region"]["from"] == {"table": "Site", "col": "Region"} and lc["S.Region"]["via"] == ["join"]
+    assert lc["AvgLT"]["from"] == {"table": "dv_ln_b", "col": "AvgLT"} and lc["AvgLT"]["via"] == []
+
+    # the whole way back from the result table
+    tr = ln["trace"]
+    assert _chain(tr["AvgLT"]) == [("dv_ln_c", "AvgLT"), ("dv_ln_b", "AvgLT"), ("dv_ln_a", "LT"),
+                                   ("PartSource", "FixedLeadTime")]
+    assert [s.get("via") for s in tr["AvgLT"]] == [[], ["agg:avg"], ["join", "rename"], None]
+    assert _chain(tr["Plant"]) == [("dv_ln_c", "Plant"), ("dv_ln_b", "Plant"), ("dv_ln_a", "Site"), ("Part", "Site")]
+    assert _chain(tr["S.Region"]) == [("dv_ln_c", "S.Region"), ("Site", "Region")]
+    assert _chain(tr["N"]) == [("dv_ln_c", "N"), ("dv_ln_b", "N"), ("dv_ln_a", None)]
+    assert _chain(tr["id"]) == [("dv_ln_c", "id"), ("dv_ln_b", "id")]
+
+    # a hidden table is 404 for am, the graph itself works for a middle node too
+    assert am.get("/api/derived/dv_ln_c/lineage").status_code == 404
+    assert planner.get("/api/derived/dv_ln_a/lineage").json()["trace"]["LT"][-1]["node"] == "PartSource"
+    assert planner.get("/api/derived/dv_nope/lineage").status_code == 404
+
+    for did in ("dv_ln_c", "dv_ln_b", "dv_ln_a"):
+        assert planner.delete(f"/api/derived/{did}").status_code == 200

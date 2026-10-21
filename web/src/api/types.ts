@@ -1106,6 +1106,78 @@ export interface DerivedPublishOut {
 
 export type DerivedNodeKind = "table" | "derived" | "worksheet";
 
+/** §67.8 lineage: a column of a table (col null = the table's rows, for a row count) */
+export interface LineageRef {
+  table: string;
+  col: string | null;
+}
+
+/** one output column of a derived table and the upstream column it was made from */
+export interface LineageColumn {
+  col: string;
+  from: LineageRef | null;
+  /** what happened on the way, in order: join, agg:<agg>, group, rename, count, synthetic */
+  via: string[];
+}
+
+export interface LineageJoin {
+  table: string;
+  type: JoinType;
+  mode: JoinMode;
+  prefix: string;
+  on: { left: string; right: string; left_from: LineageRef | null }[];
+  /** output names the join contributed */
+  columns: string[];
+}
+
+/** §67.8 column lineage of one derived table, one step up */
+export interface LineageDef {
+  source: string;
+  joins: LineageJoin[];
+  filter: { q: string; where: (Where & { from: LineageRef | null })[] };
+  group_by: { col: string; from: LineageRef | null }[];
+  columns: LineageColumn[];
+}
+
+export interface LineageNode {
+  id: string;
+  kind: "table" | "derived";
+  layer: Layer | null;
+  /** derived tables: the definition's name */
+  name: string | null;
+  visible?: boolean;
+  refresh?: DerivedRefresh;
+  columns: string[];
+}
+
+export interface LineageEdge {
+  from: string;
+  to: string;
+  role: "source" | "join";
+  type?: JoinType;
+  mode?: JoinMode;
+  prefix?: string;
+  on?: LineageJoin["on"];
+  columns?: string[];
+}
+
+export interface LineageStep {
+  node: string;
+  col: string | null;
+  /** absent on the last step when it is a real table column */
+  via?: string[];
+}
+
+/** GET /api/derived/{id}/lineage */
+export interface DerivedLineageOut {
+  root: string;
+  nodes: LineageNode[];
+  edges: LineageEdge[];
+  lineage: Record<string, LineageDef>;
+  /** every root column followed back to a base table */
+  trace: Record<string, LineageStep[]>;
+}
+
 export interface DerivedGraph {
   nodes: { id: string; kind: DerivedNodeKind }[];
   edges: [string, string][];

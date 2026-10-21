@@ -50,10 +50,16 @@ interface Props {
 
 const DATE_LIKE = /^\d{4}-\d{2}/;
 const tick = { fontSize: 11, fill: slds.muted };
-const tooltipStyle = { fontSize: 12, borderRadius: 4, border: `1px solid ${slds.line}`, boxShadow: "0 2px 2px rgba(0,0,0,.05)" };
+const tooltipStyle = { fontSize: 12, borderRadius: 4, border: `1px solid ${slds.lineStrong}`, boxShadow: "none", background: slds.card };
 const legendStyle = { fontSize: 11 };
 const margin = { top: 12, right: 16, left: 0, bottom: 4 };
 const color = (i: number) => CATEGORICAL[i % CATEGORICAL.length];
+/** text colour that reads on a fill: ink on the light greys, white on the dark ones */
+const inkOn = (hex: string) => {
+  const n = parseInt(hex.slice(1), 16);
+  const lum = (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
+  return lum > 0.6 ? slds.text : "#fff";
+};
 type TipValue = number | string | ReadonlyArray<number | string>;
 const fmtTip = (v: TipValue) => fmt(Number(v));
 
@@ -131,18 +137,20 @@ function Cartesian({ viz, chart, cfg, width, height }: { viz: Viz; chart: ChartO
   const valueFmt = (v: number) => (percent ? `${fmt(v)}%` : fmt(v));
   const axisValueFmt = (v: number) => (percent ? `${axisFmt(v)}%` : axisFmt(v));
   const domain: [number, number] | undefined = percent ? [0, 100] : undefined;
+  // a count axis stays on whole numbers (1, 2, 3), never 0.3 / 0.5 / 0.8
+  const ints = series.every((s) => s.values.every((v) => v === null || v === undefined || Number.isInteger(v)));
   return (
     <ComposedChart width={width} height={height} data={rows} margin={margin} layout={horizontal ? "vertical" : "horizontal"} barCategoryGap="25%">
       <CartesianGrid vertical={horizontal} horizontal={!horizontal} stroke={slds.line} />
       {horizontal ? (
-        <XAxis type="number" tick={tick} tickLine={false} axisLine={false} tickFormatter={axisValueFmt} domain={domain} />
+        <XAxis type="number" tick={tick} tickLine={false} axisLine={false} tickFormatter={axisValueFmt} domain={domain} allowDecimals={!ints} />
       ) : (
-        <XAxis dataKey="label" tick={tick} tickLine={false} axisLine={{ stroke: slds.line }} interval="preserveStartEnd" minTickGap={8} />
+        <XAxis dataKey="label" tick={tick} tickLine={false} axisLine={{ stroke: slds.lineStrong }} interval="preserveStartEnd" minTickGap={8} />
       )}
       {horizontal ? (
-        <YAxis type="category" dataKey="label" tick={tick} tickLine={false} axisLine={{ stroke: slds.line }} width={110} interval={0} />
+        <YAxis type="category" dataKey="label" tick={tick} tickLine={false} axisLine={{ stroke: slds.lineStrong }} width={110} interval={0} />
       ) : (
-        <YAxis yAxisId="left" width={64} tick={tick} tickLine={false} axisLine={false} tickFormatter={axisValueFmt} domain={domain} />
+        <YAxis yAxisId="left" width={64} tick={tick} tickLine={false} axisLine={false} tickFormatter={axisValueFmt} domain={domain} allowDecimals={!ints} />
       )}
       {hasSecondary ? <YAxis yAxisId="right" orientation="right" width={64} tick={tick} tickLine={false} axisLine={false} tickFormatter={axisFmt} /> : null}
       <Tooltip formatter={(v: TipValue) => valueFmt(Number(v))} contentStyle={tooltipStyle} cursor={{ fill: slds.canvas, stroke: slds.lineStrong }} />
@@ -156,12 +164,12 @@ function Cartesian({ viz, chart, cfg, width, height }: { viz: Viz; chart: ChartO
               <Line
                 key={k}
                 yAxisId={axisId}
-                type="monotone"
+                type="linear"
                 dataKey={sKey(k)}
                 name={s.name}
                 stroke={c}
                 strokeWidth={2}
-                dot={{ r: 2.5, strokeWidth: 0, fill: c }}
+                dot={false}
                 activeDot={{ r: 5 }}
                 isAnimationActive={false}
                 connectNulls
@@ -172,13 +180,13 @@ function Cartesian({ viz, chart, cfg, width, height }: { viz: Viz; chart: ChartO
               <Area
                 key={k}
                 yAxisId={axisId}
-                type="monotone"
+                type="linear"
                 dataKey={sKey(k)}
                 name={s.name}
                 stackId={stackId}
                 stroke={c}
                 fill={c}
-                fillOpacity={0.25}
+                fillOpacity={0.1}
                 strokeWidth={2}
                 isAnimationActive={false}
                 connectNulls
@@ -193,7 +201,7 @@ function Cartesian({ viz, chart, cfg, width, height }: { viz: Viz; chart: ChartO
                 name={s.name}
                 stackId={stackId}
                 fill={c}
-                radius={stackId ? 0 : horizontal ? [0, 4, 4, 0] : [4, 4, 0, 0]}
+                radius={0}
                 maxBarSize={40}
                 isAnimationActive={false}
               />
@@ -243,7 +251,7 @@ function ScatterBubble({ viz, chart, cfg, width, height }: { viz: Viz; chart: Ch
         name={cfg?.x ?? "x"}
         tick={tick}
         tickLine={false}
-        axisLine={{ stroke: slds.line }}
+        axisLine={{ stroke: slds.lineStrong }}
         tickFormatter={numericX ? (v: number) => fmt(v) : undefined}
       />
       <YAxis dataKey="y" type="number" name={cfg?.y ?? "y"} tick={tick} tickLine={false} axisLine={false} width={64} tickFormatter={axisFmt} />
@@ -298,7 +306,7 @@ function Waterfall({ chart, width, height }: { chart: ChartOut } & Sized) {
   return (
     <ComposedChart width={width} height={height} data={rows} margin={margin} barCategoryGap="25%">
       <CartesianGrid vertical={false} stroke={slds.line} />
-      <XAxis dataKey="label" tick={tick} tickLine={false} axisLine={{ stroke: slds.line }} interval="preserveStartEnd" minTickGap={8} />
+      <XAxis dataKey="label" tick={tick} tickLine={false} axisLine={{ stroke: slds.lineStrong }} interval="preserveStartEnd" minTickGap={8} />
       <YAxis tick={tick} tickLine={false} axisLine={false} width={64} tickFormatter={axisFmt} />
       <Tooltip content={<WaterfallTip />} cursor={{ fill: slds.canvas }} />
       <Bar dataKey="base" stackId="w" fill="transparent" isAnimationActive={false} />
@@ -345,7 +353,7 @@ function TreeCell(props: TreeNodeProps) {
       <title>{`${name ?? ""}: ${fmt(value ?? 0)}`}</title>
       <rect x={x} y={y} width={width} height={height} fill={fill ?? color(0)} fillOpacity={depth === 1 ? 0.9 : 0.75} stroke={slds.card} strokeWidth={2} />
       {showText ? (
-        <text x={x + 6} y={y + 15} fill="#fff" fontSize={11} style={{ pointerEvents: "none" }}>
+        <text x={x + 6} y={y + 15} fill={inkOn(fill ?? color(0))} fontSize={11} style={{ pointerEvents: "none" }}>
           {name}
         </text>
       ) : null}
@@ -398,7 +406,7 @@ function RadarDrawing({ chart, width, height }: { chart: ChartOut } & Sized) {
       <Tooltip formatter={fmtTip} contentStyle={tooltipStyle} />
       {series.length > 1 ? <Legend wrapperStyle={legendStyle} iconSize={8} /> : null}
       {series.map((s, k) => (
-        <Radar key={k} dataKey={sKey(k)} name={s.name} stroke={color(k)} fill={color(k)} fillOpacity={0.2} strokeWidth={2} isAnimationActive={false} />
+        <Radar key={k} dataKey={sKey(k)} name={s.name} stroke={color(k)} fill={color(k)} fillOpacity={0.12} strokeWidth={2} isAnimationActive={false} />
       ))}
     </RadarChart>
   );
@@ -410,7 +418,7 @@ function Histogram({ chart, width, height }: { chart: ChartOut } & Sized) {
   return (
     <ComposedChart width={width} height={height} data={rows} margin={margin} barCategoryGap="4%">
       <CartesianGrid vertical={false} stroke={slds.line} />
-      <XAxis dataKey="label" tick={tick} tickLine={false} axisLine={{ stroke: slds.line }} interval="preserveStartEnd" minTickGap={8} />
+      <XAxis dataKey="label" tick={tick} tickLine={false} axisLine={{ stroke: slds.lineStrong }} interval="preserveStartEnd" minTickGap={8} />
       <YAxis tick={tick} tickLine={false} axisLine={false} width={64} tickFormatter={axisFmt} allowDecimals={false} />
       <Tooltip formatter={fmtTip} contentStyle={tooltipStyle} cursor={{ fill: slds.canvas }} />
       <Bar dataKey="count" name={t("widgets.count")} fill={color(0)} isAnimationActive={false} />
@@ -430,11 +438,11 @@ function Gauge({ chart, cfg }: { chart: ChartOut; cfg: Worksheet["chart"] }) {
       <ResponsiveContainer width="100%" height="100%">
         <RadialBarChart data={[{ name: "value", value, fill }]} innerRadius="70%" outerRadius="100%" startAngle={180} endAngle={0} cx="50%" cy="75%" barSize={18}>
           <PolarAngleAxis type="number" domain={[0, max]} angleAxisId={0} tick={false} />
-          <RadialBar dataKey="value" background={{ fill: slds.canvas }} cornerRadius={9} isAnimationActive={false} />
+          <RadialBar dataKey="value" background={{ fill: slds.canvas }} cornerRadius={0} isAnimationActive={false} />
         </RadialBarChart>
       </ResponsiveContainer>
       <div style={{ position: "absolute", left: 0, right: 0, top: "48%", textAlign: "center", pointerEvents: "none" }}>
-        <div style={{ fontSize: 26, fontWeight: 700, lineHeight: 1.1, fontVariantNumeric: "tabular-nums" }}>{fmt(value)}</div>
+        <div style={{ fontSize: 26, fontWeight: 400, lineHeight: 1.1, fontVariantNumeric: "tabular-nums" }}>{fmt(value)}</div>
         {target !== null ? (
           <div style={{ fontSize: 12, color: slds.muted, marginTop: 4 }}>
             {t("widgets.targetOf", { target: fmt(target) })}
@@ -496,7 +504,7 @@ function Heatmap({ chart }: { chart: ChartOut }) {
                         x={labelW + j * cw + cw / 2}
                         y={headH + i * ch + ch / 2 + 4}
                         textAnchor="middle"
-                        fontSize={10}
+                        fontSize={11}
                         fill={k > 0.55 ? "#fff" : slds.text2}
                         style={{ pointerEvents: "none" }}
                       >
@@ -521,7 +529,7 @@ function Sparkline({ chart, width, height }: { chart: ChartOut } & Sized) {
     <LineChart width={width} height={height} data={rows} margin={{ top: 8, right: 8, left: 8, bottom: 8 }}>
       <Tooltip formatter={fmtTip} contentStyle={tooltipStyle} labelStyle={{ color: slds.muted }} />
       {series.map((s, k) => (
-        <Line key={k} type="monotone" dataKey={sKey(k)} name={s.name} stroke={color(k)} strokeWidth={2} dot={false} activeDot={{ r: 4 }} isAnimationActive={false} connectNulls />
+        <Line key={k} type="linear" dataKey={sKey(k)} name={s.name} stroke={color(k)} strokeWidth={2} dot={false} activeDot={{ r: 4 }} isAnimationActive={false} connectNulls />
       ))}
     </LineChart>
   );

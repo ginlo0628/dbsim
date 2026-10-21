@@ -553,3 +553,154 @@ def meta_of(d, key):
             "source": SOURCE_ZH, "source_en": SOURCE_EN,
             "visible": d["visible"], "refresh": d["refresh"], "publish": d["publish"],
             "spec": None, "note": None, "note_en": None, "whatif_columns": None}
+
+
+# -------------------------------------------------------------- lineage (§67.8)
+
+_JOIN_TYPES = ("left", "inner")
+_JOIN_MODES = ("first", "expand", "aggregate")
+
+
+def _join_defaults(j):
+    """The §49 defaults app._norm_joins applies, mirrored here so the lineage
+    of a definition can be read without the live engine."""
+    table = str(j["table"])
+    aggs = []
+    for a in j.get("aggregates") or ():
+        if not isinstance(a, dict):
+            continue
+        agg = a.get("agg") if a.get("agg") in AGGS else "sum"
+        col = str(a["col"]) if a.get("col") else None
+        if col is None and agg != "count":
+            continue
+        aggs.append({"col": col, "agg": agg, "as": str(a["as"]) if a.get("as") else None})
+    prefix = j.get("prefix")
+    return {"table": table,
+            "on": [[str(p[0]), str(p[1])] for p in (j.get("on") or ())
+                   if isinstance(p, (list, tuple)) and len(p) == 2 and p[0] and p[1]],
+            "type": j.get("type") if j.get("type") in _JOIN_TYPES else "left",
+            "mode": j.get("mode") if j.get("mode") in _JOIN_MODES else "first",
+            "columns": [c for c in (j.get("columns") or []) if isinstance(c, str)],
+            "aggregates": aggs,
+            "prefix": str(prefix) if prefix is not None else f"{table}."}
+
+
+def column_lineage(query, cols_of):
+    """Where every output column of one definition comes from, one step up.
+
+    ``cols_of(table)`` returns the column names of a source / join table (for a
+    derived table: the columns this function reports for it). The result::
+
+        source    the source table
+        joins     [{table, type, mode, prefix, on:[{left, right, left_from}], columns:[out names]}]
+        filter    {q, where:[{col, op, value, from}]}
+        group_by  [{col, from}]
+        columns   [{col, from:{table, col}|None, via:[tag...]}]
+
+    ``from`` names the column in the immediate upstream table (``col`` None for
+    a row count); ``via`` lists what happened on the way, in order:
+    ``join``, ``agg:<agg>``, ``group``, ``rename``, ``count``, ``synthetic``
+    (an ``id`` the materialisation adds). An untouched source column has ``[]``.
+    """
+    q = norm_query(query)
+    src = q["source"]
+    fetched = []                                   # [(name, origin{table, col, via[]})]
+    names = set()
+    for c in cols_of(src):
+        fetched.append((c, {"table": src, "col": c, "via": []}))
+        names.add(c)
+    joins = []
+    for j in (_join_defaults(x) for x in q["joins"]):
+        rcols = list(cols_of(j["table"]))
+        pair_rights = {r for _, r in j["on"]}
+        origin_of = dict(fetched)
+        on = [{"left": left, "right": right,
+               "left_from": ({"table": origin_of[left]["table"], "col": origin_of[left]["col"]}
+                             if left in origin_of else None)} for left, right in j["on"]]
+        out = []
+        if j["mode"] == "aggregate":
+            for a in j["aggregates"]:
+                n = j["prefix"] + agg_name(a)
+                if n in names:
+                    continue
+                via = ["join", "count"] if a["col"] is None else ["join", "agg:" + a["agg"]]
+                fetched.append((n, {"table": j["table"], "col": a["col"], "via": via}))
+                names.add(n)
+                out.append(n)
+        else:
+            take = j["columns"] or [c for c in rcols if c not in pair_rights and c != "id"]
+            for c in take:
+                n = j["prefix"] + c
+                if n in names:
+                    continue
+                fetched.append((n, {"table": j["table"], "col": c, "via": ["join"]}))
+                names.add(n)
+                out.append(n)
+        joins.append({"table": j["table"], "type": j["type"], "mode": j["mode"],
+                      "prefix": j["prefix"], "on": on, "columns": out})
+    origin_of = dict(fetched)
+
+    def ref(name):
+        o = origin_of.get(name)
+        return ({"table": o["table"], "col": o["col"]}, list(o["via"])) if o else (None, [])
+
+    def entry(out_name, name, *tags):
+        frm, via = ref(name)
+        return {"col": out_name, "from": frm, "via": via + list(tags)}
+
+    columns = []
+    gb = q["group_by"]
+    rename = {c["col"]: (c["as"] or c["col"]) for c in q["columns"]}
+    if gb:
+        for g in gb:
+            out_name = rename.get(g, g)
+            columns.append(entry(out_name, g, "group", *(["rename"] if out_name != g else [])))
+        for a in q["aggregates"]:
+            if a["col"] is None:
+                columns.append({"col": agg_name(a), "from": {"table": src, "col": None}, "via": ["count"]})
+            else:
+                columns.append(entry(agg_name(a), a["col"], "agg:" + a["agg"]))
+    elif q["columns"]:
+        for c in q["columns"]:
+            out_name = c["as"] or c["col"]
+            columns.append(entry(out_name, c["col"], *(["rename"] if out_name != c["col"] else [])))
+    else:
+        columns = [entry(n, n) for n, _ in fetched]
+    if "id" not in {c["col"] for c in columns}:
+        columns.insert(0, {"col": "id", "from": None, "via": ["synthetic"]})
+
+    where = []
+    for w in q["filter"]["where"]:
+        frm, _via = ref(str(w.get("col") or ""))
+        where.append({"col": w.get("col"), "op": w.get("op"), "value": w.get("value"), "from": frm})
+    return {"source": src, "joins": joins,
+            "filter": {"q": q["filter"]["q"], "where": where},
+            "group_by": [{"col": g, "from": ref(g)[0]} for g in gb],
+            "columns": columns}
+
+
+def trace_column(root, col, lineage):
+    """Follow one column of ``root`` upstream through ``lineage`` ({derived id:
+    column_lineage(...)}) until a non-derived table (or a generated column):
+    [{node, col, via}] from the root down; the last step has no ``via`` when it
+    is a real table column."""
+    chain = []
+    node = root
+    while True:
+        step = {"node": node, "col": col}
+        rows = lineage.get(node)
+        if rows is None:                           # a base table: the end
+            chain.append(step)
+            return chain
+        rec = next((c for c in rows["columns"] if c["col"] == col), None)
+        if rec is None:                            # unknown column (the definition changed)
+            chain.append(step)
+            return chain
+        step["via"] = rec["via"]
+        chain.append(step)
+        if rec["from"] is None or len(chain) > MAX_DEPTH + 2:
+            return chain
+        node, col = rec["from"]["table"], rec["from"]["col"]
+        if col is None:                            # a row count: stop at the counted table
+            chain.append({"node": node, "col": None})
+            return chain

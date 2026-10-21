@@ -75,6 +75,12 @@ code { font-size: 12px; }
 .ant-btn-default:not(:disabled):hover { background: var(--ds-head); }
 .ant-btn-link, .ant-btn-link:hover { color: var(--ds-link); }
 .ant-tag { border-radius: var(--ds-radius-chip); font-weight: 500; }
+/* status tags: pale tint + the same hue as dark ink (4.5:1), never the hue as text */
+.ant-tag-success { color: var(--ds-success-ink) !important; background: var(--ds-success-soft) !important; border-color: transparent !important; }
+.ant-tag-warning { color: var(--ds-warning-ink) !important; background: var(--ds-warning-soft) !important; border-color: transparent !important; }
+.ant-tag-error { color: var(--ds-error-ink) !important; background: var(--ds-error-soft) !important; border-color: transparent !important; }
+/* figures keep their width in every table */
+.ant-table, .ds-kv { font-variant-numeric: tabular-nums; }
 .ant-tabs .ant-tabs-tab-btn { text-shadow: none !important; }
 .ant-tabs .ant-tabs-tab.ant-tabs-tab-active .ant-tabs-tab-btn { font-weight: 600; }
 

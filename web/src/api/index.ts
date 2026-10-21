@@ -42,6 +42,7 @@ import type {
   DemandSummaryOut,
   DerivedDef,
   DerivedGraph,
+  DerivedLineageOut,
   DerivedOut,
   DerivedPreviewOut,
   DerivedPublishOut,
@@ -160,6 +161,8 @@ export const api = {
   derivedPublish: (id: string) => post<DerivedPublishOut>(`/api/derived/${enc(id)}/publish`),
   /** dependency graph: tables, derived tables and the worksheets that read them */
   derivedGraph: (signal?: AbortSignal) => get<DerivedGraph>("/api/derived/graph", signal),
+  /** §67.8: every table behind a derived table and where each column comes from (definition-level) */
+  derivedLineage: (id: string, signal?: AbortSignal) => get<DerivedLineageOut>(`/api/derived/${enc(id)}/lineage`, signal),
 
   // ----------------------------------------------------------- workbooks
   workbooks: (signal?: AbortSignal) => get<WorkbooksOut>("/api/workbooks", signal),

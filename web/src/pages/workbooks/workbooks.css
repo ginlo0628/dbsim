@@ -57,8 +57,8 @@
 .ds-tile-body > * { flex: 1; min-height: 0; }
 .ds-widget-fill { height: 100%; width: 100%; min-height: 0; }
 .ds-widget-kpi { height: 100%; display: flex; flex-direction: column; justify-content: center; padding: 8px 16px; }
-.ds-widget-kpi__value { font-size: 30px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
-.ds-widget-kpi__label { font-size: 12px; color: var(--ds-muted); margin-top: 6px; }
+.ds-widget-kpi__value { font-size: 26px; font-weight: 400; line-height: 1.1; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.ds-widget-kpi__label { font-size: 13px; color: var(--ds-text2); margin-top: 6px; }
 .ds-widget-msg {
   height: 100%; display: grid; place-items: center; color: var(--ds-muted); font-size: 12px; padding: 8px; text-align: center;
 }
@@ -174,7 +174,7 @@
 }
 .ds-net-node__nums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-top: 6px; font-variant-numeric: tabular-nums; }
 .ds-net-node__nums span { display: flex; flex-direction: column; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ds-net-node__nums i { font-style: normal; font-size: 10px; color: var(--ds-muted); }
+.ds-net-node__nums i { font-style: normal; font-size: 11px; color: var(--ds-muted); }
 .ds-net-handle { width: 6px !important; height: 6px !important; min-width: 0 !important; min-height: 0 !important; background: var(--ds-line-strong) !important; border: 0 !important; }
 .ds-net-legend { display: inline-flex; gap: 10px; align-items: center; }
 .ds-net-legend__swatch { display: inline-block; width: 12px; height: 10px; border-radius: 2px; border: 1px solid var(--ds-line-strong); vertical-align: -1px; margin-right: 4px; background: var(--ds-card); }

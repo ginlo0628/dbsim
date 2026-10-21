@@ -9,7 +9,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Alert, App as AntApp, Button, Drawer, Form, Input, Popconfirm, Segmented, Select, Switch, Table, Tag, Tooltip } from "antd";
 import type { ColumnsType } from "antd/es/table";
-import { EditOutlined, MinusCircleOutlined, PlusOutlined, ReloadOutlined } from "@ant-design/icons";
+import { ApartmentOutlined, EditOutlined, MinusCircleOutlined, PlusOutlined, ReloadOutlined } from "@ant-design/icons";
 import {
   api,
   ApiError,
@@ -36,6 +36,7 @@ import { Card, fmt, fmtNum, StatusBadge } from "../../../components";
 import { joinModeLabel, joinPrefix, joinTypeLabel } from "../../workbooks/TableSheet";
 import { aggLabel, layerLabel, tableLabel, useTables } from "../../workbooks/useWorkbooks";
 import { fmtMs, Loading, LoadError, Stat, useLoad } from "./common";
+import DerivedLineage from "./DerivedLineage";
 import "../../workbooks/workbooks.css";
 
 const OPS: WhereOp[] = ["=", "!=", ">", ">=", "<", "<=", "contains"];
@@ -603,6 +604,7 @@ export default function DerivedTab() {
   const [editorOpen, setEditorOpen] = useState(false);
   const [editing, setEditing] = useState<DerivedDef | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [lineageDef, setLineageDef] = useState<DerivedDef | null>(null);
 
   const defs = list.data?.derived ?? [];
   const tables = tablesOut?.tables ?? [];
@@ -774,6 +776,9 @@ export default function DerivedTab() {
           <Button size="small" icon={<EditOutlined />} onClick={() => openEdit(r)}>
             {t("derived.actions.edit")}
           </Button>
+          <Button size="small" icon={<ApartmentOutlined />} onClick={() => setLineageDef(r)}>
+            {t("derived.actions.lineage")}
+          </Button>
           <Tooltip title={t("derived.actions.recomputeTip")}>
             <Button size="small" icon={<ReloadOutlined />} loading={busyId === r.id} onClick={() => recompute(r)}>
               {t("derived.actions.recompute")}
@@ -859,7 +864,9 @@ export default function DerivedTab() {
               {graphRows.map((g) => (
                 <tr key={g.id}>
                   <th>
-                    {g.name}
+                    <Button type="link" size="small" style={{ padding: 0, height: "auto", fontWeight: 600 }} onClick={() => setLineageDef(defs.find((d) => d.id === g.id) ?? null)}>
+                      {g.name}
+                    </Button>
                     <div className="muted" style={{ fontWeight: 400, fontSize: 12 }}>{g.id}</div>
                   </th>
                   <td>
@@ -877,6 +884,7 @@ export default function DerivedTab() {
         )}
       </Card>
 
+      <DerivedLineage open={!!lineageDef} def={lineageDef} tables={tables} layers={layers} onClose={() => setLineageDef(null)} />
       <DerivedEditor
         open={editorOpen}
         def={editing}
