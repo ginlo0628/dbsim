@@ -72,6 +72,8 @@ code { font-size: 12px; }
 .ant-btn { box-shadow: none !important; text-shadow: none !important; font-weight: 500; }
 .ant-btn-primary { background: var(--ds-primary) !important; border-color: var(--ds-primary) !important; }
 .ant-btn-primary:not(:disabled):hover { background: var(--ds-primary-hover) !important; border-color: var(--ds-primary-hover) !important; }
+/* a disabled primary keeps the near-black ground otherwise, with grey text on it (unreadable) */
+.ant-btn-primary:disabled, .ant-btn-primary.ant-btn-disabled { background: var(--ds-active) !important; border-color: var(--ds-line) !important; color: var(--ds-muted) !important; }
 .ant-btn-default:not(:disabled):hover { background: var(--ds-head); }
 .ant-btn-link, .ant-btn-link:hover { color: var(--ds-link); }
 .ant-tag { border-radius: var(--ds-radius-chip); font-weight: 500; }
