@@ -128,6 +128,7 @@ function ControlTable({ name, info, onChanged }: { name: string; info: TableMeta
         size="small"
         dataSource={rows}
         pagination={false}
+        scroll={{ x: "max-content" }}
         columns={meta.columns.map((col) => {
           const options = meta.enums?.[col];
           if (col === keyCol) {
@@ -135,6 +136,7 @@ function ControlTable({ name, info, onChanged }: { name: string; info: TableMeta
               title: col,
               dataIndex: col,
               width: 140,
+              fixed: "left",
               render: (v: unknown) => <span style={{ fontWeight: 600 }}>{fmtCell(v)}</span>,
             };
           }
@@ -162,9 +164,12 @@ function ControlTable({ name, info, onChanged }: { name: string; info: TableMeta
               ),
             };
           }
+          // Free-text columns: a fixed width too, else a wide table (PartType has 28
+          // columns) squeezes them to nothing; description-like columns get more room.
           return {
             title: col,
             dataIndex: col,
+            width: /desc|note|comment|remark/i.test(col) ? 280 : 160,
             render: (v: unknown, r: Row) => <TextCell value={v} onCommit={(nv) => save(r, col, nv)} />,
           };
         })}

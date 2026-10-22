@@ -265,6 +265,9 @@ code { font-size: 12px; }
 /* tables are rules and alignment: no header band, a grey regular header, numbers right */
 .ds-listview .ant-table-thead > tr > th { font-size: 13px; font-weight: 500; color: var(--ds-text2); background: transparent; text-transform: none; }
 .ds-listview .ant-table-thead > tr > th::before { display: none; }
+/* Pinned columns (scroll.x + fixed) keep the card colour so scrolled cells don't show through; the header is otherwise transparent. */
+.ds-listview .ant-table-thead > tr > th.ant-table-cell-fix-left, .ds-listview .ant-table-thead > tr > th.ant-table-cell-fix-right,
+.ds-listview .ant-table-tbody > tr > td.ant-table-cell-fix-left, .ds-listview .ant-table-tbody > tr > td.ant-table-cell-fix-right { background: var(--ds-card); }
 .ds-listview .ant-table-tbody > tr > td { font-size: 14px; }
 .ds-listview .ant-table-cell a { font-weight: 500; }
 .ds-listview .ant-table-tbody > tr:last-child > td { border-bottom: 0; }
