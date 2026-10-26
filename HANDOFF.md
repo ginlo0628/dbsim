@@ -18,6 +18,8 @@
 
 - **2026-10-21 DeltaSim 8020 下線**：使用者決定以 DbSim 架構為主。8020 的 uvicorn 已停、開機不再啟動；`deltasim.haruannu-lab.com` 的 DNS 改指 dbsim tunnel（`dbsim.yml` 第二條 ingress → 8030），舊網址繼續可用，看到的是 DB 版。`C:/Users/ginlo/simengine` 只留作歷史（最後 commit v19.10.1），之後的開發都在這個 repo。
 
+- **2026-10-26 主資料更新（CONTRACTS §73，`master.py`）**：外部作業把資料倒進同庫的 `stage_<表名>`，管理後台「資料更新」分頁預覽／套用成新版本（`master_version`／`master_change`、舊內容進 `hist_<表名>` 帶版號、每表保留版數／天數、每人情境上限 20）。既有情境釘在自己開分支時的版本（`Scenario.pin_cells / pin_hidden / pin_kept`、`base_ver`），清單上看得到落後幾版幾格幾個衝突，按「更新」逐格選 mine／theirs；落後的情境不能提交。重啟還原靠 `refresh`／`update` 事件重播＋重新 apply_pins。操作版說明 `docs/REFRESH.md`，CLI `tools/stage_from_folder.py`，測試 `tests/test_refresh.py`。
+
 ## 0.1 待辦清單（2026-10-21 盤點，取代原「DB 版還沒做」）
 
 **A. 營運／安全（先做）**
@@ -29,6 +31,7 @@
 6. 部署去向未定：公司 IT 的 VM（64 GB 足夠）或 GCP 彰化；資料是公司內部 BOM／訂單，先問合規。
 
 **B. DB 版本身**
+6b. §73 已知限制：歷史與快照存的是 Store（不含提交進 s0 的 overlay）；`row_deleted` 衝突只能 theirs；深層情境不能單獨更新；MariaDB `ALTER TABLE … ADD COLUMN IF NOT EXISTS`（scenarios.base_ver）在 MySQL 8 不存在。
 7. `scenario_delta` 是鏡像不是真相（真相是 `events` 重播）；overlay 超過 5 萬格的情境不鏡像。要讓鏡像成為真相得改 restore 走鏡像，並補 commit／discard 的交易語意。
 8. 舊世代的快照表在新世代開啟時被覆寫（表名共用）；要保留歷史快照得讓表名帶 load_id（`dbstore.save_store`／`drop_others`）。
 9. 管理後台「記憶體」頁（§71）只算 Python 程序；MariaDB 這邊的位元組（`dbstore.storage_report`、`dbplan.stats`）還沒接到畫面（畫面要一模一樣所以沒加，要加就是新的管理頁籤）。

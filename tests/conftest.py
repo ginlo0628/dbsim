@@ -631,4 +631,6 @@ def _dbsim_fresh_module_db(_dbsim_test_database):
     dbplan._ready.clear()
     import dbfs
     dbfs._ready.clear()
+    import master
+    master._ready.clear()
     yield

@@ -18,6 +18,7 @@ import EngineTab from "./tabs/EngineTab";
 import GroupsTab from "./tabs/GroupsTab";
 import MemoryTab from "./tabs/MemoryTab";
 import PerfTab from "./tabs/PerfTab";
+import RefreshTab from "./tabs/RefreshTab";
 import ScenariosTab from "./tabs/ScenariosTab";
 import UsersTab from "./tabs/UsersTab";
 import "./admin.css";
@@ -27,6 +28,8 @@ const TABS = [
   // section 71: where the RAM goes, per scenario
   { key: "memory", el: <MemoryTab /> },
   { key: "dataset", el: <DatasetTab /> },
+  // section 73: the outside feed -> versioned base, scenarios pinned until they update
+  { key: "refresh", el: <RefreshTab /> },
   { key: "scenarios", el: <ScenariosTab /> },
   { key: "users", el: <UsersTab /> },
   { key: "algorithms", el: <AlgorithmsTab /> },

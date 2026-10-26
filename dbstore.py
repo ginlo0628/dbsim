@@ -232,6 +232,63 @@ def drop_others(keep_load_id):
     return others
 
 
+def _save_table(c, load_id, tpos, name, t):
+    """(Re)write one Store table as the generation's snapshot table."""
+    if name.lower() in RESERVED:
+        raise ValueError(f"store table {name!r} collides with a system table")
+    cols = list(t.colnames)
+    dbcols = _db_colnames(cols)
+    dbtypes = [_column_type(t.cols[cn]) for cn in cols]
+    dbconn.execute(c, f"DROP TABLE IF EXISTS {_q(name)}")
+    body = ",\n  ".join(f"{_q(dc)} {ty} NULL" for dc, ty in zip(dbcols, dbtypes))
+    dbconn.execute(c, f"CREATE TABLE {_q(name)} (\n  idx INT NOT NULL PRIMARY KEY,\n"
+                      f"  `_types` VARCHAR(2048) NOT NULL" + (",\n  " + body if body else "")
+                      + "\n) ENGINE=InnoDB")
+    dbconn.execute(c, "DELETE FROM store_tables WHERE load_id = %s AND tbl = %s", (int(load_id), name))
+    dbconn.executemany(c, "INSERT INTO store_tables (load_id, tpos, tbl, cpos, col, db_col, dbtype) "
+                          "VALUES (%s, %s, %s, %s, %s, %s, %s)",
+                       [(int(load_id), tpos, name, i, cn, dc, ty)
+                        for i, (cn, dc, ty) in enumerate(zip(cols, dbcols, dbtypes))])
+    if t.n:
+        sql = (f"INSERT INTO {_q(name)} (idx, `_types`" + "".join(", " + _q(dc) for dc in dbcols)
+               + ") VALUES (" + ", ".join(["%s"] * (2 + len(cols))) + ")")
+        buf = []
+        colvals = [t.cols[cn] for cn in cols]
+        for idx in range(t.n):
+            row = [cv[idx] for cv in colvals]
+            tags = "".join(_tag(v) for v in row)
+            buf.append((idx, tags) + tuple(_db_value(tg, v, ty) for tg, v, ty in zip(tags, row, dbtypes)))
+            if len(buf) >= CHUNK:
+                dbconn.executemany(c, sql, buf)
+                buf = []
+        if buf:
+            dbconn.executemany(c, sql, buf)
+    return t.n
+
+
+def save_table(load_id, store, name):
+    """§73: rewrite the snapshot of one table after a master refresh
+    (its position in store_tables is kept)."""
+    t0 = datetime.now()
+    t = store.tables[name]
+    with db() as c:
+        _ensure(c)
+        r = dbconn.one(c, "SELECT tpos FROM store_tables WHERE load_id = %s AND tbl = %s LIMIT 1",
+                       (int(load_id), name))
+        tpos = int(r["tpos"]) if r else list(store.tables).index(name)
+        n = _save_table(c, load_id, tpos, name, t)
+    try:
+        raw = get_meta(load_id, "counts")
+        counts = json.loads(raw) if raw else {}
+        counts[name] = n
+        with db() as c:
+            dbconn.execute(c, "INSERT INTO store_meta (load_id, `key`, value) VALUES (%s, 'counts', %s) "
+                              "ON DUPLICATE KEY UPDATE value = VALUES(value)", (int(load_id), json.dumps(counts)))
+    except (ValueError, TypeError):
+        pass
+    return {"table": name, "rows": n, "ms": round((datetime.now() - t0).total_seconds() * 1000, 1)}
+
+
 def save_store(load_id, store, gen=None, preset=None):
     """Write every table of ``store`` as the generation's snapshot."""
     t0 = datetime.now()
@@ -240,35 +297,7 @@ def save_store(load_id, store, gen=None, preset=None):
     with db() as c:
         _ensure(c)
         for tpos, (name, t) in enumerate(store.tables.items()):
-            if name.lower() in RESERVED:
-                raise ValueError(f"store table {name!r} collides with a system table")
-            cols = list(t.colnames)
-            dbcols = _db_colnames(cols)
-            dbtypes = [_column_type(t.cols[cn]) for cn in cols]
-            dbconn.execute(c, f"DROP TABLE IF EXISTS {_q(name)}")
-            body = ",\n  ".join(f"{_q(dc)} {ty} NULL" for dc, ty in zip(dbcols, dbtypes))
-            dbconn.execute(c, f"CREATE TABLE {_q(name)} (\n  idx INT NOT NULL PRIMARY KEY,\n"
-                              f"  `_types` VARCHAR(2048) NOT NULL" + (",\n  " + body if body else "")
-                              + "\n) ENGINE=InnoDB")
-            dbconn.executemany(c, "INSERT INTO store_tables (load_id, tpos, tbl, cpos, col, db_col, dbtype) "
-                                  "VALUES (%s, %s, %s, %s, %s, %s, %s)",
-                               [(int(load_id), tpos, name, i, cn, dc, ty)
-                                for i, (cn, dc, ty) in enumerate(zip(cols, dbcols, dbtypes))])
-            if t.n:
-                sql = (f"INSERT INTO {_q(name)} (idx, `_types`" + "".join(", " + _q(dc) for dc in dbcols)
-                       + ") VALUES (" + ", ".join(["%s"] * (2 + len(cols))) + ")")
-                buf = []
-                colvals = [t.cols[cn] for cn in cols]
-                for idx in range(t.n):
-                    row = [cv[idx] for cv in colvals]
-                    tags = "".join(_tag(v) for v in row)
-                    buf.append((idx, tags) + tuple(_db_value(tg, v, ty) for tg, v, ty in zip(tags, row, dbtypes)))
-                    if len(buf) >= CHUNK:
-                        dbconn.executemany(c, sql, buf)
-                        buf = []
-                if buf:
-                    dbconn.executemany(c, sql, buf)
-            counts[name] = t.n
+            counts[name] = _save_table(c, load_id, tpos, name, t)
         meta = {"saved_at": _now(), "preset": preset or "", "counts": json.dumps(counts),
                 "gen": json.dumps(gen or {}, ensure_ascii=False, default=str),
                 "ms": str(round((datetime.now() - t0).total_seconds() * 1000, 1))}

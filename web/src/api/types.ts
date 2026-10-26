@@ -46,6 +46,12 @@ export interface Scenario {
   delta_cells?: number;
   mem_kb?: number;
   last_recompute?: Recompute | null;
+  /** §73: the master-data version this scenario reads, and how far behind the base it is */
+  base_ver?: number;
+  master_ver?: number;
+  stale?: boolean;
+  behind?: ScenarioBehind | null;
+  pinned_cells?: number;
 }
 
 export interface StateOut {
@@ -53,6 +59,9 @@ export interface StateOut {
   loaded: boolean;
   preset: string | null;
   presets: string[];
+  /** §73 */
+  master_ver?: number;
+  scenario_limit?: number;
   /** real data sets (Maestro worksheet exports), listed apart from the synthetic presets */
   datasets?: string[];
   dataset_labels?: Record<string, string>;
@@ -141,6 +150,8 @@ export interface DiffCell {
   b: unknown;
   /** who holds an overlay for the cell */
   side: "a" | "b" | "both";
+  /** §73: "enterprise" when the holding side keeps an older master value (a pin), not an edit */
+  origin?: "mine" | "enterprise";
 }
 
 export interface DiffDecisionTable {
@@ -2049,4 +2060,151 @@ export interface HbalanceOut {
   tree: HbNode[];
   total: number;
   ms: number;
+}
+
+// ------------------------------------------------------- §73 master refresh
+
+export interface ScenarioBehind {
+  versions: number;
+  cells: number;
+  added: number;
+  deleted: number;
+  conflicts: number;
+}
+
+export interface MasterVersion {
+  load_id: number;
+  ver: number;
+  ts: string;
+  by: string;
+  note: string;
+  cells: number;
+  added: number;
+  deleted: number;
+  tables: Record<string, { cells?: number; added?: number; deleted?: number; staged?: number; rows?: number; history_rows?: number | null }>;
+  ms: number;
+}
+
+export interface UpdateConflict {
+  kind: "cell" | "row_deleted";
+  table: string;
+  key: string;
+  col: string;
+  base: unknown;
+  mine: unknown;
+  theirs: unknown;
+}
+
+export interface UpdateChange {
+  kind: "cell" | "added" | "deleted";
+  table: string;
+  key: string;
+  col: string;
+  old: unknown;
+  new: unknown;
+}
+
+export interface UpdatePreview {
+  sid: string;
+  base_ver: number;
+  master_ver: number;
+  stale: boolean;
+  incoming: { cells: number; added: number; deleted: number };
+  conflicts: UpdateConflict[];
+  changes: UpdateChange[];
+  changes_total: number;
+  truncated: boolean;
+  versions: MasterVersion[];
+  labels: Record<string, { zh: string; en: string }>;
+}
+
+export interface UpdateOut {
+  sid: string;
+  from_ver: number;
+  to_ver: number;
+  cells: number;
+  added: number;
+  deleted: number;
+  conflicts: number;
+  theirs: string[][];
+  mine: string[][];
+  propagated: { sid: string; owner: string; name: string; recomputed: number; ms: number }[];
+  scenario: Scenario;
+}
+
+export interface StageStatus {
+  table: string;
+  stage: string;
+  exists: boolean;
+  rows: number;
+  batches: number;
+  last_batch: string | null;
+  columns: Record<string, string>;
+}
+
+export interface RetentionRow {
+  table: string;
+  mode: "replace" | "upsert";
+  keep_versions: number;
+  keep_days: number;
+  updated_at?: string | null;
+}
+
+export interface HistoryReport {
+  table: string;
+  hist: string;
+  bytes: number;
+  versions: { ver: number; rows: number }[];
+  rows: number;
+}
+
+export interface RefreshOverview {
+  loaded: boolean;
+  load_id: number | null;
+  preset: string | null;
+  master_ver: number;
+  versions: MasterVersion[];
+  stage: StageStatus[];
+  retention: RetentionRow[];
+  scenario_limit: number;
+  history: HistoryReport[];
+  scenarios: { sid: string; name: string; owner: string; parent: string; status: string; base_ver: number; stale: boolean; behind: ScenarioBehind | null; pinned_cells: number }[];
+  presets: string[];
+  datasets: string[];
+  dataset_labels: Record<string, string>;
+  labels: Record<string, { zh: string; en: string }>;
+}
+
+export interface RefreshPreview {
+  tables: Record<string, { cells: number; added: number; deleted: number; staged: number; sample: { kind: "cell" | "added" | "deleted"; key: string; col: string; old: unknown; new: unknown }[] }>;
+  work: string[];
+  warnings: string[];
+  next_ver: number;
+  cells: number;
+  added: number;
+  deleted: number;
+  scenarios_to_pin: string[];
+}
+
+export interface RefreshApplyOut {
+  ver: number;
+  cells: number;
+  added: number;
+  deleted: number;
+  tables: Record<string, { cells: number; added: number; deleted: number; staged: number; history_rows: number | null }>;
+  pinned: { sid: string; cells: number; hidden: number; kept: number }[];
+  history: Record<string, number>;
+  snapshots: Record<string, number>;
+  purged: Record<string, number>;
+  plan: Recompute;
+  warnings: string[];
+  ms: number;
+  overview: RefreshOverview;
+}
+
+export interface RefreshChangesOut {
+  changes: (UpdateChange & { id: number; ver: number })[];
+  total: number;
+  ver: number;
+  version: MasterVersion | null;
 }

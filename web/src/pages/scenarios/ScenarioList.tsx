@@ -10,7 +10,9 @@ import { DiffOutlined, PlusOutlined, ReloadOutlined, SearchOutlined } from "@ant
 import type { Scenario } from "../../api";
 import { fmtTime, scenarioLabel, useScenario } from "../../app/scenario";
 import { EmptyState, ListView, PageHeader, StatusBadge, fmt } from "../../components";
+import { useAuth } from "../../app/auth";
 import NewScenarioModal from "./NewScenarioModal";
+import UpdateModal from "./UpdateModal";
 
 export default function ScenarioList() {
   const { t } = useTranslation("pages");
@@ -20,6 +22,8 @@ export default function ScenarioList() {
   const [q, setQ] = useState("");
   const [newOpen, setNewOpen] = useState(params.get("new") === "1");
   const [refreshing, setRefreshing] = useState(false);
+  const { user } = useAuth();
+  const [updSid, setUpdSid] = useState<string | null>(null);     // §73 update modal
 
   // A deep link with ?new=1 opens the modal once, then drops the flag.
   useEffect(() => {
@@ -103,10 +107,12 @@ export default function ScenarioList() {
           <ListView<Scenario>
             rowKey="sid"
             dataSource={rows}
+            expandable={{ childrenColumnName: "__no_tree__" }}   // Scenario.children is a sid list, not child rows
             columns={[
               {
                 title: t("scenarios.cols.name"),
                 dataIndex: "name",
+                width: 280,
                 render: (_: unknown, s) => (
                   <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
                     <Link to={`/scenarios/${encodeURIComponent(s.sid)}`}>{scenarioLabel(s)}</Link>
@@ -141,6 +147,29 @@ export default function ScenarioList() {
                 render: (v: number, s) => (s.parent === null ? dash : fmt(v ?? 0)),
               },
               {
+                title: t("scenarios.version"),
+                key: "version",
+                width: 210,
+                render: (_: unknown, s) =>
+                  s.parent === null ? (
+                    <Tag bordered={false} style={{ marginInlineEnd: 0 }}>
+                      v{s.master_ver ?? s.base_ver ?? 0}
+                    </Tag>
+                  ) : (
+                    <span style={{ display: "inline-flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
+                      <Tag bordered={false} style={{ marginInlineEnd: 0 }}>
+                        v{s.base_ver ?? 0}
+                      </Tag>
+                      {s.stale && s.behind ? (
+                        <Tag color={s.behind.conflicts ? "red" : "orange"} bordered={false} style={{ marginInlineEnd: 0 }}>
+                          {t("scenarios.stale", { count: s.behind.versions, cells: fmt(s.behind.cells) })}
+                          {s.behind.conflicts ? ` · ${t("scenarios.conflicts", { count: s.behind.conflicts })}` : ""}
+                        </Tag>
+                      ) : null}
+                    </span>
+                  ),
+              },
+              {
                 title: t("scenarios.cols.updated"),
                 dataIndex: "updated_at",
                 width: 150,
@@ -149,9 +178,9 @@ export default function ScenarioList() {
               {
                 title: t("scenarios.cols.actions"),
                 key: "actions",
-                width: 200,
+                width: 260,
                 render: (_: unknown, s) => (
-                  <span style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
+                  <span style={{ display: "inline-flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
                     {s.sid === sid ? (
                       <Tag color="blue" bordered={false} style={{ marginInlineEnd: 0 }}>
                         {t("scenarios.current")}
@@ -164,6 +193,11 @@ export default function ScenarioList() {
                     {s.parent !== null ? (
                       <Link to={`/scenarios/compare?a=${encodeURIComponent(s.sid)}&b=${encodeURIComponent(s.parent)}`}>{t("compare.action")}</Link>
                     ) : null}
+                    {s.stale && (user?.role === "admin" || s.owner === user?.username) ? (
+                      <Button size="small" type="primary" ghost onClick={() => setUpdSid(s.sid)}>
+                        {t("scenarios.update")}
+                      </Button>
+                    ) : null}
                   </span>
                 ),
               },
@@ -173,6 +207,7 @@ export default function ScenarioList() {
       </div>
 
       <NewScenarioModal open={newOpen} onClose={() => setNewOpen(false)} />
+      {updSid ? <UpdateModal sid={updSid} open onClose={() => setUpdSid(null)} /> : null}
     </div>
   );
 }

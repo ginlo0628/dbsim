@@ -31,7 +31,8 @@ DB_PATH = dbconn.url()        # informational; the real target is dbconn.DATABAS
 
 STATUSES = ("active", "committed", "discarded", "archived")
 EVENT_KINDS = ("branch", "change", "demand", "patch", "commit", "discard",
-               "demand_convert", "demand_publish", "casd_publish")
+               "demand_convert", "demand_publish", "casd_publish",
+               "refresh", "update")           # §73: master refresh (s0) / scenario update
 # the kinds that show up as rows of a scenario's change log / the admin change query
 CHANGE_KINDS = ("change", "demand", "demand_convert", "demand_publish", "casd_publish")
 _CHANGE_KINDS_SQL = "(" + ", ".join(f"'{k}'" for k in CHANGE_KINDS) + ")"
@@ -40,7 +41,7 @@ CHANGE_COLUMNS = ("id", "ts", "user", "sid", "scenario", "scenario_status", "kin
                   "table", "key", "col", "before", "after", "recomputed", "load_id")
 SCENARIO_COLUMNS = ("id", "load_id", "preset", "sid", "name", "owner", "parent", "description",
                     "status", "created_at", "updated_at", "committed_at", "discarded_at",
-                    "changes", "created_by")
+                    "changes", "created_by", "base_ver")
 MAX_LIMIT = 1000
 CSV_MAX_ROWS = 50_000
 
@@ -97,6 +98,8 @@ SCHEMA = [
   `key` VARCHAR(191) PRIMARY KEY,
   value TEXT NULL
 ) ENGINE=InnoDB""",
+    # §73: the master-data version a scenario reads (0 = the load itself)
+    "ALTER TABLE scenarios ADD COLUMN IF NOT EXISTS base_ver INT NOT NULL DEFAULT 0",
 ]
 TABLES = ("audit", "events", "scenarios", "loads", "settings")
 
@@ -200,7 +203,7 @@ def _load_exists(c, load_id):
 # ---------------------------------------------------------------- scenarios
 
 _SC_FIELDS = ("name", "owner", "parent", "description", "status", "created_at", "updated_at",
-              "committed_at", "discarded_at", "changes", "created_by")
+              "committed_at", "discarded_at", "changes", "created_by", "base_ver")
 
 
 def upsert_scenario(load_id, sid, **fields):
@@ -216,7 +219,7 @@ def upsert_scenario(load_id, sid, **fields):
             vals = {"name": "", "owner": "", "parent": None, "description": "",
                     "status": "active", "created_at": ts, "updated_at": ts,
                     "committed_at": None, "discarded_at": None, "changes": 0,
-                    "created_by": ""}
+                    "created_by": "", "base_ver": 0}
             vals.update({k: v for k, v in fields.items() if v is not None or k in
                          ("parent", "committed_at", "discarded_at")})
             cols = ["load_id", "sid"] + list(vals)
@@ -473,7 +476,7 @@ def query_scenarios(load_id=None, all_loads=False, status="all"):
         return [dict(r) for r in _q(c,
             "SELECT s.id, s.load_id, l.preset, s.sid, s.name, s.owner, s.parent, s.description, "
             "s.status, s.created_at, s.updated_at, s.committed_at, s.discarded_at, s.changes, "
-            f"s.created_by FROM scenarios s JOIN loads l ON l.id = s.load_id{where} "
+            f"s.created_by, s.base_ver FROM scenarios s JOIN loads l ON l.id = s.load_id{where} "
             "ORDER BY s.load_id DESC, s.id", params)]
 
 

@@ -113,6 +113,14 @@ class Scenario:
         self.depoch = 0            # §63: bumped when this scenario's decision rows change
         self._added_ids = {}       # table -> {id: idx}
         self._rows_cache = {}
+        # §73: the master-data version this scenario reads. A refresh pins
+        # the old values into the overlay (pin_cells marks them as pins, not
+        # edits), hides the rows it added (pin_hidden, also in `deleted`) and
+        # keeps the rows it deleted (pin_kept), until the owner updates.
+        self.base_ver = 0
+        self.pin_cells = set()     # {(table, col, idx)}
+        self.pin_hidden = {}       # table -> {idx}
+        self.pin_kept = {}         # table -> {idx}
         if parent is not None:
             parent.children.append(self)
 
@@ -239,6 +247,7 @@ class Scenario:
         if col not in t.cols:
             raise KeyError(f"{table} has no column {col!r}")
         self.overlay.setdefault((table, col), {})[idx] = val
+        self.pin_cells.discard((table, col, idx))   # §73: an edit is mine, not a pin
         if table in LIGHT_TABLES or (table, col) in GROUP_COLS:
             self._bump_forecast()
         elif col in KEY_COLS:
@@ -255,6 +264,7 @@ class Scenario:
         del d[idx]
         if not d:
             del self.overlay[key]
+        self.pin_cells.discard((table, col, idx))
         if table in LIGHT_TABLES or (table, col) in GROUP_COLS:
             self._bump_forecast()
         elif col in KEY_COLS:
@@ -302,6 +312,7 @@ class Scenario:
         for sc in reversed(self.chain()):          # root -> self
             extra.extend(sc.added.get(table, ()))
             dead |= sc.deleted.get(table, set())
+            dead -= sc.pin_kept.get(table, set())  # §73: a stale branch still sees rows the base dropped
         out = [i for i in range(t.n) if i not in dead]
         out.extend(i for i in sorted(extra) if i not in dead)
         self._rows_cache[table] = (ce, out)
@@ -342,6 +353,10 @@ class Scenario:
         for key, d in self.overlay.items():
             if key[0] in DECISION_TABLES:
                 continue                       # §63: decisions are never committed
+            if self.pin_cells:                     # §73: pins are the old base, never an edit
+                d = {i: v for i, v in d.items() if (key[0], key[1], i) not in self.pin_cells}
+                if not d:
+                    continue
             cells += len(d)
             p.overlay.setdefault(key, {}).update(d)
         nrows = 0
@@ -357,9 +372,13 @@ class Scenario:
         for table, s in self.deleted.items():
             if table in DECISION_TABLES:
                 continue
+            s = s - self.pin_hidden.get(table, set())
+            if not s:
+                continue
             p.deleted.setdefault(table, set()).update(s)
             nrows += len(s)
         self.overlay, self.added, self.deleted, self._added_ids = {}, {}, {}, {}
+        self.pin_cells, self.pin_hidden, self.pin_kept = set(), {}, {}
         self._rows_cache.clear()
         p._bump()
         p._bump_forecast()
@@ -369,12 +388,90 @@ class Scenario:
         if self.parent is not None and self in self.parent.children:
             self.parent.children.remove(self)
         self.overlay, self.added, self.deleted, self._added_ids = {}, {}, {}, {}
+        self.pin_cells, self.pin_hidden, self.pin_kept = set(), {}, {}
         self._rows_cache.clear()
+
+    # ---------- §73 master-data pins ----------
+
+    def apply_pins(self, pins):
+        """Pin this scenario to the base version it reads: ``pins`` is
+        master.pins_between(...) -- old values go into the overlay where the
+        scenario has no edit of its own, rows the base added since are hidden,
+        rows it deleted are kept. The scenario's visible data does not change,
+        so nothing is replanned here. Returns (cells, hidden, kept) counts."""
+        n_c = n_h = n_k = 0
+        for (table, idx, col), (old, _new) in pins.get("cells", {}).items():
+            if table not in self.store.tables or col not in self.store.tables[table].cols:
+                continue
+            d = self.overlay.setdefault((table, col), {})
+            if idx in d:
+                continue                           # my own edit wins (a conflict until I update)
+            d[idx] = old
+            self.pin_cells.add((table, col, idx))
+            n_c += 1
+        for table, idxs in pins.get("hidden", {}).items():
+            if table not in self.store.tables:
+                continue
+            for idx in idxs:
+                self.deleted.setdefault(table, set()).add(idx)
+                self.pin_hidden.setdefault(table, set()).add(idx)
+                n_h += 1
+        for table, idxs in pins.get("kept", {}).items():
+            if table not in self.store.tables:
+                continue
+            for idx in idxs:
+                if idx in self.deleted.get(table, ()):
+                    continue                       # I deleted it myself: stays deleted
+                self.pin_kept.setdefault(table, set()).add(idx)
+                n_k += 1
+        self._rows_cache.clear()
+        for ch in self.children:
+            ch._invalidate_down()
+        return n_c, n_h, n_k
+
+    def drop_pins(self, theirs=()):
+        """Update to the current base: every pin goes (the base shows
+        through), hidden rows reappear, kept rows are gone again, and the
+        cells in ``theirs`` (my edits the owner resolved as 'theirs') are
+        unset too. Bumps both epochs. Returns the (table, idx) rows touched."""
+        rows = set()
+        for (table, col, idx) in list(self.pin_cells):
+            d = self.overlay.get((table, col))
+            if d is not None:
+                d.pop(idx, None)
+                if not d:
+                    del self.overlay[(table, col)]
+            rows.add((table, idx))
+        self.pin_cells = set()
+        for (table, col, idx) in theirs:
+            d = self.overlay.get((table, col))
+            if d is not None and idx in d:
+                del d[idx]
+                if not d:
+                    del self.overlay[(table, col)]
+                rows.add((table, idx))
+        for table, idxs in self.pin_hidden.items():
+            dead = self.deleted.get(table)
+            for idx in idxs:
+                if dead is not None:
+                    dead.discard(idx)
+                rows.add((table, idx))
+            if dead is not None and not dead:
+                del self.deleted[table]
+        self.pin_hidden = {}
+        for table, idxs in self.pin_kept.items():
+            for idx in idxs:
+                rows.add((table, idx))
+        self.pin_kept = {}
+        self._bump()
+        self._bump_forecast()
+        return rows
 
     # ---------- stats ----------
 
     def delta_cells(self):
-        return sum(len(d) for key, d in self.overlay.items() if key[0] not in DECISION_TABLES)
+        n = sum(len(d) for key, d in self.overlay.items() if key[0] not in DECISION_TABLES)
+        return n - len(self.pin_cells)
 
     def mem_bytes(self):
         total = sys.getsizeof(self.overlay)
@@ -491,6 +588,8 @@ class Scenario:
             "delta_cells": self.delta_cells(),
             "mem_kb": round(self.mem_bytes() / 1024, 2),
             "children": [c.sid for c in self.children],
+            "base_ver": self.base_ver,
+            "pinned_cells": len(self.pin_cells),
         }
 
     def __repr__(self):

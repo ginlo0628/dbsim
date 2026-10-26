@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Alert, App as AntApp, Button, Form, Input, List, Modal, Popconfirm, Spin, Tabs, Tooltip } from "antd";
+import { Alert, App as AntApp, Button, Form, Input, List, Modal, Popconfirm, Spin, Tabs, Tag, Tooltip } from "antd";
 import {
   api,
   ApiError,
@@ -22,6 +22,7 @@ import { BASE_SID, fmtTime, scenarioLabel, useScenario } from "../../app/scenari
 import { Card, EmptyState, KpiTile, Lamp, ListView, PageHeader, StatusBadge, fmt } from "../../components";
 import i18n from "../../i18n";
 import NewScenarioModal from "./NewScenarioModal";
+import UpdateModal from "./UpdateModal";
 
 function fmtVal(v: unknown): string {
   if (v === null || v === undefined || v === "") return i18n.t("pages:record.changes.emptyValue");
@@ -286,6 +287,7 @@ export default function ScenarioRecord() {
   const [tab, setTab] = useState("summary");
   const [branchOpen, setBranchOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
+  const [updateOpen, setUpdateOpen] = useState(false);          // §73
   const [committing, setCommitting] = useState(false);
   const [discarding, setDiscarding] = useState(false);
 
@@ -423,6 +425,14 @@ export default function ScenarioRecord() {
       </Button>
       {!isBaseRec ? (
         <>
+          {rec.stale
+            ? guarded(
+                t("record.actions.update"),
+                <Button type="primary" ghost onClick={() => setUpdateOpen(true)}>
+                  {t("record.actions.update")}
+                </Button>,
+              )
+            : null}
           {guarded(
             t("record.actions.commit"),
             <Popconfirm
@@ -473,6 +483,22 @@ export default function ScenarioRecord() {
         actions={actions}
         highlights={[
           { label: t("record.hl.status"), value: statusBadge },
+          {
+            label: t("record.hl.version"),
+            value: (
+              <span style={{ display: "inline-flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
+                <Tag bordered={false} style={{ marginInlineEnd: 0 }}>
+                  v{isBaseRec ? rec.master_ver ?? rec.base_ver ?? 0 : rec.base_ver ?? 0}
+                </Tag>
+                {rec.stale && rec.behind ? (
+                  <Tag color={rec.behind.conflicts ? "red" : "orange"} bordered={false} style={{ marginInlineEnd: 0 }}>
+                    {t("scenarios.stale", { count: rec.behind.versions, cells: fmt(rec.behind.cells) })}
+                    {rec.behind.conflicts ? ` · ${t("scenarios.conflicts", { count: rec.behind.conflicts })}` : ""}
+                  </Tag>
+                ) : null}
+              </span>
+            ),
+          },
           {
             label: t("record.hl.parent"),
             value: rec.parent ? <Link to={`/scenarios/${encodeURIComponent(rec.parent)}`}>{parentLabel}</Link> : dash,
@@ -575,6 +601,7 @@ export default function ScenarioRecord() {
       </div>
 
       <NewScenarioModal open={branchOpen} onClose={() => setBranchOpen(false)} parent={rec.sid} />
+      <UpdateModal sid={rec.sid} open={updateOpen} onClose={() => setUpdateOpen(false)} onDone={reload} />
       {!isBaseRec ? (
         <EditModal
           rec={rec}

@@ -11,6 +11,7 @@ import math
 import os
 import random
 import re
+import threading
 import zlib
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -26,6 +27,7 @@ import dbfs
 import dbplan
 import dbstore
 import i18n
+import master
 import persist
 from i18n import label as bilabel, msg
 from core.graph import Graph
@@ -88,7 +90,9 @@ app = FastAPI(title="DeltaSim")
 # current generation's scenarios rows; the change log and audit are read from
 # the DB. While a restore replays the event log nothing is written back.
 SCEN_META = {}       # sid -> {description,status,created_at,updated_at,changes,created_by}
-_REPLAY = {"on": False}
+_REPLAY = {"on": False, "refreshed": False}
+_REFRESH_LOCK = threading.RLock()     # §73: one master refresh / scenario update at a time
+_PINS_CACHE = {}                      # §73: (load_id, v_from, v_to) -> master.pins_between(...)
 
 
 def _now():
@@ -128,7 +132,8 @@ def _register_scenario_row(sc, meta):
                             parent=sc.parent.sid if sc.parent is not None else None,
                             description=meta["description"], status=meta["status"],
                             created_at=meta["created_at"], updated_at=meta["updated_at"],
-                            changes=meta["changes"], created_by=meta["created_by"])
+                            changes=meta["changes"], created_by=meta["created_by"],
+                            base_ver=getattr(sc, "base_ver", 0))
 
 
 def _touch(sid):
@@ -222,6 +227,58 @@ def _log_change(sid, user, table, key, col, before, after, recomputed, kind="cha
         persist.bump_changes(ST.load_id, sid, 1, ts)
 
 
+def _import_store(preset):
+    """A fresh Store with the data set / preset imported and the control rows
+    seeded: the import half of State.load, shared (§73) with the staging
+    loader, which stages a data set without replacing the live base."""
+    from data.registry import seed_control
+
+    store = Store()
+    create_tables(store)
+    if preset in DATASETS:
+        # a real data set: control rows are seeded from the values the data
+        # uses, then the data set's OWN saved control file (section 69.2:
+        # data/control.<name>.json) is overlaid; data/control.json belongs
+        # to the synthetic presets (its ProductGroup list would drop the
+        # real groups). A TM32 x BOP folder (section 69.3) reads SiteMap and
+        # BopPolicy from that file before import, because they decide where
+        # the nodes land and how far the segments split.
+        path = DATASETS[preset]["path"]
+        cfile = control_file_for(preset)
+        saved = _saved_control_tables(cfile)
+        site_map = {r["id"]: r.get("site") for r in saved.get("SiteMap", []) if r.get("site")}
+        policy = {r["id"]: r for r in saved.get("BopPolicy", []) if r.get("id")}
+        if import_tm32.is_tm32_folder(path):
+            gen = import_tm32.load_folder(store, path, site_map=site_map, policy=policy)
+        elif import_plain.is_plain_folder(path):
+            # section 70.1: schema-named sheets (hand-made scenario worlds)
+            gen = import_plain.load_folder(store, path)
+        else:
+            gen = import_xlsx.load_folder(store, path, demand_rule=dataset_demand_rule(preset))
+        # section 69.8: TM32 x BOP folders registered with the data set are
+        # merged on top (same part keeps its site, known edges are not
+        # added twice), then the mapping tables fill stage / EndPart
+        gen["tm32"] = []
+        for folder in tm32_folders(preset):
+            try:
+                sub = import_tm32.load_folder(store, folder, site_map=site_map, policy=policy)
+            except FileNotFoundError as e:
+                _log.warning("tm32 folder %s skipped: %s", folder, e)
+                continue
+            gen["tm32"].append({k: sub[k] for k in ("folder", "parts", "boms", "parts_updated",
+                                                    "end_parts", "bop_rules", "rules_missing", "import")})
+        gen["enriched"] = merge_tm32.enrich(store)
+        seed_control(store)
+        gen["control_restored"] = apply_saved_control(store, cfile)
+        gen["today_expected"] = dataset_today(preset) or gen.get("data_date")
+        gen["today_engine"] = TODAY
+    else:
+        gen = generate(store, preset=preset)
+        seed_control(store)                 # defaults reproduce prior behaviour
+        gen["control_restored"] = apply_saved_control(store)
+    return store, gen
+
+
 class State:
     def __init__(self):
         self.store = None
@@ -233,6 +290,7 @@ class State:
         self.full_ms = 0.0
         self.counts = {}
         self.load_id = None          # the persist.loads generation we are in
+        self.master_ver = 0          # §73: the master-data version the base reads
 
     @property
     def loaded(self):
@@ -240,51 +298,7 @@ class State:
 
     def load(self, preset):
         t0 = perf_counter()
-        from data.registry import seed_control
-
-        self.store = Store()
-        create_tables(self.store)
-        if preset in DATASETS:
-            # a real data set: control rows are seeded from the values the data
-            # uses, then the data set's OWN saved control file (section 69.2:
-            # data/control.<name>.json) is overlaid; data/control.json belongs
-            # to the synthetic presets (its ProductGroup list would drop the
-            # real groups). A TM32 x BOP folder (section 69.3) reads SiteMap and
-            # BopPolicy from that file before import, because they decide where
-            # the nodes land and how far the segments split.
-            path = DATASETS[preset]["path"]
-            cfile = control_file_for(preset)
-            saved = _saved_control_tables(cfile)
-            site_map = {r["id"]: r.get("site") for r in saved.get("SiteMap", []) if r.get("site")}
-            policy = {r["id"]: r for r in saved.get("BopPolicy", []) if r.get("id")}
-            if import_tm32.is_tm32_folder(path):
-                gen = import_tm32.load_folder(self.store, path, site_map=site_map, policy=policy)
-            elif import_plain.is_plain_folder(path):
-                # section 70.1: schema-named sheets (hand-made scenario worlds)
-                gen = import_plain.load_folder(self.store, path)
-            else:
-                gen = import_xlsx.load_folder(self.store, path, demand_rule=dataset_demand_rule(preset))
-            # section 69.8: TM32 x BOP folders registered with the data set are
-            # merged on top (same part keeps its site, known edges are not
-            # added twice), then the mapping tables fill stage / EndPart
-            gen["tm32"] = []
-            for folder in tm32_folders(preset):
-                try:
-                    sub = import_tm32.load_folder(self.store, folder, site_map=site_map, policy=policy)
-                except FileNotFoundError as e:
-                    _log.warning("tm32 folder %s skipped: %s", folder, e)
-                    continue
-                gen["tm32"].append({k: sub[k] for k in ("folder", "parts", "boms", "parts_updated",
-                                                        "end_parts", "bop_rules", "rules_missing", "import")})
-            gen["enriched"] = merge_tm32.enrich(self.store)
-            seed_control(self.store)
-            gen["control_restored"] = apply_saved_control(self.store, cfile)
-            gen["today_expected"] = dataset_today(preset) or gen.get("data_date")
-            gen["today_engine"] = TODAY
-        else:
-            gen = generate(self.store, preset=preset)
-            seed_control(self.store)                 # defaults reproduce prior behaviour
-            gen["control_restored"] = apply_saved_control(self.store)
+        self.store, gen = _import_store(preset)
         self.base = Scenario(self.store, name="Enterprise Data")
         self.scenarios = {self.base.sid: self.base}
         _reset_scenario_meta(self.base)
@@ -352,6 +366,11 @@ def scen_info(sc):
         info[k] = m[k]
     ip = ST.planners.get(sc.sid)
     info["last_recompute"] = ip.last if ip else None
+    # §73: which master version the scenario reads, and how far behind it is
+    info["base_ver"] = _effective_ver(sc)
+    info["master_ver"] = ST.master_ver
+    info["stale"] = _is_stale(sc)
+    info["behind"] = _behind(sc)
     return info
 
 
@@ -671,6 +690,8 @@ def state():
         "scenarios": scens,
         "base_mem_mb": round(ST.store.mem_bytes() / 1048576, 2) if ST.loaded else 0.0,
         "tables": list(SCHEMA),
+        "master_ver": ST.master_ver,                      # §73
+        "scenario_limit": master.scenario_limit(),
     }
 
 
@@ -754,6 +775,8 @@ def _replay_event(ev, meta, skip):
             raise KeyError(f"parent {p.get('parent')} missing")
         child = parent.branch(p.get("name") or sid, owner=p.get("owner") or "", sid=sid)
         ST.scenarios[sid] = child
+        mrow = meta.get(sid) or {}
+        child.base_ver = int(p["base_ver"]) if p.get("base_ver") is not None else int(mrow.get("base_ver") or 0)
         pp = ST.planners.get(parent.sid)
         if pp is not None and pp.res is not None:
             ST.planners[sid] = clone_planner(pp, child)
@@ -782,6 +805,17 @@ def _replay_event(ev, meta, skip):
         _write_forecast_rows(sc, ST.planner(sid), p.get("rows") or [], p.get("deleted") or [])
         if kind == "demand_publish":
             _mark_published(sc, p.get("allocation_ids") or [], p.get("demand_ids") or [])
+    elif kind == "refresh":
+        _refresh_enforce(int(p.get("ver") or 0))
+        _REPLAY["refreshed"] = True
+    elif kind == "update":
+        sc = ST.sc(sid)
+        for item in p.get("theirs") or []:
+            t, key, col = item[0], item[1], item[2]
+            idx = sc.idx_of(t, key) if sc.has_table(t) else None
+            if idx is not None:
+                sc.unset(t, idx, col)
+        sc.base_ver = int(p.get("to_ver") or ST.master_ver)
     else:
         return None
     return "event"
@@ -807,6 +841,7 @@ def _replay(load_id):
     skip = {sid for sid, m in meta.items() if m.get("status") == "discarded"}
     n_sc = n_ev = n_fail = 0
     _REPLAY["on"] = True
+    _REPLAY["refreshed"] = False
     try:
         with global_.suspended():
             for ev in events:
@@ -822,6 +857,23 @@ def _replay(load_id):
                 if kind == "scenario":
                     n_sc += 1
                 n_ev += 1                           # a branch counts as an event too
+        # §73: a scenario still behind the master version gets its pins back
+        # (after its own edits, which win); once a refresh was replayed the
+        # clones taken before it are stale, so every plan but the base's is
+        # rebuilt from scratch on first use
+        if _REPLAY.get("refreshed"):
+            keep = ST.planners.get(ST.base.sid)
+            ST.planners = {ST.base.sid: keep} if keep is not None else {}
+        for sc in list(ST.base.children):
+            if sc.base_ver >= ST.master_ver:
+                continue
+            try:
+                sc.apply_pins(_pins_for(sc.base_ver))
+            except Exception as e:                  # noqa: BLE001
+                n_fail += 1
+                _log.warning("replay could not pin %s to v%s: %s", sc.sid, sc.base_ver, e)
+            for target in [sc] + sc.descendants():
+                ST.planners.pop(target.sid, None)
         # one settle per restored scenario, after its last event
         for sid, ip in list(ST.planners.items()):
             if ip.res is None:
@@ -893,6 +945,7 @@ def seed_scenarios(preset, by="system", owner="admin"):
     base = ST.base
     for name, desc, changes in scenario_seeds.SEEDS.get(preset) or []:
         child = base.branch(name, owner=owner)
+        child.base_ver = ST.master_ver
         ST.scenarios[child.sid] = child
         pp = ST.planners.get(base.sid)
         if pp is not None and pp.res is not None:
@@ -900,7 +953,7 @@ def seed_scenarios(preset, by="system", owner="admin"):
         SCEN_META[child.sid] = _meta_new(created_by=by, description=desc)
         _register_scenario_row(child, SCEN_META[child.sid])
         _event(child.sid, by, "branch", {"name": child.name, "owner": owner, "parent": base.sid,
-                                         "description": desc, "seed": True})
+                                         "description": desc, "seed": True, "base_ver": child.base_ver})
         sc, ip = ST.sc(child.sid), ST.planner(child.sid)
         n = 0
         try:
@@ -933,6 +986,15 @@ def load_dataset(preset, restore=None, by=""):
         gen = ST.load(preset)
     if do_restore:
         ST.load_id = last["id"]
+        ST.master_ver = master.current_ver(ST.load_id)        # §73
+        ST.base.base_ver = ST.master_ver
+        _PINS_CACHE.clear()
+        try:
+            if master.version_row(ST.load_id, 0) is None:      # generation opened before §73
+                master.record_version(ST.load_id, 0, "system", f"load {preset}",
+                                      tables={t: {"rows": n} for t, n in ST.counts.items()})
+        except Exception as e:                      # noqa: BLE001
+            _log.warning("master version 0 back-fill skipped: %s", e)
         if not gen.get("from_db"):
             gen["snapshot"] = dbstore.save_store(ST.load_id, ST.store, gen, preset)
         row = persist.get_scenario(ST.load_id, ST.base.sid)
@@ -946,10 +1008,18 @@ def load_dataset(preset, restore=None, by=""):
         if last is not None:
             persist.archive_load(last["id"])
         ST.load_id = persist.new_load(preset, by)
+        ST.master_ver = 0                                      # §73: version 0 = the load
+        ST.base.base_ver = 0
+        _PINS_CACHE.clear()
         # DB edition: the generation's base data becomes tables in MariaDB;
         # older generations keep their events and scenarios, not their tables
         gen["snapshot"] = dbstore.save_store(ST.load_id, ST.store, gen, preset)
         dbstore.drop_others(ST.load_id)
+        try:
+            master.record_version(ST.load_id, 0, by, f"load {preset}",
+                                  tables={t: {"rows": n} for t, n in ST.counts.items()})
+        except Exception as e:                      # noqa: BLE001
+            _log.warning("master version 0 of the load skipped: %s", e)
         _register_scenario_row(ST.base, SCEN_META[ST.base.sid])
         restored = None
         ip = ST.planner(ST.base.sid)
@@ -1022,7 +1092,9 @@ def new_scenario(body: ScenIn, request: Request):
     u = user_of(request)
     owner = body.owner if (body.owner and is_admin(u)) else u["username"]
     parent = ST.sc(body.parent)
+    _check_scenario_quota(owner)                                   # §73
     child = parent.branch(body.name or msg("scenario.default_name"), owner=owner)
+    child.base_ver = ST.master_ver if parent is ST.base else parent.base_ver
     ST.scenarios[child.sid] = child
     pp = ST.planners.get(parent.sid)
     if pp is not None and pp.res is not None:
@@ -1032,7 +1104,7 @@ def new_scenario(body: ScenIn, request: Request):
     _register_scenario_row(child, SCEN_META[child.sid])
     _event(child.sid, u["username"], "branch",
            {"name": child.name, "owner": owner, "parent": parent.sid,
-            "description": body.description or ""})
+            "description": body.description or "", "base_ver": child.base_ver})
     _audit(u["username"], "branch", msg("audit.branch", _lang="en", sid=child.sid, name=child.name,
                                         parent=parent.sid), sid=child.sid)
     return scen_info(child)
@@ -1136,6 +1208,8 @@ def commit(sid: str, request: Request):
     sc = ST.sc(sid)
     u = require_owner(request, sc)
     parent = sc.parent
+    if _is_stale(sc):                                              # §73
+        raise HTTPException(400, msg("scenario.stale_commit", base_ver=sc.base_ver, master_ver=ST.master_ver))
     try:
         out = _commit_core(sc)
     except Exception as e:                      # noqa: BLE001 - report, never a bare 500
@@ -1155,6 +1229,625 @@ def commit(sid: str, request: Request):
     _audit(u["username"], "commit", msg("audit.commit", _lang="en", sid=sid, name=sc.name, parent=parent.sid,
                                         cells=out["cells"], rows=out["rows"]), sid=sid)
     return out
+
+
+# ------------------------------------------------- §73 master-data refresh
+
+def _input_tables():
+    """{table: cols} the staging area covers: the input schema minus the
+    engine's decision tables (engine output, never enterprise data)."""
+    from core.scenario import DECISION_TABLES
+
+    return {name: list(cols) for name, cols in SCHEMA.items() if name not in DECISION_TABLES}
+
+
+def _pins_for(v_from):
+    """master.pins_between(v_from, current), cached per generation / version pair."""
+    key = (ST.load_id, int(v_from), int(ST.master_ver))
+    hit = _PINS_CACHE.get(key)
+    if hit is None:
+        hit = _PINS_CACHE[key] = master.pins_between(ST.load_id, int(v_from), int(ST.master_ver))
+    return hit
+
+
+def _is_stale(sc):
+    return sc.parent is not None and sc.parent is ST.base and sc.base_ver < ST.master_ver
+
+
+def _effective_ver(sc):
+    """The master version a scenario reads: its own for a child of the base,
+    its ancestor's for a deeper one (it reads through that ancestor)."""
+    if sc.parent is None:
+        return ST.master_ver
+    top = sc
+    while top.parent is not None and top.parent is not ST.base:
+        top = top.parent
+    return top.base_ver
+
+
+def _row_key(sc, table, idx):
+    try:
+        return sc.get(table, idx, "id")
+    except Exception:                               # noqa: BLE001
+        return None
+
+
+def _conflicts(sc, pins):
+    """The cells both sides changed since the scenario's version (my edit on
+    a cell the base changed), plus rows I edited that the base deleted."""
+    out = []
+    for (table, idx, col), (old, new) in pins.get("cells", {}).items():
+        d = sc.overlay.get((table, col))
+        if d is None or idx not in d or (table, col, idx) in sc.pin_cells:
+            continue
+        out.append({"kind": "cell", "table": table, "idx": idx, "key": _row_key(sc, table, idx), "col": col,
+                    "base": old, "mine": d[idx], "theirs": new})
+    for table, idxs in pins.get("kept", {}).items():
+        for idx in idxs:
+            mine = [col for (t, col), d in sc.overlay.items()
+                    if t == table and idx in d and (t, col, idx) not in sc.pin_cells]
+            if mine:
+                out.append({"kind": "row_deleted", "table": table, "idx": idx, "key": _row_key(sc, table, idx),
+                            "col": "", "base": None, "mine": mine, "theirs": None})
+    return out
+
+
+def _behind(sc):
+    if not _is_stale(sc):
+        return None
+    pins = _pins_for(sc.base_ver)
+    return {"versions": ST.master_ver - sc.base_ver, "cells": len(pins["cells"]),
+            "added": sum(len(v) for v in pins["hidden"].values()),
+            "deleted": sum(len(v) for v in pins["kept"].values()),
+            "conflicts": len(_conflicts(sc, pins))}
+
+
+def _check_scenario_quota(owner):
+    """Everyone may hold at most `scenario_limit` live (active / committed)
+    scenarios; the base and discarded ones do not count."""
+    limit = master.scenario_limit()
+    n = 0
+    for sc in ST.scenarios.values():
+        if sc.parent is None or sc.owner != owner:
+            continue
+        m = SCEN_META.get(sc.sid) or {}
+        if m.get("status", "active") in ("active", "committed"):
+            n += 1
+    if n >= limit:
+        raise HTTPException(400, msg("scenario.limit", n=n, limit=limit))
+
+
+def _update_preview(sc, sample=200):
+    pins = _pins_for(sc.base_ver)
+    conflicts = _conflicts(sc, pins)
+    changes = []
+    for (table, idx, col), (old, new) in pins["cells"].items():
+        if len(changes) >= sample:
+            break
+        changes.append({"kind": "cell", "table": table, "key": _row_key(sc, table, idx), "col": col,
+                        "old": old, "new": new})
+    for kind, bag in (("added", pins["hidden"]), ("deleted", pins["kept"])):
+        for table, idxs in bag.items():
+            for idx in idxs:
+                if len(changes) >= sample:
+                    break
+                row = pins["rows"].get((table, idx)) or {}
+                changes.append({"kind": kind, "table": table, "key": row.get("id", _row_key(sc, table, idx)),
+                                "col": "", "old": row if kind == "deleted" else None,
+                                "new": row if kind == "added" else None})
+    total = len(pins["cells"]) + sum(len(v) for v in pins["hidden"].values()) + sum(len(v) for v in pins["kept"].values())
+    vers = [v for v in master.versions(ST.load_id, 200) if sc.base_ver < int(v["ver"]) <= ST.master_ver]
+    labels = {}
+    for tname in sorted({c["table"] for c in changes} | {c["table"] for c in conflicts}):
+        meta = _table_meta(tname)
+        if meta is not None:
+            labels[tname] = {"zh": meta.get("zh") or tname, "en": meta.get("en") or tname}
+    return {"sid": sc.sid, "base_ver": sc.base_ver, "master_ver": ST.master_ver, "stale": _is_stale(sc),
+            "incoming": {"cells": len(pins["cells"]), "added": sum(len(v) for v in pins["hidden"].values()),
+                         "deleted": sum(len(v) for v in pins["kept"].values())},
+            "conflicts": [{k: v for k, v in c.items() if k != "idx"} for c in conflicts],
+            "changes": changes, "changes_total": total, "truncated": total > len(changes),
+            "versions": vers, "labels": labels}
+
+
+def _update_core(sc, resolve=None, default=None):
+    """Bring a stale scenario to the current master version: drop its pins,
+    settle every conflict as the owner chose (mine keeps my edit, theirs
+    takes the base value; a row the base deleted is always gone), then
+    replan what moved -- in the scenario and in everything below it."""
+    from core.scenario import CONTROL_TABLES, LOOKUP_TABLES
+
+    pins = _pins_for(sc.base_ver)
+    conflicts = _conflicts(sc, pins)
+    theirs, mine, unresolved = [], [], []
+    for cf in conflicts:
+        if cf["kind"] == "row_deleted":
+            for col in cf["mine"]:
+                theirs.append((cf["table"], cf["key"], col, cf["idx"]))
+            continue
+        choice = (resolve or {}).get(f"{cf['table']}|{cf['key']}|{cf['col']}") or default
+        if choice == "theirs":
+            theirs.append((cf["table"], cf["key"], cf["col"], cf["idx"]))
+        elif choice == "mine":
+            mine.append((cf["table"], cf["key"], cf["col"], cf["idx"]))
+        else:
+            unresolved.append(cf)
+    if unresolved:
+        raise HTTPException(409, msg("update.unresolved", n=len(unresolved)))
+    ip = ST.planner(sc.sid)
+    affected = {(t, i) for (t, i, _c) in pins["cells"]}
+    affected |= {(t, i) for t, idxs in pins["hidden"].items() for i in idxs}
+    affected |= {(t, i) for t, idxs in pins["kept"].items() for i in idxs}
+    affected |= {(t, i) for (t, _k, _c, i) in theirs}
+    wide = any(t in CONTROL_TABLES or t in LOOKUP_TABLES or t == "Site" for (t, _i) in affected)
+    seeds = set()
+    if not wide:
+        for (t, i) in affected:
+            seeds |= ip._row_nodes(t, i)             # homes before the update
+    from_ver = sc.base_ver
+    sc.drop_pins([(t, c, i) for (t, _k, c, i) in theirs])
+    sc.base_ver = ST.master_ver
+    if not wide:
+        for (t, i) in affected:
+            seeds |= ip._row_nodes(t, i)             # homes after it
+    propagated = []
+    for target in [sc] + sc.descendants():
+        tip = ST.planners.get(target.sid)
+        if tip is None or tip.res is None:
+            continue
+        try:
+            if wide:
+                tip.full()
+            else:
+                tip.invalidate(seeds)
+                tip.recompute()
+        except Exception as e:                      # noqa: BLE001 - fall back to a cold plan
+            _log.warning("update of %s: incremental replan failed (%s), replanning in full", target.sid, e)
+            tip.full()
+        propagated.append({"sid": target.sid, "owner": target.owner, "name": target.name,
+                           "recomputed": tip.last.get("recomputed", 0), "ms": tip.last.get("ms", 0.0)})
+    return {"sid": sc.sid, "from_ver": from_ver, "to_ver": sc.base_ver,
+            "cells": len(pins["cells"]), "added": sum(len(v) for v in pins["hidden"].values()),
+            "deleted": sum(len(v) for v in pins["kept"].values()),
+            "conflicts": len(conflicts),
+            "theirs": [[t, k, c] for (t, k, c, _i) in theirs], "mine": [[t, k, c] for (t, k, c, _i) in mine],
+            "propagated": propagated}
+
+
+@app.get("/api/scenario/{sid}/update")
+def update_preview(sid: str):
+    """What updating this scenario to the current master version would do."""
+    need_loaded()
+    sc = ST.sc(sid)
+    if sc.parent is None or sc.parent is not ST.base:
+        raise HTTPException(400, msg("scenario.not_direct"))
+    return _update_preview(sc)
+
+
+class UpdateIn(BaseModel):
+    resolve: dict = {}          # "table|key|col" -> "mine" | "theirs"
+    default: Optional[str] = None   # applies to every unresolved conflict
+
+
+@app.post("/api/scenario/{sid}/update")
+def update_scenario(sid: str, body: UpdateIn, request: Request):
+    need_loaded()
+    sc = ST.sc(sid)
+    u = require_owner(request, sc)
+    if sc.parent is None or sc.parent is not ST.base:
+        raise HTTPException(400, msg("scenario.not_direct"))
+    if not _is_stale(sc):
+        raise HTTPException(400, msg("scenario.not_stale"))
+    if body.default not in (None, "", "mine", "theirs"):
+        raise HTTPException(400, msg("update.unresolved", n=0))
+    with _REFRESH_LOCK:
+        out = _update_core(sc, body.resolve or {}, body.default or None)
+    ts = _now()
+    m = SCEN_META.setdefault(sid, _meta_new(created_by=sc.owner))
+    m["updated_at"] = ts
+    if _db_on():
+        persist.upsert_scenario(ST.load_id, sid, base_ver=sc.base_ver, updated_at=ts)
+    _event(sid, u["username"], "update", {"from_ver": out["from_ver"], "to_ver": out["to_ver"],
+                                          "cells": out["cells"], "added": out["added"], "deleted": out["deleted"],
+                                          "theirs": out["theirs"], "mine": out["mine"]})
+    _audit(u["username"], "update", msg("audit.update", _lang="en", sid=sid, name=sc.name, from_ver=out["from_ver"],
+                                        to_ver=out["to_ver"], cells=out["cells"], theirs=len(out["theirs"]),
+                                        mine=len(out["mine"])), sid=sid)
+    out["scenario"] = scen_info(sc)
+    return out
+
+
+def _stage_diff(schema, rules, ver):
+    """Compare the staged rows of every non-empty staging table with the
+    base: {table: {cells: [(idx, rid, col, old, new)], added: [row], deleted: [(idx, row)]}}
+    plus the warnings (rows that could not be read) and the tables looked at."""
+    from data.import_plain import _ID_PREFIX
+
+    base, store = ST.base, ST.store
+    status = {x["table"]: x for x in master.stage_status(schema)}
+    work = [t for t in schema if status[t]["exists"] and status[t]["rows"] > 0]
+    diff, warnings = {}, []
+    for t in work:
+        tab = store.tables.get(t)
+        if tab is None or not base.has_table(t):
+            warnings.append(f"{t}: not in the loaded data set")
+            continue
+        kinds = {c: master.column_kind(tab.cols[c]) for c in tab.colnames}
+        rows = {}
+        for n, raw in enumerate(master.read_stage(t, tab.colnames)):
+            row, bad = {}, None
+            for c in tab.colnames:
+                try:
+                    row[c] = master.coerce(kinds[c], raw.get(c), c)
+                except ValueError as e:
+                    bad = str(e)
+                    break
+            if bad:
+                if len(warnings) < 200:
+                    warnings.append(f"{t} row {n + 1}: {bad}")
+                continue
+            rid = row.get("id")
+            if rid in (None, ""):
+                if t == "Part" and row.get("Name") and row.get("Site"):
+                    rid = f"{row['Name']}@{row['Site']}"
+                else:
+                    rid = f"{_ID_PREFIX.get(t) or t[:3].upper()}v{ver}-{n + 1}"
+                row["id"] = rid
+            rows[str(rid)] = row
+        base_idx = {str(base.get(t, i, "id")): i for i in base.rows(t)}
+        cells, added, deleted = [], [], []
+        for rid, row in rows.items():
+            i = base_idx.get(rid)
+            if i is None:
+                added.append(row)
+                continue
+            for c in tab.colnames:
+                if c == "id":
+                    continue
+                old, new = base.get(t, i, c), row.get(c)
+                if not master.same(old, new):
+                    cells.append((i, rid, c, old, new))
+        if (rules.get(t) or {}).get("mode", "replace") == "replace":
+            for rid, i in base_idx.items():
+                if rid not in rows:
+                    deleted.append((i, base.row_dict(t, i)))
+        if cells or added or deleted:
+            diff[t] = {"cells": cells, "added": added, "deleted": deleted, "staged": len(rows)}
+    return diff, warnings, work
+
+
+def _refresh_apply(by, note="", tables=None, keep_stage=False):
+    """§73: make the staged data the new base version. Every scenario that
+    hangs off the base is pinned first (its data must not move), the old
+    content of each touched table goes to history, the Store is changed in
+    place (cells, appended rows, base deletions), the base replans, and the
+    version + its change log + the touched snapshots are written."""
+    from core.scenario import CONTROL_TABLES, LOOKUP_TABLES
+    from core.store import INSERT_BASE
+
+    need_loaded()
+    with _REFRESH_LOCK:
+        t0 = perf_counter()
+        base, store = ST.base, ST.store
+        schema = _input_tables()
+        if tables:
+            schema = {k: v for k, v in schema.items() if k in set(tables)}
+        rules = {r["table"]: r for r in master.retention(_input_tables())}
+        ver = ST.master_ver + 1
+        diff, warnings, work = _stage_diff(schema, rules, ver)
+        if not work:
+            raise HTTPException(400, msg("refresh.nothing"))
+        if not diff:
+            raise HTTPException(400, msg("refresh.no_change"))
+        for t, d in diff.items():
+            tab = store.tables[t]
+            if tab.n + len(d["added"]) >= INSERT_BASE:
+                raise HTTPException(400, msg("refresh.too_many_rows", table=t, n=INSERT_BASE))
+            d["added"] = [(tab.n + k, row) for k, row in enumerate(d["added"])]
+        pins = {"cells": {(t, i, c): (old, new) for t, d in diff.items() for (i, _r, c, old, new) in d["cells"]},
+                "hidden": {t: {i for i, _ in d["added"]} for t, d in diff.items() if d["added"]},
+                "kept": {t: {i for i, _ in d["deleted"]} for t, d in diff.items() if d["deleted"]},
+                "rows": {}}
+        # 1. every scenario on the base keeps reading the version it is on
+        pinned = []
+        for sc in base.children:
+            n = sc.apply_pins(pins)
+            pinned.append({"sid": sc.sid, "cells": n[0], "hidden": n[1], "kept": n[2]})
+        # 2. the content version `master_ver` had goes to history (per retention)
+        hist = {}
+        for t in diff:
+            if int((rules.get(t) or {}).get("keep_versions", master.DEFAULT_KEEP_VERSIONS)) > 0:
+                try:
+                    hist[t] = master.dump_history(ST.load_id, t, ST.master_ver)
+                except Exception as e:              # noqa: BLE001 - history must not block the refresh
+                    _log.warning("history of %s v%s skipped: %s", t, ST.master_ver, e)
+                    warnings.append(f"{t}: history not written ({e})")
+        # 3. the base changes in place
+        ip = ST.planner(base.sid)
+        wide = any(t in CONTROL_TABLES or t in LOOKUP_TABLES or t == "Site" for t in diff)
+        seeds = set()
+        for t, d in diff.items():
+            tab = store.tables[t]
+            for (i, _rid, c, _old, new) in d["cells"]:
+                if not wide:
+                    seeds |= ip._row_nodes(t, i)
+                if i < tab.n:
+                    tab.cols[c][i] = new
+                    od = base.overlay.get((t, c))
+                    if od is not None:
+                        od.pop(i, None)             # a value committed into the base is superseded
+                else:
+                    base.overlay.setdefault((t, c), {})[i] = new
+                if not wide:
+                    seeds |= ip._row_nodes(t, i)
+            for (i, row) in d["added"]:
+                got = tab.append(row)
+                if got != i:
+                    _log.warning("refresh: %s row landed at %s, expected %s", t, got, i)
+                if not wide:
+                    seeds |= ip._row_nodes(t, got)
+            for (i, _row) in d["deleted"]:
+                if not wide:
+                    seeds |= ip._row_nodes(t, i)
+                base.deleted.setdefault(t, set()).add(i)
+        base._bump()
+        base._bump_forecast()
+        # 4. the base replans
+        try:
+            if wide or (ip.graph is not None and len(seeds) > 0.3 * max(1, len(ip.graph.nodes))):
+                ip.full()
+            else:
+                ip.invalidate(seeds)
+                ip.recompute()
+        except Exception as e:                      # noqa: BLE001
+            _log.warning("refresh: incremental replan failed (%s), replanning in full", e)
+            ip.full()
+        plan = dict(ip.last)
+        # 5. the version, its change log, the touched snapshots, the purge
+        items = []
+        for t, d in diff.items():
+            for (i, rid, c, old, new) in d["cells"]:
+                items.append((t, i, rid, c, "cell", old, new))
+            for (i, row) in d["added"]:
+                items.append((t, i, row.get("id"), "", "added", None, row))
+            for (i, row) in d["deleted"]:
+                items.append((t, i, row.get("id"), "", "deleted", row, None))
+        master.record_changes(ST.load_id, ver, items)
+        counts = {t: {"cells": len(d["cells"]), "added": len(d["added"]), "deleted": len(d["deleted"]),
+                      "staged": d["staged"], "history_rows": hist.get(t)} for t, d in diff.items()}
+        n_cells = sum(len(d["cells"]) for d in diff.values())
+        n_added = sum(len(d["added"]) for d in diff.values())
+        n_deleted = sum(len(d["deleted"]) for d in diff.values())
+        snapshots = {}
+        for t in diff:
+            try:
+                snapshots[t] = dbstore.save_table(ST.load_id, store, t)["rows"]
+            except Exception as e:                  # noqa: BLE001
+                _log.warning("snapshot of %s after refresh skipped: %s", t, e)
+                warnings.append(f"{t}: snapshot not rewritten ({e})")
+        ms = round((perf_counter() - t0) * 1000, 1)
+        master.record_version(ST.load_id, ver, by, note, cells=n_cells, added=n_added, deleted=n_deleted,
+                              tables=counts, ms=ms)
+        try:
+            purged = master.purge(ST.load_id, list(_input_tables()))
+        except Exception as e:                      # noqa: BLE001
+            _log.warning("history purge skipped: %s", e)
+            purged = {}
+        ST.master_ver = ver
+        base.base_ver = ver
+        _PINS_CACHE.clear()
+        if not keep_stage:
+            master.clear_stage(work)
+        try:
+            _derived_drop_cache()
+        except Exception:                           # noqa: BLE001
+            pass
+        _event(base.sid, by, "refresh", {"ver": ver, "cells": n_cells, "added": n_added, "deleted": n_deleted,
+                                         "tables": list(diff)})
+        _audit(by, "refresh", msg("audit.refresh", _lang="en", ver=ver, cells=n_cells, added=n_added,
+                                  deleted=n_deleted, tables=", ".join(diff), ms=ms), sid=base.sid)
+        return {"ver": ver, "cells": n_cells, "added": n_added, "deleted": n_deleted, "tables": counts,
+                "pinned": pinned, "history": hist, "snapshots": snapshots, "purged": purged,
+                "plan": plan, "warnings": warnings, "ms": ms,
+                "summary": {**ip.res.summary(), "late_nodes": ip.res.late_nodes()}}
+
+
+def _refresh_enforce(ver):
+    """Replay of a refresh event (§46 restore): the snapshot already holds
+    the refreshed base, so this only re-applies what the snapshot cannot
+    carry -- cells a commit had put into the base's overlay are superseded,
+    rows the version deleted are deleted again, rows it added are appended
+    when (and only when) the snapshot write had failed -- then replans."""
+    base, store = ST.base, ST.store
+    offset = 0
+    while True:
+        rows, total = master.changes(ST.load_id, ver, limit=2000, offset=offset)
+        for ch in rows:
+            t, idx = ch["table"], int(ch["idx"])
+            tab = store.tables.get(t)
+            if tab is None:
+                continue
+            if ch["kind"] == "cell":
+                col = ch["col"]
+                if col not in tab.cols:
+                    continue
+                if idx < tab.n:
+                    tab.cols[col][idx] = ch["new"]
+                    od = base.overlay.get((t, col))
+                    if od is not None:
+                        od.pop(idx, None)
+                else:
+                    base.overlay.setdefault((t, col), {})[idx] = ch["new"]
+            elif ch["kind"] == "added":
+                if idx >= tab.n:
+                    if idx != tab.n:
+                        _log.warning("refresh v%s replay: %s row %s cannot be re-appended (table has %s rows)",
+                                     ver, t, idx, tab.n)
+                        continue
+                    tab.append(ch["new"] or {})
+            elif ch["kind"] == "deleted":
+                base.deleted.setdefault(t, set()).add(idx)
+        offset += len(rows)
+        if not rows or offset >= total:
+            break
+    base._bump()
+    base._bump_forecast()
+    ip = ST.planners.get(base.sid)
+    if ip is not None:
+        ip.full()
+
+
+class RefreshIn(BaseModel):
+    note: str = ""
+    tables: Optional[list] = None
+    keep_stage: bool = False
+
+
+class StageLoadIn(BaseModel):
+    preset: str
+    tables: Optional[list] = None
+    batch: str = ""
+
+
+class StageClearIn(BaseModel):
+    tables: Optional[list] = None
+
+
+class RetentionIn(BaseModel):
+    rows: list = []
+    scenario_limit: Optional[int] = None
+
+
+def _refresh_overview():
+    schema = _input_tables()
+    scens = []
+    if ST.loaded:
+        for sc in ST.scenarios.values():
+            if sc.parent is None:
+                continue
+            scens.append({"sid": sc.sid, "name": sc.name, "owner": sc.owner, "parent": sc.parent.sid,
+                          "status": (SCEN_META.get(sc.sid) or {}).get("status", "active"),
+                          "base_ver": _effective_ver(sc), "stale": _is_stale(sc), "behind": _behind(sc),
+                          "pinned_cells": len(sc.pin_cells)})
+    return {"loaded": ST.loaded, "load_id": ST.load_id, "preset": ST.preset, "master_ver": ST.master_ver,
+            "versions": master.versions(ST.load_id, 50) if ST.load_id is not None else [],
+            "stage": master.stage_status(schema), "retention": master.retention(schema),
+            "scenario_limit": master.scenario_limit(),
+            "history": master.history_report(ST.load_id, list(schema)) if ST.load_id is not None else [],
+            "scenarios": scens, "presets": list(PRESETS), "datasets": list(DATASETS),
+            "dataset_labels": dataset_labels(i18n.lang_of(None)),
+            "labels": {t: {"zh": (_table_meta(t) or {}).get("zh") or t, "en": (_table_meta(t) or {}).get("en") or t}
+                       for t in schema}}
+
+
+@app.get("/api/admin/refresh")
+def admin_refresh_get():
+    return _refresh_overview()
+
+
+@app.get("/api/admin/refresh/preview")
+def admin_refresh_preview(tables: str = ""):
+    """What applying the staged data now would change (nothing is written)."""
+    need_loaded()
+    schema = _input_tables()
+    want = [t for t in tables.split(",") if t] if tables else None
+    if want:
+        schema = {k: v for k, v in schema.items() if k in set(want)}
+    rules = {r["table"]: r for r in master.retention(_input_tables())}
+    with _REFRESH_LOCK:
+        diff, warnings, work = _stage_diff(schema, rules, ST.master_ver + 1)
+    out = {}
+    for t, d in diff.items():
+        out[t] = {"cells": len(d["cells"]), "added": len(d["added"]), "deleted": len(d["deleted"]),
+                  "staged": d["staged"],
+                  "sample": ([{"kind": "cell", "key": r, "col": c, "old": o, "new": n} for (_i, r, c, o, n) in d["cells"][:20]]
+                             + [{"kind": "added", "key": row.get("id"), "col": "", "old": None, "new": row} for row in d["added"][:10]]
+                             + [{"kind": "deleted", "key": row.get("id"), "col": "", "old": row, "new": None} for (_i, row) in d["deleted"][:10]])}
+    return {"tables": out, "work": work, "warnings": warnings, "next_ver": ST.master_ver + 1,
+            "cells": sum(x["cells"] for x in out.values()), "added": sum(x["added"] for x in out.values()),
+            "deleted": sum(x["deleted"] for x in out.values()),
+            "scenarios_to_pin": [sc.sid for sc in ST.base.children]}
+
+
+@app.post("/api/admin/refresh/apply")
+def admin_refresh_apply(body: RefreshIn, request: Request):
+    u = require_admin(request)
+    out = _refresh_apply(u["username"], body.note, body.tables, body.keep_stage)
+    out["overview"] = _refresh_overview()
+    return out
+
+
+@app.get("/api/admin/refresh/changes")
+def admin_refresh_changes(ver: int = 0, table: str = "", kind: str = "", limit: int = 200, offset: int = 0):
+    if ST.load_id is None:
+        return {"changes": [], "total": 0, "ver": ver}
+    rows, total = master.changes(ST.load_id, ver, table=table, kind=kind, limit=limit, offset=offset)
+    return {"changes": rows, "total": total, "ver": ver, "version": master.version_row(ST.load_id, ver)}
+
+
+@app.get("/api/admin/refresh/history/{table}")
+def admin_refresh_history(table: str, ver: int = 0, limit: int = 200, offset: int = 0):
+    if ST.load_id is None:
+        return {"columns": [], "rows": [], "total": 0}
+    cols, rows, total = master.hist_rows(ST.load_id, table, ver, limit=limit, offset=offset)
+    return {"table": table, "ver": ver, "columns": cols, "rows": rows, "total": total}
+
+
+@app.post("/api/admin/refresh/stage/init")
+def admin_refresh_stage_init(request: Request):
+    """Create the staging tables (one per input table) for the outside job."""
+    u = require_admin(request)
+    made = master.ensure_stage(_input_tables())
+    _audit(u["username"], "refresh", f"staging tables ready ({len(made)} created)")
+    return {"created": made, "stage": master.stage_status(_input_tables())}
+
+
+@app.post("/api/admin/refresh/stage/clear")
+def admin_refresh_stage_clear(body: StageClearIn, request: Request):
+    u = require_admin(request)
+    n = master.clear_stage(body.tables)
+    _audit(u["username"], "refresh", f"staging cleared ({n} tables)")
+    return {"cleared": n, "stage": master.stage_status(_input_tables())}
+
+
+@app.post("/api/admin/refresh/stage/load")
+def admin_refresh_stage_load(body: StageLoadIn, request: Request):
+    """Stage a registered data set / preset (imported the way /api/load does,
+    without touching the live base) -- the way to test the pipeline by hand."""
+    u = require_admin(request)
+    if body.preset not in PRESETS and body.preset not in DATASETS:
+        raise HTTPException(400, msg("refresh.unknown_preset", preset=body.preset))
+    t0 = perf_counter()
+    store, _gen = _import_store(body.preset)
+    want = set(body.tables) if body.tables else set(_input_tables())
+    written = master.stage_from_store(store, want, body.batch or f"{body.preset} {_now()}")
+    _audit(u["username"], "refresh", f"staged {body.preset}: {sum(written.values())} rows in {len(written)} tables")
+    return {"preset": body.preset, "written": written, "ms": round((perf_counter() - t0) * 1000, 1),
+            "stage": master.stage_status(_input_tables())}
+
+
+@app.put("/api/admin/refresh/retention")
+def admin_refresh_retention(body: RetentionIn, request: Request):
+    u = require_admin(request)
+    known = set(_input_tables())
+    rows = [r for r in body.rows if isinstance(r, dict) and r.get("table") in known]
+    try:
+        master.set_retention(rows)
+    except ValueError:
+        raise HTTPException(400, msg("refresh.bad_mode"))
+    if body.scenario_limit is not None:
+        master.set_scenario_limit(body.scenario_limit)
+    _audit(u["username"], "refresh", f"retention saved ({len(rows)} tables"
+           + (f", scenario limit {body.scenario_limit}" if body.scenario_limit is not None else "") + ")")
+    return {"retention": master.retention(_input_tables()), "scenario_limit": master.scenario_limit()}
+
+
+@app.post("/api/admin/refresh/purge")
+def admin_refresh_purge(request: Request):
+    u = require_admin(request)
+    purged = master.purge(ST.load_id, list(_input_tables()))
+    _audit(u["username"], "refresh", f"history purged: {sum(purged.values())} rows")
+    return {"purged": purged, "history": master.history_report(ST.load_id, list(_input_tables()))}
 
 
 @app.get("/api/planners")
@@ -2788,9 +3481,13 @@ def _diff_cells(sc, other, cap=_DIFF_CAP):
         key = read(sc, table, idx, "id")
         if key in (None, ""):
             key = read(other, table, idx, "id")
+        pin_a = in_a and (table, col, idx) in getattr(sc, "pin_cells", ())
+        pin_b = in_b and (table, col, idx) in getattr(other, "pin_cells", ())
         cells.append({"table": table, "key": key, "col": col, "a": a, "b": b,
                       "mine": a, "base": b,                     # pre-§70.7 names
-                      "side": "both" if (in_a and in_b) else ("a" if in_a else "b")})
+                      "side": "both" if (in_a and in_b) else ("a" if in_a else "b"),
+                      # §73: "enterprise" = the holding side keeps an older master value, not an edit
+                      "origin": "enterprise" if ((not in_a or pin_a) and (not in_b or pin_b)) else "mine"})
         if len(cells) >= cap:
             truncated = True
             break

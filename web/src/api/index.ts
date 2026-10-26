@@ -53,6 +53,15 @@ import type {
   KnobsCatalogOut,
   KnobsOut,
   DiffOut,
+  HistoryReport,
+  RefreshApplyOut,
+  RefreshChangesOut,
+  RefreshOverview,
+  RefreshPreview,
+  RetentionRow,
+  StageStatus,
+  UpdateOut,
+  UpdatePreview,
   Kpis,
   LoadOut,
   LoginOut,
@@ -112,6 +121,23 @@ export const api = {
   /** §70.7 compare A against B: net setting differences, KPI deltas, decision tables aligned by key */
   diff: (sid: string, vs: string, signal?: AbortSignal) =>
     get<DiffOut>(`/api/scenario/${enc(sid)}/diff${qs({ vs })}`, signal),
+  /** §73: what updating a scenario to the current master version would do, and the update itself */
+  updatePreview: (sid: string, signal?: AbortSignal) => get<UpdatePreview>(`/api/scenario/${enc(sid)}/update`, signal),
+  applyUpdate: (sid: string, resolve: Record<string, string>, def?: string | null) =>
+    post<UpdateOut>(`/api/scenario/${enc(sid)}/update`, { resolve, default: def ?? null }),
+  // ------------------------------------------------- §73 master refresh (admin)
+  adminRefresh: (signal?: AbortSignal) => get<RefreshOverview>("/api/admin/refresh", signal),
+  adminRefreshPreview: (signal?: AbortSignal) => get<RefreshPreview>("/api/admin/refresh/preview", signal),
+  adminRefreshApply: (note: string, keepStage = false) => post<RefreshApplyOut>("/api/admin/refresh/apply", { note, keep_stage: keepStage }),
+  adminRefreshChanges: (ver: number, p: { table?: string; kind?: string; limit?: number; offset?: number } = {}, signal?: AbortSignal) =>
+    get<RefreshChangesOut>(`/api/admin/refresh/changes${qs({ ver, ...p })}`, signal),
+  adminRefreshStageInit: () => post<{ created: string[]; stage: StageStatus[] }>("/api/admin/refresh/stage/init", {}),
+  adminRefreshStageClear: (tables?: string[]) => post<{ cleared: number; stage: StageStatus[] }>("/api/admin/refresh/stage/clear", { tables: tables ?? null }),
+  adminRefreshStageLoad: (preset: string, batch = "") =>
+    post<{ preset: string; written: Record<string, number>; ms: number; stage: StageStatus[] }>("/api/admin/refresh/stage/load", { preset, batch }),
+  adminRefreshRetention: (rows: RetentionRow[], scenarioLimit?: number | null) =>
+    put<{ retention: RetentionRow[]; scenario_limit: number }>("/api/admin/refresh/retention", { rows, scenario_limit: scenarioLimit ?? null }),
+  adminRefreshPurge: () => post<{ purged: Record<string, number>; history: HistoryReport[] }>("/api/admin/refresh/purge", {}),
 
   // -------------------------------------------------------------- tables
   tables: (sid: string, signal?: AbortSignal) => get<TablesOut>(`/api/tables${qs({ sid })}`, signal),

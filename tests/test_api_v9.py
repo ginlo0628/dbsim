@@ -93,7 +93,7 @@ def test_events_are_written_per_kind(loaded, planner, admin):
     for e in evs:
         by_kind.setdefault(e["kind"], e)
     assert by_kind["branch"]["payload"] == {"name": "規劃 A", "owner": "planner", "parent": "s0",
-                                           "description": "第一版"}
+                                           "description": "第一版", "base_ver": 0}      # base_ver: section 73
     assert set(by_kind["change"]["payload"]) == {"table", "key", "col", "before", "after", "recomputed"}
     assert by_kind["patch"]["payload"] == {"name": "規劃 A2", "description": "改過"}
     dem = by_kind["demand"]["payload"]

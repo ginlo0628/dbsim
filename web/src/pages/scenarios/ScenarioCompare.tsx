@@ -226,7 +226,21 @@ export default function ScenarioCompare() {
                   { title: t("compare.cells.cols.col"), dataIndex: "col", width: 180 },
                   { title: labelA, dataIndex: "a", render: (v: unknown) => <b>{fmtVal(v, empty)}</b> },
                   { title: labelB, dataIndex: "b", render: (v: unknown) => fmtVal(v, empty) },
-                  { title: t("compare.cells.cols.side"), dataIndex: "side", width: 190, render: (s: DiffCell["side"]) => sideTag(s) },
+                  {
+                    title: t("compare.cells.cols.side"),
+                    dataIndex: "side",
+                    width: 280,
+                    render: (s: DiffCell["side"], c: DiffCell) => (
+                      <span style={{ display: "inline-flex", gap: 4, flexWrap: "wrap" }}>
+                        {sideTag(s)}
+                        {c.origin === "enterprise" ? (
+                          <Tag bordered={false} style={{ marginInlineEnd: 0 }}>
+                            {t("compare.origin.enterprise")}
+                          </Tag>
+                        ) : null}
+                      </span>
+                    ),
+                  },
                 ]}
               />
             )}

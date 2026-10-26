@@ -2349,3 +2349,54 @@ epoch、各快取 id）為簽章快取，沒變就不重走；估算與精確各
 - 「某情境此刻（或某個 run 當下）的計畫」= 每個節點取鏈上最新的一列：自己的 run，然後父情境**在分支標記 run 之前**的 run，再往上。這和 `clone_planner` 在記憶體裡的繼承規則一致（分支只帶走分支當時父情境的結果）。`dbplan.current_nodes(load_id, sid, at_run)` 回 {node: run_id}。
 - 讀取 API（admin，不進畫面）：`GET /api/admin/plan/runs?sid=`、`GET /api/admin/plan/{sid}/orders?at_run=&late_only=`、`GET /api/admin/plan/{sid}/node/{node}?at_run=`。
 - 測試：`tests/test_dbplan.py`（載入寫 full、改格只寫被算到的節點、分支鏈解析、as-of 歷史、DB 列等於規劃器）。
+
+## 73. 主資料更新、版本與情境釘住（2026-10-26）
+
+> 使用者：「我會定時從外面把資料倒進去（MariaDB），要有一個地方設定哪張表保留多久，實際 dump 到 history 帶版本；每人最多開 20 個情境；要知道情境和最新版差多少；可以手動把異動覆蓋下來，知道哪些是我改的、哪些是 enterprise data 改的，像 git conflict。」
+> 操作版說明在 `docs/REFRESH.md`。
+
+### 73.1 暫存區（外部作業的落點）
+
+- 每張輸入表（`data/schema.py` 的 SCHEMA 扣掉 §63 決策表）一張 **`stage_<表名>`**，欄＝輸入表欄名、全部 `TEXT NULL`，另有 `_row`（AUTO_INCREMENT，順序）與 `_batch VARCHAR(64)`；欄名因 MariaDB 不分大小寫而撞名時加底線（`Id`→`Id_`，`master.stage_cols`）。
+- `POST /api/admin/refresh/stage/init` 建表（已存在則補欄）；`POST …/stage/clear {tables?}` 清空；`POST …/stage/load {preset, tables?, batch?}` 把登錄的資料集用 `app._import_store`（State.load 的匯入半段，不碰線上基準）整包倒進暫存；CLI `tools/stage_from_folder.py <preset|folder> [--tables] [--batch] [--clear]` 同義。
+- 值的轉換（`master.coerce`）：依基準欄位第一個非空值的 Python 型別（int／float／str）轉；空字串＝None；`*Date` 取前 10 碼；數字欄給非數字 → 該列跳過並記進 `warnings`。
+- 列身分＝`id`：暫存空 id 時 `Part` 組 `Name@Site`，其他表 `<prefix>v<ver>-<n>`。
+
+### 73.2 套用＝新版本
+
+`POST /api/admin/refresh/apply {note?, tables?, keep_stage?}`（admin；`GET …/preview` 只算不寫）。`app._refresh_apply`，在 `_REFRESH_LOCK` 下：
+1. `_stage_diff`：只看有列的暫存表；每張表對 s0 的視角（`base.get`，含已提交進 s0 的 overlay）比對 → `cells (idx, id, col, old, new)`／`added (row)`／`deleted (idx, row)`；`deleted` 只在該表模式為 `replace`（`upsert` 不刪）。全部沒差 → 400 `refresh.no_change`；暫存全空 → 400 `refresh.nothing`。
+2. 新增列先配 idx（`t.n + k`，超過 `INSERT_BASE` 拒絕）；對 **s0 的每個直接子情境** `Scenario.apply_pins(pins)`（§73.4），讓它們的資料一格都不動。
+3. 歷史：被動到的表、`keep_versions > 0` 者，把快照表整張 `INSERT … SELECT` 進 **`hist_<表名>`**（欄同快照表＋`load_id, ver, idx`，PK (load_id, ver, idx)），`ver`＝那份內容所屬的版本（＝套用前的 `master_ver`）。
+4. 基準就地改：Store 欄位陣列直接寫（`idx < t.n`），同時 pop 掉 s0.overlay 同格（提交進來的值被新版取代）；新增列 `Table.append`（id_index 同步）；刪除列進 `s0.deleted`。`base._bump()`＋`_bump_forecast()`。
+5. 基準重算：節點 seeds＝每個被動列（改前、改後）的 `ip._row_nodes`；碰到 CONTROL／LOOKUP／Site 或 seeds 超過三成節點 → `ip.full()`，否則 `invalidate`＋`recompute`（失敗退回 full）。釘住的情境資料沒變，不重算。
+6. 落地：`master_version(load_id, ver, ts, by, note, cells, added, deleted, tables JSON, ms)`、`master_change(load_id, ver, tbl, idx, rid, col, kind cell|added|deleted, old JSON, new JSON)`（新增／刪除列整列）、被動到的表重寫快照（`dbstore.save_table`）、`master.purge` 依保留規則清歷史、`ST.master_ver = ver`、暫存表清空（除非 `keep_stage`）、事件 `refresh`（sid s0，payload {ver, cells, added, deleted, tables}）、audit、plan_run（trigger `refresh`）。
+- 第 0 版＝載入：新世代在 `load_dataset` 寫 `master_version(ver 0)`；§73 之前開的世代在 restore 時回填。
+- 回應：`{ver, cells, added, deleted, tables{表: {cells, added, deleted, staged, history_rows}}, pinned[{sid, cells, hidden, kept}], history, snapshots, purged, plan, warnings, ms, summary, overview}`。
+
+### 73.3 保留設定與情境上限
+
+- `master_retention(tbl PK, mode replace|upsert, keep_versions, keep_days, updated_at)`；預設 replace／5 版／90 天。`PUT /api/admin/refresh/retention {rows[{table, mode, keep_versions, keep_days}], scenario_limit?}`；`POST …/purge` 立即清；`GET …/history/{table}?ver=` 看某版內容。
+- 清理規則：每張 hist 表、每個世代，保留最新 `keep_versions` 版，且版本時間（`master_version.ts`）在 `keep_days` 內；其餘整版刪除。
+- `settings.scenario_limit`（預設 20）：`POST /api/scenario` 時擁有者名下 active／committed 的情境達上限 → 400 `scenario.limit`（admin 也算，可調上限）。`/api/state` 多 `master_ver`、`scenario_limit`。
+
+### 73.4 情境釘在自己的版本（git branch 語意）
+
+- `Scenario.base_ver`（分支時＝父是 s0 → `ST.master_ver`，否則父的 `base_ver`；存 `scenarios.base_ver`、branch 事件 payload）。`scen_info` 多 `base_ver`（深層情境回最上層祖先的）、`master_ver`、`stale`（父是 s0 且 base_ver < master_ver）、`behind {versions, cells, added, deleted, conflicts} | null`。
+- 釘住的實作（`Scenario.apply_pins`）：舊值寫進 overlay 但記在 `pin_cells`（不算 `delta_cells`、不進 commit、`set()`／`unset()` 會解除標記）；新版新增的列進 `deleted` 並記 `pin_hidden`；新版刪掉的列記 `pin_kept`，`rows()` 走鏈時 `dead -= pin_kept`（根到自己）。情境讀到的每一格都和釘住前相同，所以不重算。
+- `master.pins_between(load_id, v_from, v_to)` 把 (v_from, v_to] 的 change log 折疊成該情境該持有的 pins（同格多次只取最早的 old；v_from 之後才新增的列其格不算；先增後刪的列不保留）；`app._pins_for` 以 (load_id, v_from, master_ver) 快取。
+- 比對頁 `_diff_cells` 每格多 `origin: "mine"|"enterprise"`（持有 overlay 的那邊若只是 pin → enterprise）。
+- 落後的情境 **不能提交**（400 `scenario.stale_commit`）；子情境跟著父情境（只有 s0 的直接子情境能更新）。
+
+### 73.5 手動更新（rebase）
+
+- `GET /api/scenario/{sid}/update` 預覽：`{base_ver, master_ver, stale, incoming{cells, added, deleted}, conflicts[{kind cell|row_deleted, table, key, col, base, mine, theirs}], changes[≤200], changes_total, truncated, versions[], labels}`。衝突＝我自己蓋過（非 pin）而企業在同格也改了；`row_deleted`＝企業刪了我改過的列。
+- `POST /api/scenario/{sid}/update {resolve{"table|key|col": "mine"|"theirs"}, default?}`（owner／admin）：有衝突沒選 → 409 `update.unresolved`；`row_deleted` 一律 theirs（列已不在，我在該列的格子一併移除）。`Scenario.drop_pins(theirs)`：pins 全拆（基準透出來）、隱藏列恢復、保留列消失、theirs 的格子 unset；`base_ver = master_ver`；重算：被動列改前／改後的 `_row_nodes`（寬表則 full），本情境與所有子孫。事件 `update`（payload {from_ver, to_ver, cells, added, deleted, theirs[[t,key,col]], mine[[…]]}）、audit、`scenarios.base_ver`。
+- 畫面：情境清單多「主資料版本」欄（`vN`＋「落後 N 版 · M 格 · K 格衝突」）與「更新」鈕（擁有者／admin）；紀錄頁 highlight＋「更新到最新」；`UpdateModal`（期間版本、衝突逐格 mine/theirs、全部用我的／企業的、會套用的異動）；比對頁「誰改的」旁標「基準舊值（尚未更新）」；管理後台新分頁「資料更新」（`/admin/refresh`：暫存區、預覽、套用、版本紀錄＋看異動、保留設定＋每人上限、歷史內容、情境版本、外部作業接法）。
+
+### 73.6 重啟還原（§46）
+
+- 快照表已是更新後的基準；重播 `refresh` 事件時 `_refresh_enforce(ver)` 只補快照帶不動的：pop 掉提交進 s0 的同格 overlay、刪除列重新進 `s0.deleted`、新增列只在快照寫失敗時補 append，然後基準 `full()`。重播 `update` 事件：theirs 的格子 unset、`base_ver` 設回。
+- 重播完：每個 `base_ver < master_ver` 的直接子情境重新 `apply_pins`（在它自己的改動之後，所以我的值贏）；若重播過任何 refresh，s0 以外的 planner 全部丟掉、首次使用時 `full()`（重播前複製的計畫已過期）。
+- 已知限制：歷史與快照存的是 Store（不含提交進 s0 的 overlay）；`row_deleted` 衝突不能選 mine；深層情境不能單獨更新；一次套用在 0723 規模若動到寬表會整網重算（約 5 秒）＋每個落後情境更新時各自重算。
+- 測試：`tests/test_refresh.py`（10 個：暫存／預覽／套用釘住／衝突 409／mine／配額／歷史與保留／upsert／重啟還原仍釘住且可一次更新到最新）。
