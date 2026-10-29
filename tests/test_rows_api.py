@@ -80,6 +80,15 @@ def test_mls_showcase(loaded, admin):
     act = [(a["param"], a["late_days"], a["chosen"]) for a in steps["s8"]["activity"] if a["demand_ref"] == "MD-DA"]
     assert act == [("MD-A-S2", 11, "N"), ("MD-A-S3", 0, "Y"), ("MD-A-S4", 0, "N")]
     assert steps["s9"]["mls"] == [] and late("s9", "MD-A") == [21]
+    # step 10: BOP stages and BOM components in one chain, worst first; fixing
+    # CP (frozen) exposes WF, then the substrate, then the memory part
+    assert [m for m in mls("s10") if m[0] == "MD-DS"] == [
+        ("MD-DS", 1, "MD-S-CP", "release_early", "", 27, 22),
+        ("MD-DS", 2, "MD-S-WF", "alt_source", "MD-S-WF-S2", 22, 12),
+        ("MD-DS", 3, "MD-S-SUB", "alt_source", "MD-S-SUB-S2", 12, 7),
+        ("MD-DS", 4, "MD-S-MEM", "substitute", "MD-S-MEM2@MD1", 7, 5)]
+    assert late("s10", "MD-S-WF") == [5] and late("s10", "MD-S-CP") == [0]
+    assert steps["s10"]["nodes"]["MD-S-MEM2"]["demands"][0]["ref"] == "SUB:MD-DS"
     assert appmod.ST.base.idx_of("Part", "MD-A@MD1") is None, "the base never sees the demo"
 
 

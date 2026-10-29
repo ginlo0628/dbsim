@@ -2487,5 +2487,5 @@ epoch、各快取 id）為簽章快取，沒變就不重走；估算與精確各
 
 ### 76.2 MLS 展示資料（tools/mls_demo.py）
 - 全部是 mockup：料件 `MD-*`、站點 `MD1`、客戶 `MDCUST`，自己的控制列 `MultiLevelSearchRule.MDSearch`、`DemandType.MDOrder`／`MDPartial`、`OrderPolicy.MDFrz`（AfterPTF），日期由載入資料的 TODAY 往後推。
-- 情境樹：「0 資料」（插入整組列、MLS 關）→「1 開啟 MLS」→ 2–9 各改一個設定（9 個子情境）；GlobalSetting 的改動在情境內，也會作用到該情境裡其他會搜的料件。
+- 情境樹：「0 資料」（插入整組列、MLS 關）→「1 開啟 MLS」→ 2–10 各改一個設定（步驟 10 另插入一條 BOP 製程段 WF→CP→AS→FT ＋在 AS 消耗的 BOM 元件鏈 MD-S-*，深度 5、記錄試算）；GlobalSetting 的改動在情境內，也會作用到該情境裡其他會搜的料件。
 - 驗收（tests/test_rows_api.py，small 資料集）：各步驟的 MlsDecision 列與遲交天數固定；深度 3 的鏈 MD-B ← MD-B1 ← MD-B2 依「最晚的瓶頸先處理」由下往上修（35→20→10→4）；部分規劃把 MD-DH 改成 unmet 100；全域 Ignore 清空決策；基準看不到任何 MD 列；`rows` 事件可還原。
