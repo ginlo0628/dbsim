@@ -2470,4 +2470,22 @@ epoch、各快取 id）為簽章快取，沒變就不重走；估算與精確各
 - 計算表 `MLSActivity`(demand_ref, level, node, action, param, late_days, chosen)。
 - `unsatisfied` 列：node＝頂層需求的節點，param 空白，after_late＝放棄前的遲交天數；cone＝頂層節點（generic 規則補子孫）。
 - 不做（仍 planned）：ShortTermExcess、ScheduledSupplyRule、MLSAllocationRule（Fairshare）、GlobalSetting.MLSSynchronizationRule。
+- 控制檔格式（2026-10-29 補）：`POST /api/control/save` 寫 `"format": 2`。沒有 format 的舊檔（§75 之前存的）裡 `GlobalSetting.multi_level_search_rule = Ignore` 是當時只供參考的種子值，載入時略過（保持 PerPart），否則會把所有料件的 MLS 一起關掉；舊檔裡的 Use 照用。MariaDB 快照同理：`store_meta.control_format`（新快照寫 2）缺或小於 2 時，`load_from_db` 把 Ignore 改回 PerPart（`dbstore.migrate_controls`），之後的事件照常重播。
 - 驗收（tests/test_mls2.py）：預設＝§64.5 結果；三個來源依排序挑到最好的；MLSPartSourceLimit 截斷；FutureAvailability Ignore 不列來源；SourceEffectivityRule；兩層網路需要第二輪才準時；Partial＋容忍天數放棄需求、其供給轉給別筆；LoggingRule 寫 trials 與 MLSActivity；全域 Use／Ignore；增量＝冷啟動。
+
+
+## 76. 情境整列新增與 MLS 展示資料（2026-10-29）
+
+### 76.1 `POST /api/scenario/{sid}/rows`
+- body `{"rows": [{"table": T, "row": {...}}, ...]}`；一次新增多列到情境（基準 s0 一律 400 `scenario.base_readonly`）。
+- 權限：情境擁有者或管理員；控制表（layer control）的列只有管理員能加（403）。
+- 驗證（任一失敗整批不寫）：表要在登錄表且是 input 或 control 層，引擎輸出表（DECISION_TABLES、計算表）400；每列要有 `id`；欄名必須是該表的欄；同一批或情境裡已有同 id → 409 `rows.duplicate`。
+- 控制表的列先用 `registry.policy_row(表, value 或 id)` 補齊預設值，再蓋上給的欄；輸入表沒給的欄＝None。
+- 全部插入後只重算一次（各列 `_seeds_for` 的聯集）；任何例外把已插入的列全部刪回並重算。
+- 回傳 `{inserted: {表: 列數}, recomputed, total_nodes, ms, summary}`。
+- 事件：kind `rows`，payload `{table:"*", col:"rows", after: 列數, rows:[{table,row}]}`；§46 還原時照原順序重新插入；`rows` 算在變更紀錄（CHANGE_KINDS）裡。
+
+### 76.2 MLS 展示資料（tools/mls_demo.py）
+- 全部是 mockup：料件 `MD-*`、站點 `MD1`、客戶 `MDCUST`，自己的控制列 `MultiLevelSearchRule.MDSearch`、`DemandType.MDOrder`／`MDPartial`、`OrderPolicy.MDFrz`（AfterPTF），日期由載入資料的 TODAY 往後推。
+- 情境樹：「0 資料」（插入整組列、MLS 關）→「1 開啟 MLS」→ 2–9 各改一個設定（9 個子情境）；GlobalSetting 的改動在情境內，也會作用到該情境裡其他會搜的料件。
+- 驗收（tests/test_rows_api.py，small 資料集）：各步驟的 MlsDecision 列與遲交天數固定；深度 3 的鏈 MD-B ← MD-B1 ← MD-B2 依「最晚的瓶頸先處理」由下往上修（35→20→10→4）；部分規劃把 MD-DH 改成 unmet 100；全域 Ignore 清空決策；基準看不到任何 MD 列；`rows` 事件可還原。

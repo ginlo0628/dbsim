@@ -289,6 +289,27 @@ def save_table(load_id, store, name):
     return {"table": name, "rows": n, "ms": round((datetime.now() - t0).total_seconds() * 1000, 1)}
 
 
+# section 75: format 2 = GlobalSetting.multi_level_search_rule is a live switch
+# (app.CONTROL_FORMAT); snapshots written before it carry no marker
+CONTROL_FORMAT = 2
+
+
+def migrate_controls(store, fmt):
+    """Section 75: a snapshot of control format < 2 holds the reference-only
+    seed Ignore in GlobalSetting.multi_level_search_rule; reset it to PerPart
+    so restoring it does not switch every part's search off. Returns the
+    number of cells changed."""
+    t = store.tables.get("GlobalSetting")
+    if fmt >= CONTROL_FORMAT or t is None or "multi_level_search_rule" not in t.cols:
+        return 0
+    n = 0
+    for i in range(t.n):
+        if t.get(i, "multi_level_search_rule") == "Ignore":
+            t.set(i, "multi_level_search_rule", "PerPart")
+            n += 1
+    return n
+
+
 def save_store(load_id, store, gen=None, preset=None):
     """Write every table of ``store`` as the generation's snapshot."""
     t0 = datetime.now()
@@ -299,6 +320,7 @@ def save_store(load_id, store, gen=None, preset=None):
         for tpos, (name, t) in enumerate(store.tables.items()):
             counts[name] = _save_table(c, load_id, tpos, name, t)
         meta = {"saved_at": _now(), "preset": preset or "", "counts": json.dumps(counts),
+                "control_format": str(CONTROL_FORMAT),
                 "gen": json.dumps(gen or {}, ensure_ascii=False, default=str),
                 "ms": str(round((datetime.now() - t0).total_seconds() * 1000, 1))}
         dbconn.executemany(c, "INSERT INTO store_meta (load_id, `key`, value) VALUES (%s, %s, %s) "

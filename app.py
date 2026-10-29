@@ -320,6 +320,11 @@ class State:
         gen = dbstore.get_gen(load_id) or {}
         gen["from_db"] = True
         gen["columns_added"] = dbstore.reconcile_columns(self.store)   # schema newer than the snapshot
+        try:
+            fmt = int(dbstore.get_meta(load_id, "control_format", 1) or 1)
+        except (TypeError, ValueError):
+            fmt = 1
+        gen["control_migrated"] = dbstore.migrate_controls(self.store, fmt)
         gen["db_counts"] = self.store.counts()
         self.base = Scenario(self.store, name="Enterprise Data")
         self.scenarios = {self.base.sid: self.base}
@@ -785,6 +790,9 @@ def _replay_event(ev, meta, skip):
         return "scenario"
     if kind == "change":
         _replay_change(ST.sc(sid), ST.planner(sid), p["table"], p["key"], p["col"], p["after"])
+    elif kind == "rows":
+        sc = ST.sc(sid)
+        _insert_rows(sc, ST.planner(sid), [(x["table"], dict(x["row"])) for x in p.get("rows") or []])
     elif kind == "demand":
         sc = ST.sc(sid)
         _add_demand(sc, ST.planner(sid), sid, p.get("customer") or "", p.get("product"),
@@ -2009,6 +2017,101 @@ def simulate(sid: str, body: ChangesIn, request: Request):
                                             failed=len(failed)), sid=sid)
     return {"applied": applied, "failed": failed, "kpis": _kpis(sid),
             "ms": round((perf_counter() - t0) * 1000, 2)}
+
+
+# ------------------------------------------------------------------ §76 row inserts
+
+class RowsIn(BaseModel):
+    rows: list = []          # [{"table": ..., "row": {...}}]
+
+
+def _prep_rows(sc, items, admin):
+    """Validate §76 row inserts; returns [(table, full row)]. Input tables take
+    the columns given (the rest None); a control table row is completed from
+    its registry defaults and needs an admin."""
+    from core.scenario import DECISION_TABLES
+    from data.registry import TABLES, policy_row
+
+    out, seen = [], set()
+    for n, item in enumerate(items):
+        item = item if isinstance(item, dict) else {}
+        table, row = str(item.get("table") or ""), item.get("row")
+        meta = TABLES.get(table)
+        if meta is None or not sc.has_table(table):
+            raise HTTPException(400, msg("data.unknown_table", table=table))
+        if table in DECISION_TABLES or meta["layer"] not in ("input", "control"):
+            raise HTTPException(400, msg("data.engine_output", table=table))
+        if meta["layer"] == "control" and not admin:
+            raise HTTPException(403, msg("auth.admin_required"))
+        if not isinstance(row, dict) or row.get("id") in (None, ""):
+            raise HTTPException(400, msg("rows.need_id", n=n + 1))
+        cols = sc.store.tables[table].colnames
+        bad = [c for c in row if c not in cols]
+        if bad:
+            raise HTTPException(400, msg("data.no_column", table=table, col=bad[0]))
+        rid = str(row["id"])
+        if (table, rid) in seen or sc.idx_of(table, rid) is not None:
+            raise HTTPException(409, msg("rows.duplicate", table=table, key=rid))
+        seen.add((table, rid))
+        if meta["layer"] == "control":
+            full = {**policy_row(table, row.get("value") or rid), **row}
+        else:
+            full = dict(row)
+        out.append((table, full))
+    return out
+
+
+def _insert_rows(sc, ip, prepared):
+    """Insert every row through the scenario, then replan once what they reach;
+    any failure takes them all back out."""
+    done, seeds = [], set()
+    try:
+        for table, row in prepared:
+            idx = sc.insert(table, row)
+            done.append((table, idx))
+        for table, idx in done:
+            seeds |= ip._seeds_for(table, idx, None)
+        ip.invalidate(seeds)
+        return ip.recompute()
+    except Exception:
+        for table, idx in reversed(done):
+            sc.delete(table, idx)
+        try:
+            ip.invalidate(seeds)
+            ip.recompute()
+        except Exception:                       # noqa: BLE001 - report the original error
+            pass
+        raise
+
+
+@app.post("/api/scenario/{sid}/rows")
+def insert_rows(sid: str, body: RowsIn, request: Request):
+    """§76: add whole rows (input or control tables) to a scenario in one go;
+    the base stays read-only. Logged as one ``rows`` event for §46 replay."""
+    need_loaded()
+    if sid == ST.base.sid:
+        raise HTTPException(400, msg("scenario.base_readonly"))
+    sc, ip = ST.sc(sid), ST.planner(sid)
+    u = require_owner(request, sc)
+    prepared = _prep_rows(sc, body.rows or [], is_admin(u))
+    if not prepared:
+        raise HTTPException(400, msg("rows.empty"))
+    try:
+        stats = _insert_rows(sc, ip, prepared)
+    except HTTPException:
+        raise
+    except Exception as e:                      # noqa: BLE001 - rolled back
+        raise HTTPException(400, msg("change.rolled_back", error=e))
+    rows = [{"table": t, "row": r} for t, r in prepared]
+    _log_change(sid, u["username"], "*", "", "rows", None, len(rows), stats.get("recomputed", 0),
+                kind="rows", extra={"rows": rows})
+    _audit(u["username"], "change", f"rows +{len(rows)}", sid=sid)
+    counts = {}
+    for t, _r in prepared:
+        counts[t] = counts.get(t, 0) + 1
+    return {"inserted": counts, "recomputed": stats.get("recomputed", 0),
+            "total_nodes": stats.get("total_nodes", 0), "ms": stats.get("ms", 0.0),
+            "summary": summary(sid)}
 
 
 # ------------------------------------------------------------------ KPIs (§37)
@@ -4472,6 +4575,8 @@ def api_table_cell(name: str, body: CellIn, request: Request):
 
 # DB edition: control documents live in MariaDB (dbfs.files), seeded from data/
 CONTROL_FILE = dbfs.DbPath("control.json")
+# section 75: format 2 = GlobalSetting.multi_level_search_rule is a live switch
+CONTROL_FORMAT = 2
 
 
 def control_file_for(preset=None):
@@ -4520,7 +4625,7 @@ def control_save(request: Request):
     need_loaded()
     u = require_admin(request)
     sc = ST.base
-    blob = {"saved_at": _now(), "tables": {}}
+    blob = {"saved_at": _now(), "format": CONTROL_FORMAT, "tables": {}}
     n = 0
     for name in CONTROL_SCHEMA:
         if not sc.has_table(name):
@@ -4599,6 +4704,15 @@ def apply_saved_control(store, path=None):
             return not isinstance(v, (str, int, float))
         return False
 
+    # section 75: before control format 2 GlobalSetting.multi_level_search_rule
+    # was a reference-only column seeded Ignore; it is a live switch now
+    # (PerPart / Use / Ignore), so an old file's Ignore is the dead seed and
+    # must not switch every part's search off
+    legacy = int(blob.get("format") or 1) < CONTROL_FORMAT
+
+    def dead(name, c, v):
+        return legacy and name == "GlobalSetting" and c == "multi_level_search_rule" and v == "Ignore"
+
     for name, rows in tables.items():
         if name not in store.tables or not isinstance(rows, list):
             continue
@@ -4608,10 +4722,10 @@ def apply_saved_control(store, path=None):
                 continue
             idx = t.idx_of(row.get("id"))
             if idx is None:
-                t.append({c: (None if stale(name, c, v) else v) for c, v in row.items()})
+                t.append({c: (None if stale(name, c, v) or dead(name, c, v) else v) for c, v in row.items()})
             else:
                 for c, v in row.items():
-                    if c in t.colnames and not stale(name, c, v):
+                    if c in t.colnames and not stale(name, c, v) and not dead(name, c, v):
                         t.set(idx, c, v)
             n += 1
     saved = tables.get(_GROUP_TABLE)

@@ -22,6 +22,8 @@
 
 - **2026-10-29 屬性規劃 ABP（CONTRACTS §74）＋ MLS 第二階段（§75）**：新輸入表 `AttributeMap`、控制表 `AttributeMapType`、PartType 三欄（attribute_rule／attribute_excess_rule／attribute_flow_to_common）、五張表加 `Attribute1/2`；引擎 `engine/passes/attributes.py`（規則解析、權重、資格、屬性路徑淨算、依屬性沖銷預測），net pass 遇到受限需求或 AttributeRule＝Net 的節點改走屬性路徑；計算表 `AttributeAllotment`、`MLSActivity`；`GET /api/attributes/rules`。MLS：全域開關 PerPart／Use／Ignore、替代來源依 Priority→MLSPreTargetSequence→SecondaryPriority 排序並受 MLSPartSourceLimit 截斷、SourceEffectivityRule、FutureAvailability、MlsDepth 多輪（提高深度會接著搜、降低會丟掉多的輪次）、DemandType.PlanningRule＝Partial＋MlsLatenessTolerance 放棄需求（action `unsatisfied`→shape 轉 unmet）、LoggingRule 記 trials。開關總帳 206 條、150 已實作。測試 `tests/test_abp.py`（10）、`tests/test_mls2.py`（8），test_knobs 探針網路第 12 節。MLS 仍 planned：ShortTermExcess、ScheduledSupplyRule、MLSAllocationRule（Fairshare）、GlobalSetting.MLSSynchronizationRule。ABP 未做：forecast adjustment（沒有共識預測）、PartSource／ScheduledReceipt 上的需求屬性優先、屬性路徑下的池／效期／看板／DaysSupply／MaximumQty。快照缺新表時 `dbstore.reconcile_columns` 補建空表。
 
+- **2026-10-29 情境整列新增＋MLS 展示（CONTRACTS §76）**：`POST /api/scenario/{sid}/rows`（輸入表／控制表整列，控制表限管理員，事件 kind `rows` 可還原）；`tools/mls_demo.py` 建 10 個「MLS展示」情境（mockup MD-* / MD1），8030 上是 s6–s15。**修了 §75 的回歸**：舊控制檔與舊 MariaDB 快照的 `GlobalSetting.multi_level_search_rule = Ignore` 是 §75 前的參考用種子值，§75 起變成真開關會把 MLS 全關；現在控制檔寫 `format: 2`、快照寫 `store_meta.control_format = 2`，較舊的載入時把 Ignore 改回 PerPart（`dbstore.migrate_controls`）。
+
 ## 0.1 待辦清單（2026-10-21 盤點，取代原「DB 版還沒做」）
 
 **A. 營運／安全（先做）**

@@ -83,6 +83,10 @@ MSG = {
     "scenario.anonymous": {"en": "(unnamed)", "zh": "（未具名）"},
     "scenario.base_readonly": {"en": "Base data cannot be edited directly; branch a scenario first",
                                "zh": "基準資料不可直接修改，請先開分支"},
+    # §76 scenario row inserts
+    "rows.need_id": {"en": "Row {n} needs an id", "zh": "第 {n} 列缺少 id"},
+    "rows.duplicate": {"en": "{table} already has a row {key}", "zh": "{table} 已經有 {key} 這一列"},
+    "rows.empty": {"en": "No rows to insert", "zh": "沒有要新增的列"},
     "scenario.base_no_delete": {"en": "The base scenario cannot be deleted", "zh": "基準情境不可刪除"},
     # §73 master refresh / scenario update
     "scenario.limit": {"en": "You already have {n} scenarios (limit {limit}); discard one before opening another",

@@ -195,3 +195,41 @@ def test_phase_two_incremental_equals_cold(H):
     ip = IncrementalPlanner(base, TODAY)
     ip.full()
     cmp_cold(H, ip, base, "partial")
+
+
+def test_legacy_control_file_does_not_switch_mls_off(tmp_path):
+    """Before control format 2 the global column was a reference-only seed
+    (Ignore); an old saved file must leave the live switch at PerPart."""
+    import app as appmod
+    from core.store import Store
+    from data.schema import create_tables
+
+    def load(blob):
+        store = Store()
+        create_tables(store)
+        registry.seed_control(store)
+        f = tmp_path / "control.json"
+        f.write_text(json.dumps(blob), encoding="utf-8")
+        appmod.apply_saved_control(store, f)
+        t = store.table("GlobalSetting")
+        return t.get(t.idx_of("default"), "multi_level_search_rule")
+
+    row = {"id": "default", "value": "default", "multi_level_search_rule": "Ignore"}
+    assert load({"tables": {"GlobalSetting": [row]}}) == "PerPart"
+    assert load({"format": 2, "tables": {"GlobalSetting": [row]}}) == "Ignore"
+    assert load({"tables": {"GlobalSetting": [dict(row, multi_level_search_rule="Use")]}}) == "Use"
+
+
+def test_legacy_snapshot_does_not_switch_mls_off():
+    """The same rule for a MariaDB snapshot restored by load_from_db."""
+    import dbstore
+    from core.store import Store
+    from data.schema import create_tables
+
+    store = Store()
+    create_tables(store)
+    registry.seed_control(store)
+    t = store.table("GlobalSetting")
+    t.set(t.idx_of("default"), "multi_level_search_rule", "Ignore")
+    assert dbstore.migrate_controls(store, 2) == 0 and t.get(t.idx_of("default"), "multi_level_search_rule") == "Ignore"
+    assert dbstore.migrate_controls(store, 1) == 1 and t.get(t.idx_of("default"), "multi_level_search_rule") == "PerPart"

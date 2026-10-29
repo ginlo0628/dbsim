@@ -32,9 +32,10 @@ DB_PATH = dbconn.url()        # informational; the real target is dbconn.DATABAS
 STATUSES = ("active", "committed", "discarded", "archived")
 EVENT_KINDS = ("branch", "change", "demand", "patch", "commit", "discard",
                "demand_convert", "demand_publish", "casd_publish",
-               "refresh", "update")           # §73: master refresh (s0) / scenario update
+               "refresh", "update",           # §73: master refresh (s0) / scenario update
+               "rows")                        # §76: whole-row inserts
 # the kinds that show up as rows of a scenario's change log / the admin change query
-CHANGE_KINDS = ("change", "demand", "demand_convert", "demand_publish", "casd_publish")
+CHANGE_KINDS = ("change", "demand", "demand_convert", "demand_publish", "casd_publish", "rows")
 _CHANGE_KINDS_SQL = "(" + ", ".join(f"'{k}'" for k in CHANGE_KINDS) + ")"
 AUDIT_COLUMNS = ("id", "ts", "user", "kind", "detail", "sid", "load_id")
 CHANGE_COLUMNS = ("id", "ts", "user", "sid", "scenario", "scenario_status", "kind",
