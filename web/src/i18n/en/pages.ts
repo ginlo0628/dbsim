@@ -615,6 +615,7 @@ const pages = {
         expiry: "Expiry",
         effectivity: "Effectivity",
         pooling: "Inventory pooling",
+        attributes: "Attribute-based planning",
         mls: "Multi-level search (MLS)",
         forecasting: "Forecasting",
         optimization: "Optimization",

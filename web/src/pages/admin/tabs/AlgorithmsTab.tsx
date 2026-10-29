@@ -73,6 +73,8 @@ const CONTROL_FALLBACK = new Set([
   // §64.5 / §64.6
   "MultiLevelSearchRule",
   "DaysSupplyPolicy",
+  // §74
+  "AttributeMapType",
 ]);
 
 type View = "knobs" | "catalog";

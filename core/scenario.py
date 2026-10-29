@@ -44,7 +44,9 @@ CONTROL_TABLES = frozenset({"PartType", "DemandType", "BOMType",
                             # section 69 (v19): BOP split policy and site-type map
                             "BopPolicy", "SiteMap",
                             # section 64.5 (v17): the multi-level search rule a Part names
-                            "MultiLevelSearchRule"})
+                            "MultiLevelSearchRule",
+                            # section 74: what an AttributeMap rule is used for
+                            "AttributeMapType"})
 
 # §63 / §64: decisions as data. The global passes (capacity, substitution,
 # allocation, multi-level search) write their decisions as rows of these
@@ -68,7 +70,9 @@ LOOKUP_TABLES = frozenset({"Calendar", "SNPTimePhasedLeadTimeValue",
                            "Constraint", "ConstraintAvailable", "SourceConstraint",
                            "AlternatePart", "SubstituteGroup",
                            # section 64.3: customer allotments (read by the allocation pass)
-                           "Allotment"})
+                           "Allotment",
+                           # section 74: attribute rules (read by the shape / net passes)
+                           "AttributeMap"})
 
 LIGHT_TABLES = FORECAST_TABLES | CONTROL_TABLES | PLANNING_TABLES | LOOKUP_TABLES
 

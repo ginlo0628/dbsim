@@ -1510,3 +1510,7 @@ for _c in ("pegging_depth", "allocation_bucket", "mls_candidates", "mls_max_dema
 # section 69 (v19): BOP split policy per rule and the BOP site-type map
 CONTROL_COLS["BopPolicy"] = ["id", "value", "split_level", "alt_rule", "alt_default", "description"]
 CONTROL_COLS["SiteMap"] = ["id", "value", "site", "description"]
+
+
+# section 74: what an AttributeMap rule is used for joins the section-22 pin
+CONTROL_COLS["AttributeMapType"] = ["id", "value", "supply_selection", "forecast_consumption", "description"]

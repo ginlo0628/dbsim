@@ -157,6 +157,15 @@ def run(ctx):
         ctx.mls_release_early = {r.get("demand_ref") for r in rows
                                  if r.get("action") == "release_early" and r.get("demand_ref")}
 
+    # ---- section 74 attribute-based planning: only when a usable AttributeMap
+    # rule exists does any of this matter (rules None = the pre-74 engine)
+    ctx.attr_rules = getattr(ix, "attr_rules", None)
+    if ctx.attr_rules is not None:
+        ctx.attr_rule = resolve("PartType.AttributeRule", ctx=ctx) == "Net"
+        ctx.attr_excess_use = resolve("PartType.AttributeExcessRule", ctx=ctx) == "Use"
+        ctx.attr_flow = resolve("PartType.AttributeFlowToCommon", ctx=ctx) == "Forecast"
+        ctx.attr_fc = ctx.attr_rule and bool(ctx.attr_rules.fc_rules)
+
     # section 60.3: the product group's profile decides which demand and supply
     # elements this node counts (all-defaults == the v12 netting)
     ctx.profile = ix.profile_of(ctx.node)

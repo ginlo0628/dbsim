@@ -611,6 +611,7 @@ const pages = {
         expiry: "效期",
         effectivity: "生效版次",
         pooling: "庫存共用",
+        attributes: "屬性規劃",
         mls: "多階搜尋（MLS）",
         forecasting: "預測",
         optimization: "最佳化",

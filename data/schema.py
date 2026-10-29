@@ -78,7 +78,9 @@ SCHEMA = {
                    "MultipleQty", "Yield", "OrderPolicy",
                    "EffectiveInDate", "EffectiveOutDate",
                    "MaximumQty", "PlanningTimeFence", "KanbanBinQty", "KanbanBins",
-                   "SecondaryPriority"],
+                   "SecondaryPriority",
+                   # section 75: MLS source ranking; section 74: supply attributes
+                   "MLSPreTargetSequence", "Attribute1", "Attribute2"],
     # SubstituteGroup / SubstitutionSequence / Target (section 63.2): rows of
     # one group split the dependent demand by Target % (SubstituteGroupType
     # OptionRatio) or feed the lowest sequence (Substitute)
@@ -103,22 +105,30 @@ SCHEMA = {
     # ---- allotments (section 64.3): a customer's cap / reservation of a part
     #      in an allocation bucket (Bucket = the bucket's first day) ----
     "Allotment": ["id", "PartName", "Site", "CustomerId", "Bucket", "Quantity"],
+    # ---- attribute-based planning (section 74): one rule per row -- demands
+    #      whose FromAttributeName equals FromAttributeValue may only take
+    #      supply whose ToAttributeName satisfies ToAttributeValue ----
+    "AttributeMap": ["id", "Type", "FromAttributeName", "FromAttributeValue", "ToAttributeName",
+                     "ToAttributeValue", "Enabled", "Weight"],
 
     # ---- Mfg transactional ----
     # Pool (section 64.3): the inventory pool the row belongs to when
     # PartType.PoolRule = Net; blank = the part's default pool
     "IndependentDemand": ["id", "Id", "Line", "Site", "PartName", "Customer",
                           "OrderType", "OrderPriority", "DueDate",
-                          "RequestDate", "Quantity", "Status", "Pool"],
+                          "RequestDate", "Quantity", "Status", "Pool",
+                          # section 74: demand attributes (attribute-based planning)
+                          "Attribute1", "Attribute2"],
     "ForecastDetail": ["id", "Category", "CustomerId", "CustomerSite",
                        "PartName", "PartSite", "Date", "Quantity",
-                       "DemandType", "InputUoM", "UoMQuantity"],
+                       "DemandType", "InputUoM", "UoMQuantity",
+                       "Attribute1", "Attribute2"],
     # ExpiryDate (section 63.4): the lot layer a receipt opens expires that day
     "ScheduledReceipt": ["id", "Id", "Line", "Site", "Type", "PartName",
                          "Status", "Supplier", "StartDate", "DueDate",
-                         "Quantity", "ExpiryDate", "Pool"],
+                         "Quantity", "ExpiryDate", "Attribute1", "Attribute2", "Pool"],
     "OnHand": ["id", "PartName", "Site", "Type", "Location", "Quantity",
-               "ExpiryDate", "Pool"],
+               "ExpiryDate", "Pool", "Attribute1", "Attribute2"],
 
     # ---- tsmc custom ----
     "ProductToEDPart": ["id", "Product", "EDPartName", "EDPartSite"],
@@ -166,7 +176,10 @@ SCHEMA = {
     # section 64.5: the multi-level search's chosen action for one late top
     # demand (date / qty carry the substitute action's amount)
     "MlsDecision": ["id", "demand_ref", "node", "action", "param", "date", "qty",
-                    "before_late", "after_late"],
+                    "before_late", "after_late",
+                    # section 75: the search round and, with LoggingRule =
+                    # UnsatisfiedDemand, every candidate's trial (JSON)
+                    "level", "trials"],
 }
 
 TABLES = list(SCHEMA)

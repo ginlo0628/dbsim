@@ -60,8 +60,8 @@ def sha(obj):
 def test_families_are_the_twenty_of_section_61_4():
     want = ["lead_time", "netting", "order_policy", "safety_stock", "sourcing", "mps_consumption",
             "scheduling", "promising", "pegging", "priority_allocation", "capacity", "substitution",
-            "coproducts", "expiry", "effectivity", "pooling", "mls", "forecasting", "optimization",
-            "global"]
+            "coproducts", "expiry", "effectivity", "pooling", "attributes", "mls", "forecasting",
+            "optimization", "global"]     # section 74 adds attributes
     assert list(knobs.FAMILY_IDS) == want
     assert [f["id"] for f in knobs.FAMILIES] == want
     for f in knobs.FAMILIES:
@@ -71,8 +71,8 @@ def test_families_are_the_twenty_of_section_61_4():
 def test_registry_has_about_a_hundred_knobs_with_honest_counts():
     c = knobs.counts()
     assert c["implemented"] >= 30, c
-    assert c["planned"] >= 60, c
-    assert 90 <= len(knobs.KNOBS) <= 200, len(knobs.KNOBS)     # section 64: wave 3 registers ~25 more
+    assert c["planned"] >= 50, c                          # sections 74 / 75 implemented a few
+    assert 90 <= len(knobs.KNOBS) <= 260, len(knobs.KNOBS)     # section 64: wave 3 registers ~25 more; 74 / 75 ~15
     assert sum(c.values()) == len(knobs.KNOBS)
 
 
@@ -1403,6 +1403,10 @@ def test_wave_3_knobs_are_implemented_and_the_rest_of_the_wave_stays_planned():
         "OnHand.Pool", "ScheduledReceipt.Pool",
         "MultiLevelSearchRule.ProcessingRule", "MultiLevelSearchRule.SynchronizationRule",
         "GlobalSetting.MlsCandidates", "GlobalSetting.MlsMaxDemands",
+        # section 75 (MLS phase 2) implements these wave-3 records
+        "MultiLevelSearchRule.SourceEffectivityRule", "MultiLevelSearchRule.FutureAvailability",
+        "MultiLevelSearchRule.LoggingRule", "GlobalSetting.MultiLevelSearchRule",
+        "GlobalSetting.MLSPartSourceLimit", "PartSource.SecondaryPriority",
         "PartSource.KanbanBinQty", "PartSource.KanbanBins", "OrderPolicy.DaysSupplyRule"}
     for n, k in wave3.items():
         if n not in implemented:
@@ -1418,4 +1422,166 @@ def test_wave_3_knobs_are_implemented_and_the_rest_of_the_wave_stays_planned():
     assert {"KanbanBinQty", "KanbanBins"} <= set(SCHEMA["PartSource"])
     for t in ("IndependentDemand", "OnHand", "ScheduledReceipt"):
         assert "Pool" in SCHEMA[t], t
-    assert registry.CALCULATED[-4:] == ["ATP", "Allocation", "WhereUsedDemand", "WhereUsedSupply"]
+    assert registry.CALCULATED[-6:-2] == ["ATP", "Allocation", "WhereUsedDemand", "WhereUsedSupply"]
+
+
+# =============================================================================
+# 12. sections 74 / 75 (attribute-based planning, MLS phase 2): the probe
+#     network grows an attribute part and three more searched parts, and the
+#     plan observable grows the attribute allotment and the MLS decision rows
+# =============================================================================
+# ABPZ (PartType Abp, AttributeRule Net): stock 100 made at Fab2, a Fab1
+# receipt on 10-25, the primary source at Fab1 (lead 10, multiple 30) and a
+# Fab2 source (lead 12); four customers -- CPT wants Fab2, DMO Fab1, BPM Fab1
+# or Fab2, AMC anything (and Attribute2 = K, the forecast stream it consumes);
+# a ceiling of 50 for stream K and 400 common. MLSS has four alternate
+# sources (one effective only from 11-05) so the ranking, the source limit and
+# the effectivity rule each pick another; MLST <- MLSC needs two rounds; MLSP
+# is hopeless and of a Partial demand type.
+_plan_net_v17 = plan_net
+_plan_digest_v17 = plan_digest
+
+
+def _wave4_grow(store):
+    t_part, t_src = store.table("Part"), store.table("PartSource")
+    t_id, t_oh, t_sr = store.table("IndependentDemand"), store.table("OnHand"), store.table("ScheduledReceipt")
+
+    def part(name, typ, lead, mls="Default", multiple=0.0):
+        node = f"{name}@F1"
+        t_part.append({"id": node, "Name": name, "Site": "F1", "Description": name, "Type": typ,
+                       "UnitOfMeasure": "EA", "ProductFamily": "GEN", "SafetyStock": 0.0,
+                       "SafetyStockPolicy": "Default", "MultiLevelSearchRule": mls,
+                       "ExcessFence": 0, "MinimumShelfLife": 0, "SupplyShareFence": 0})
+        t_src.append({"id": f"AUTO-{node}", "PartName": name, "Site": "F1", "SupplierId": "INTERNAL",
+                      "SourceId": f"AUTO-{node}", "Type": "Buy", "Priority": 1, "FixedLeadTime": lead,
+                      "DockToStockLeadTime": 0, "MinimumQty": 0.0, "MultipleQty": multiple, "Yield": 1.0,
+                      "OrderPolicy": "LotForLot", "MaximumQty": 0, "PlanningTimeFence": 0,
+                      "KanbanBinQty": 0, "KanbanBins": 0})
+
+    def source(sid, name, prio, lead, sec=0, pre=0, eff_in=None, attr=None):
+        t_src.append({"id": sid, "PartName": name, "Site": "F1", "SupplierId": sid, "SourceId": sid,
+                      "Type": "Buy", "Priority": prio, "FixedLeadTime": lead, "DockToStockLeadTime": 0,
+                      "MinimumQty": 0.0, "MultipleQty": 0.0, "Yield": 1.0, "OrderPolicy": "LotForLot",
+                      "MaximumQty": 0, "PlanningTimeFence": 0, "KanbanBinQty": 0, "KanbanBins": 0,
+                      "SecondaryPriority": sec, "MLSPreTargetSequence": pre, "EffectiveInDate": eff_in,
+                      "Attribute1": attr})
+
+    def order(did, name, qty, due, cust="C1", otype="Forecast", a2=None):
+        t_id.append({"id": did, "Id": did, "Line": "1", "Site": "F1", "PartName": name, "Customer": cust,
+                     "OrderType": otype, "OrderPriority": 1, "DueDate": due, "RequestDate": due,
+                     "Quantity": float(qty), "Status": "Open", "Pool": None, "Attribute2": a2})
+
+    # -- 74: the attribute part
+    part("ABPZ", "Abp", 10, multiple=30.0)
+    t_src.set(t_src.idx_of("AUTO-ABPZ@F1"), "Attribute1", "Fab1")
+    source("PS-ABPZ2", "ABPZ", 2, 12, attr="Fab2")
+    t_oh.append({"id": "OH-ABPZ", "PartName": "ABPZ", "Site": "F1", "Type": "Available", "Location": "MAIN",
+                 "Quantity": 100.0, "ExpiryDate": None, "Pool": None, "Attribute1": "Fab2"})
+    t_sr.append({"id": "R-ABPZ", "Id": "R-ABPZ", "Line": "1", "Site": "F1", "Type": "PO", "PartName": "ABPZ",
+                 "Status": "Open", "Supplier": "Fab1", "StartDate": "2026-10-15", "DueDate": "2026-10-25",
+                 "Quantity": 100.0, "ExpiryDate": None, "Pool": None, "Attribute1": "Fab1"})
+    order("D-ABP-BPM", "ABPZ", 100.0, "2026-11-01", cust="BPM")
+    order("D-ABP-CPT", "ABPZ", 100.0, "2026-11-02", cust="CPT")
+    order("D-ABP-AMC", "ABPZ", 100.0, "2026-11-03", cust="AMC", a2="K")
+    order("D-ABP-DMO", "ABPZ", 100.0, "2026-11-04", cust="DMO")
+    t_fd = store.table("ForecastDetail")
+    for fid, a2, qty in (("FD-ABPK", "K", 50.0), ("FD-ABPC", None, 400.0)):
+        t_fd.append({"id": fid, "Category": "BASECASD_Current", "CustomerId": "X1", "CustomerSite": "HQ",
+                     "PartName": "ABPZ", "PartSite": "F1", "Date": "2026-11-15", "Quantity": qty,
+                     "DemandType": "CASD", "InputUoM": "EA", "UoMQuantity": None, "Attribute2": a2})
+    t_am = store.table("AttributeMap")
+    for rid, typ, frm, fval, to, tval in (
+            ("R-BPM", "SpSlct", "Customer", "BPM", "Attribute1", "Fab1, Fab2"),
+            ("R-CPT", "SpSlct", "Customer", "CPT", "Attribute1", "Fab2"),
+            ("R-DMO", "SpSlct", "Customer", "DMO", "Attribute1", "Fab1"),
+            ("R-A1", "SpSlct", "Attribute1", "Q", "Attribute1", "Fab2"),
+            ("R-FC", "FcT", "Attribute2", None, None, None)):
+        t_am.append({"id": rid, "Type": typ, "FromAttributeName": frm, "FromAttributeValue": fval,
+                     "ToAttributeName": to, "ToAttributeValue": tval, "Enabled": "Y", "Weight": None})
+    t_amt = store.table("AttributeMapType")
+    for v, sup, fc in (("SpSlct", "Y", "N"), ("FcT", "N", "Y")):
+        if t_amt.idx_of(v) is None:
+            t_amt.append(registry.policy_row("AttributeMapType", v))
+        t_amt.set(t_amt.idx_of(v), "supply_selection", sup)
+        t_amt.set(t_amt.idx_of(v), "forecast_consumption", fc)
+    pt = store.table("PartType")
+    if pt.idx_of("Abp") is None:
+        pt.append({"id": "Abp", "value": "Abp", **knobs.seed_defaults("PartType"),
+                   "processing_rule": "MRP", "explode_rule": "Always", "safety_stock_rule": "Always",
+                   "description": "Attribute-based parts"})
+    pt.set(pt.idx_of("Abp"), "attribute_rule", "Net")
+
+    # -- 75: ranked alternate sources (SA is appended first, so it wins a full tie with SB)
+    part("MLSS", "Buy", 40, mls="Search")
+    order("D-MLSS", "MLSS", 100.0, "2026-11-01")
+    source("PS-MLSSA", "MLSS", 2, 5, sec=5)
+    source("PS-MLSSB", "MLSS", 2, 30, sec=1)
+    source("PS-MLSSC", "MLSS", 2, 1, sec=3)
+    source("PS-MLSSD", "MLSS", 2, 2, sec=0, eff_in="2026-11-05")
+    # -- 75: two rounds (the assembly source first, then the component source)
+    part("MLST", "Make", 40, mls="Search")
+    part("MLSC", "Buy", 10)
+    store.table("BillOfMaterial").append({"id": "B-MLSTC", "AssemblyName": "MLST", "AssemblySiteValue": "F1",
+                                          "ComponentName": "MLSC", "ComponentSiteValue": "F1", "QuantityPer": 1.0,
+                                          "Scrap": 0.0, "Type": "Normal", "OptionRatio": 100.0})
+    order("D-MLST", "MLST", 100.0, "2026-11-01")
+    source("PS-MLST2", "MLST", 2, 30)
+    source("PS-MLSC2", "MLSC", 2, 1)
+    # -- 75: partial planning (a demand type of its own, Partial in the baseline)
+    part("MLSP", "Buy", 40, mls="Search")
+    order("D-MLSP", "MLSP", 100.0, "2026-11-01", otype="PartialT")
+    t_dt = store.table("DemandType")
+    if t_dt.idx_of("PartialT") is None:
+        t_dt.append(registry.policy_row("DemandType", "PartialT"))
+    t_dt.set(t_dt.idx_of("PartialT"), "planning_rule", "Partial")
+    return store
+
+
+def plan_net(H):  # noqa: F811 -- the section 74 / 75 network wraps the wave-3 one
+    store, base = _plan_net_v17(H)
+    _wave4_grow(store)
+    return store, base
+
+
+def plan_digest(sc):  # noqa: F811 -- the wave-3 observable plus attribute allotment and MLS rows
+    res = plan(sc, today=TODAY)
+    alloc = sorted((a["node"], a["demand_ref"], a["supply_ref"], round(a["qty"], 6))
+                   for nr in res.nodes.values() for a in (getattr(nr, "attr_alloc", None) or ()))
+    mls_rows = sorted(tuple(sorted((k, str(v)) for k, v in sc.row_dict("MlsDecision", i).items()))
+                      for i in sc.rows("MlsDecision")) if sc.has_table("MlsDecision") else []
+    return sha([_plan_digest_v17(sc), alloc, mls_rows])
+
+
+for _p in NODE_PASSES + ("global", "promise"):
+    OBSERVABLE[_p] = plan_digest
+
+INPUT_PROBES.update({
+    "IndependentDemand.Attribute1": ("IndependentDemand", "D-ABP-AMC", "Q"),
+    "OnHand.Attribute1": ("OnHand", "OH-ABPZ", "Fab9"),
+    "ScheduledReceipt.Attribute1": ("ScheduledReceipt", "R-ABPZ", "Fab9"),
+    "PartSource.Attribute1": ("PartSource", "AUTO-ABPZ@F1", "Fab9"),
+    "AttributeMap.Enabled": ("AttributeMap", "R-CPT", "N"),
+    "AttributeMap.Weight": ("AttributeMap", "R-BPM", 7.5),
+    "PartSource.SecondaryPriority": ("PartSource", "PS-MLSSA", 1),
+    "PartSource.MLSPreTargetSequence": ("PartSource", "PS-MLSSC", 5),
+})
+
+
+def test_sections_74_75_knobs_are_wave_4_or_flipped_wave_3():
+    wave4 = {k.name for k in knobs.KNOBS.values() if k.wave == 4}
+    assert wave4 == {
+        "PartType.AttributeRule", "PartType.AttributeExcessRule", "PartType.AttributeFlowToCommon",
+        "AttributeMapType.SupplySelection", "AttributeMapType.ForecastConsumption", "AttributeMap.Enabled",
+        "AttributeMap.Weight", "IndependentDemand.Attribute1", "OnHand.Attribute1",
+        "ScheduledReceipt.Attribute1", "PartSource.Attribute1",
+        "PartSource.MLSPreTargetSequence", "GlobalSetting.MlsDepth", "GlobalSetting.MlsLatenessTolerance"}
+    assert all(knobs.KNOBS[n].status == "implemented" for n in wave4)
+    assert knobs.KNOBS["DemandType.PlanningRule"].status == "implemented"
+    assert knobs.KNOBS["GlobalSetting.MultiLevelSearchRule"].allowed() == ["PerPart", "Use", "Ignore"]
+    assert registry.GOVERNS["AttributeMapType"] == [("AttributeMap", "Type")]
+    assert registry.CALCULATED[-2:] == ["AttributeAllotment", "MLSActivity"]
+    for t in ("IndependentDemand", "ForecastDetail", "OnHand", "ScheduledReceipt", "PartSource"):
+        assert {"Attribute1", "Attribute2"} <= set(SCHEMA[t]), t
+    left = {k.name for k in knobs.KNOBS.values() if k.family == "mls" and k.status == "planned"}
+    assert left == {"MultiLevelSearchRule.ShortTermExcess", "MultiLevelSearchRule.ScheduledSupplyRule",
+                    "GlobalSetting.MLSSynchronizationRule", "OrderPriority.MLSAllocationRule"}

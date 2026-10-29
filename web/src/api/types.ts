@@ -1677,7 +1677,7 @@ export interface BenchOut {
 
 // ------------------------------------------------- algorithm knobs (§61)
 
-/** The twenty families of §61.4, in that order (the Algorithms tab lists them even when a family has no knob yet). */
+/** The families of §61.4 (§74 adds attributes), in that order (the Algorithms tab lists them even when a family has no knob yet). */
 export const KNOB_FAMILIES = [
   "lead_time",
   "netting",
@@ -1695,6 +1695,7 @@ export const KNOB_FAMILIES = [
   "expiry",
   "effectivity",
   "pooling",
+  "attributes",
   "mls",
   "forecasting",
   "optimization",
@@ -1713,7 +1714,7 @@ export type KnobStatus = "implemented" | "partial" | "planned";
  * as data. The badge for it is shown only once the knob is implemented.
  */
 export type KnobReadBy = "prepare" | "shape" | "net" | "explode" | "global" | "promise" | "conversion" | "balance";
-export type KnobWave = 0 | 1 | 2 | 3;
+export type KnobWave = 0 | 1 | 2 | 3 | 4;
 
 /** enum/yn: the allowed values; int: [min, max]; other kinds: null */
 export type KnobValues = string[] | [number, number] | null;

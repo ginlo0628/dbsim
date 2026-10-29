@@ -88,6 +88,21 @@ def _pool_of(v):
     return str(v).strip() if v not in (None, "") else None
 
 
+def _tag_attr(ev, rules, sig, ctx):
+    """Section 74: a demand carries its signature as ``attr`` only when a
+    supply-selection rule restricts it (an unrestricted demand leaves the node
+    on the plain netting); with forecast consumption by attribute the part of
+    the signature the consumption rules look at rides as ``fcattr``."""
+    if not sig:
+        return
+    if rules.requirement(sig):
+        ev["attr"] = sig
+    if getattr(ctx, "attr_fc", False):
+        f = rules.fc_sig(sig)
+        if f:
+            ev["fcattr"] = f
+
+
 def demand_events(sc, ix, node, ctx, part_row=None, meta=True):
     """(ceiling_by_month, orders, plain) of ``node`` under the knobs.
 
@@ -105,6 +120,8 @@ def demand_events(sc, ix, node, ctx, part_row=None, meta=True):
     commit_high = bool(meta) and resolve("PartType.CommitLevel", part_row=part_row,
                                          node=node, ctx=ctx) == "High"
     pooled = bool(meta) and bool(getattr(ctx, "pool_rule", False))
+    # section 74: the demand's attribute signature rides on the event
+    rules = getattr(ctx, "attr_rules", None) if meta else None
     for i in (ix.demands.get(node, ()) if orders_count else ()):
         row = Row(sc, "IndependentDemand", i)
         rule = resolve("DemandType.ProcessingRule", order_row=row, ctx=ctx)
@@ -135,6 +152,8 @@ def demand_events(sc, ix, node, ctx, part_row=None, meta=True):
                 p = _pool_of(sc.get("IndependentDemand", i, "Pool"))
                 if p is not None:
                     ev["pool"] = p
+            if rules is not None:
+                _tag_attr(ev, rules, rules.sig_of_row(sc, "IndependentDemand", i), ctx)
         if rule == "SalesActual":
             consumes = True
         else:
@@ -148,6 +167,8 @@ def demand_events(sc, ix, node, ctx, part_row=None, meta=True):
         ev = {"date": sc.get("ForecastDetail", i, "Date"), "kind": "demand",
               "qty": round(num(sc.get("ForecastDetail", i, "Quantity")), 6),
               "ref": f"FD:{fid}", "peg": f"FD:{fid}"}
+        if rules is not None:
+            _tag_attr(ev, rules, rules.sig_of_row(sc, "ForecastDetail", i), ctx)
         consumes = resolve("ForecastCategory.Consumes",
                            fc_row=Row(sc, "ForecastDetail", i), ctx=ctx) == "Y"
         (orders if consumes else plain).append(ev)
@@ -184,11 +205,16 @@ def run(ctx):
     if ceiling:
         # real orders eat into the monthly ceiling; whatever is left over stays
         # in the plan as remaining forecast, so the month totals max(ceiling, orders)
-        from engine.demand import consume
-        c = consume(ceiling, orders, node, before=ctx.before, after=ctx.after,
-                    order=ctx.cons_order)
-        ctx.casd = c["rows"]
-        remainder = c["events"]
+        if ctx.attr_fc:
+            # section 74.4: forecast consumption by attribute signature
+            from engine.passes.attributes import consume_by_attr
+            ctx.casd, remainder = consume_by_attr(ctx, ctx.attr_rules, ceiling, orders)
+        else:
+            from engine.demand import consume
+            c = consume(ceiling, orders, node, before=ctx.before, after=ctx.after,
+                        order=ctx.cons_order)
+            ctx.casd = c["rows"]
+            remainder = c["events"]
         if ctx.dtf_rule != "Ignore":
             # section 62.1: remaining forecast dated before the demand time
             # fence is dropped (DropForecast) or moved onto the fence (MoveForecast)
@@ -224,6 +250,8 @@ def run(ctx):
             p = _pool_of(sc.get("ScheduledReceipt", i, "Pool"))
             if p is not None:
                 ev["pool"] = p
+        if ctx.attr_rules is not None:
+            ev["srow"] = i            # section 74: the lot's supply attributes are read off the row
         events.append(ev)
     for e in ctx.dep_demand:
         events.append(e)
@@ -294,6 +322,22 @@ def run(ctx):
             events = [e for e in events if not (e["kind"] == "demand" and e["qty"] <= EPS)]
             events.extend(unmet)
             ctx.unmet = round(sum(u["qty"] for u in unmet), 6)
+
+    # section 75: a top demand the multi-level search gave up on (Partial
+    # planning) is recorded as unmet -- it no longer takes supply
+    unsat = {r.get("demand_ref") for r in mls_rows if r.get("action") == "unsatisfied"}
+    if unsat:
+        given_up = []
+        kept = []
+        for e in events:
+            if e["kind"] == "demand" and e.get("ref") in unsat:
+                given_up.append({"date": e["date"], "kind": "unmet", "qty": e["qty"], "ref": e["ref"],
+                                 "peg": e.get("peg")})
+            else:
+                kept.append(e)
+        if given_up:
+            events = kept + given_up
+            ctx.unmet = round(ctx.unmet + sum(u["qty"] for u in given_up), 6)
 
     if ctx.commit_high:
         # section 62.1: same-day demands rank by planning priority (lower

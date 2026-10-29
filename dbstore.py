@@ -348,6 +348,10 @@ def reconcile_columns(store):
     for name, cols in list(SCHEMA.items()) + list(CONTROL_SCHEMA.items()):
         t = store.tables.get(name)
         if t is None:
+            # a table the snapshot predates (section 74 AttributeMap /
+            # AttributeMapType): created empty, so the UI and the engine see it
+            store.add_table(name, list(cols))
+            added[name] = list(cols)
             continue
         for c in cols:
             if c not in t.cols:

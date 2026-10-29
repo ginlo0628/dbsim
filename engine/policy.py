@@ -38,7 +38,7 @@ _ROW_KW = {"Part": "part_row", "PartSource": "source_row", "IndependentDemand": 
            "BillOfMaterial": "bom_row", "ForecastDetail": "fc_row",
            "ScheduledReceipt": "sr_row", "OnHand": "oh_row", "Site": "site_row",
            "Constraint": "constraint_row", "AlternatePart": "alt_row",
-           "SubstituteGroup": "sg_row"}
+           "SubstituteGroup": "sg_row", "AttributeMap": "am_row"}
 
 
 class PolicyContext:
@@ -99,13 +99,13 @@ def _profile_of(ctx, node):
 
 def resolve(knob, *, node=None, part_row=None, source_row=None, order_row=None, bom_row=None,
             fc_row=None, sr_row=None, oh_row=None, site_row=None, constraint_row=None,
-            alt_row=None, sg_row=None, ctx=None):
+            alt_row=None, sg_row=None, am_row=None, ctx=None):
     spec = KNOBS[knob]
     table, col = spec.table, spec.column
     rows = {"Part": part_row, "PartSource": source_row, "IndependentDemand": order_row,
             "BillOfMaterial": bom_row, "ForecastDetail": fc_row, "ScheduledReceipt": sr_row,
             "OnHand": oh_row, "Site": site_row, "Constraint": constraint_row,
-            "AlternatePart": alt_row, "SubstituteGroup": sg_row}
+            "AlternatePart": alt_row, "SubstituteGroup": sg_row, "AttributeMap": am_row}
     if ctx is not None:
         if rows["Part"] is None:
             rows["Part"] = getattr(ctx, "part_row", None)

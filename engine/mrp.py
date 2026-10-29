@@ -130,7 +130,7 @@ class Index:
                  "calendars", "tp_lead", "yields",
                  "constraints", "cavail", "src_constraints", "constraint_nodes",
                  "alt_pairs", "alt_of", "alt_rev", "sub_groups",
-                 "allotments",
+                 "allotments", "attr_rules",
                  "deferrals", "sub_from", "sub_to", "allocations", "mls", "mls_to", "mls_nodes",
                  "where_used", "name_nodes",
                  "jdp_of_snp", "casdp_of_jdp", "snps_of_jdp", "jdps_of_casdp")
@@ -166,6 +166,8 @@ class Index:
         self.sub_groups = {}         # (group value, site | None) -> SubstituteGroup.Type
         # §64.3 allotments (light epoch): node -> [(bucket raw, customer, qty)]
         self.allotments = {}
+        # §74 attribute rules (light epoch; None = no usable AttributeMap row)
+        self.attr_rules = None
         # §63 / §64 decisions as data (decision epoch): the node passes' inputs
         self.deferrals = {}          # node -> [deferral row dict]
         self.sub_from = {}           # from_node -> [decision row dict]
@@ -574,6 +576,7 @@ def _attach_lookups(ix, lookups):
     for k in ("constraints", "cavail", "src_constraints", "constraint_nodes",
               "alt_pairs", "alt_of", "alt_rev", "sub_groups", "allotments"):
         setattr(ix, k, lookups[k])
+    ix.attr_rules = lookups.get("attr_rules")
 
 
 def _sorted_rows(sc, table):
@@ -649,7 +652,10 @@ def _attach_light(sc, ix):
         _attach_maps(ix, maps)
         filtered = any(p["forecast_categories"] or p["ceiling_categories"]
                        for p in profiles.values())
-        cached = (fe, convert(sc, ix, ctl), ctl, filtered, ce, profiles, maps, build_lookups(sc))
+        lookups = build_lookups(sc)
+        from engine.passes.attributes import build_rules
+        lookups["attr_rules"] = build_rules(sc, ctl)          # §74
+        cached = (fe, convert(sc, ix, ctl), ctl, filtered, ce, profiles, maps, lookups)
         sc._fc_cache = cached
     ix.conv = cached[1]
     ix.forecast = cached[1]["forecast"]
@@ -695,6 +701,8 @@ class NodeResult:
     # §64.2: demand the allocation pass left unmet (the sum of the node's
     # ``unmet`` events)
     unmet: float = 0.0
+    # §74: which supply the attribute path gave to which demand
+    attr_alloc: list = field(default_factory=list)
 
     def exceptions(self):
         """{exception: count} over the node's planned rows ("" rows excluded).
@@ -762,6 +770,7 @@ class PlanResult:
                 raw_demand=dict(nr.raw_demand) if getattr(nr, "raw_demand", None) else None,
                 safety_pre=list(getattr(nr, "safety_pre", None) or []),
                 unmet=getattr(nr, "unmet", 0.0),
+                attr_alloc=[dict(a) for a in (getattr(nr, "attr_alloc", None) or [])],
             )
             cp.onhand = getattr(nr, "onhand", 0.0)
             r.nodes[n] = cp
@@ -1018,6 +1027,7 @@ def compute_node(sc, node, dep_demand, today=TODAY, ix=None):
     res.scrap = ctx.scrap
     res.raw_demand = ctx.raw_demand
     res.unmet = ctx.unmet
+    res.attr_alloc = ctx.attr_alloc
     return res
 
 

@@ -30,7 +30,7 @@ from time import perf_counter
 
 from engine.incremental import IncrementalPlanner
 from engine.mrp import TODAY, PlanResult, get_index
-from engine.passes.context import EPS, KIND_ORDER, Row, num
+from engine.passes.context import EPS, GAP_EXCEPTIONS, KIND_ORDER, Row, num
 
 _ctp_seq = count(1)
 
@@ -188,7 +188,7 @@ def _segments(ip, node, did, qty, due_date, late, incremental):
     due = date.fromisoformat(due_date)
     nr = ip.res.nodes.get(node)
     own = sorted((p for p in (nr.planned if nr else []) if p.get("peg") == did
-                  and p.get("exception") not in ("no_orders", "kanban")),
+                  and p.get("exception") not in GAP_EXCEPTIONS),
                  key=lambda p: (p["receipt_date"], p["ref"]))
     if not incremental or not own:
         return [{"date": (due + timedelta(days=late)).isoformat(), "qty": round(qty, 6)}]

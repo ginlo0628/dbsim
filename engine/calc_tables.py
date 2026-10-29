@@ -29,6 +29,9 @@ COLUMNS = {
                    "allocated", "short"],
     "WhereUsedDemand": ["top_demand", "node", "supply_ref", "qty", "level"],
     "WhereUsedSupply": ["supply_ref", "node", "top_demand", "qty"],
+    # section 74 / 75
+    "AttributeAllotment": ["node", "demand_ref", "attr", "supply_ref", "supply_kind", "date", "qty"],
+    "MLSActivity": ["demand_ref", "level", "node", "action", "param", "late_days", "chosen"],
 }
 
 # NodePlan over every node at large scale is ~100k rows of pure formatting
@@ -167,6 +170,38 @@ def _where_used_supply(sc, res):
         yield [sref, node, top, qty]
 
 
+def _attribute_allotment(res):
+    """§74: the attribute path's supply-to-demand allotment of every node."""
+    for node in sorted(res.nodes):
+        for a in getattr(res.nodes[node], "attr_alloc", None) or ():
+            yield [a.get("node"), a.get("demand_ref"), a.get("attr"), a.get("supply_ref"),
+                   a.get("supply_kind"), a.get("date"), a.get("qty")]
+
+
+def _mls_activity(sc):
+    """§75: the MlsDecision rows' trials (LoggingRule = UnsatisfiedDemand), one
+    row per candidate tried, the chosen one flagged."""
+    import json
+
+    if not sc.has_table("MlsDecision"):
+        return
+    rows = [sc.row_dict("MlsDecision", i) for i in sc.rows("MlsDecision")]
+    rows.sort(key=lambda r: (str(r.get("demand_ref")), int(r.get("level") or 1), str(r.get("id"))))
+    for r in rows:
+        raw = r.get("trials")
+        if not raw:
+            continue
+        try:
+            trials = json.loads(raw)
+        except (TypeError, ValueError):
+            continue
+        for t in trials:
+            yield [r.get("demand_ref"), int(r.get("level") or 1), t.get("node"), t.get("action"),
+                   t.get("param") or "", t.get("late_days"),
+                   "Y" if (t.get("action") == r.get("action") and (t.get("param") or "") == (r.get("param") or "")
+                           and t.get("node") == r.get("node")) else "N"]
+
+
 def _casd_rows(sc, ix):
     cols = COLUMNS["CASD"]
     for r in _casd(sc, ix):
@@ -203,6 +238,10 @@ def materialize(sc, ip, name, limit=50, offset=0, q="", sort=None, desc=False):
         rows = list(_where_used_demand(sc, res))
     elif name == "WhereUsedSupply":
         rows = list(_where_used_supply(sc, res))
+    elif name == "AttributeAllotment":
+        rows = list(_attribute_allotment(res))
+    elif name == "MLSActivity":
+        rows = list(_mls_activity(sc))
     else:
         rows = list(_casd_rows(sc, get_index(sc)))
 

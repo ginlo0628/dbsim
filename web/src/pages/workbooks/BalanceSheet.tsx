@@ -525,7 +525,7 @@ export function mlsFromNode(info: NodeOut | null | undefined): MlsAction[] {
 }
 
 /** Known MLS action names get a label; anything else shows its wire name. */
-const MLS_ACTION_LABELS = new Set(["release_early", "early_release", "substitute", "substitution", "alt_source", "source", "alternate_source"]);
+const MLS_ACTION_LABELS = new Set(["release_early", "early_release", "substitute", "substitution", "alt_source", "source", "alternate_source", "unsatisfied"]);
 
 function DetailDrawer({
   open,

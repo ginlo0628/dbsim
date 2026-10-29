@@ -28,6 +28,8 @@ def _dep(p, date, qty, kind="demand"):
           "peg": p.get("peg") if kind == "demand" else None}
     if p.get("pool"):
         ev["pool"] = p["pool"]
+    if p.get("attr") and kind == "demand":
+        ev["attr"] = p["attr"]       # section 74: attributes travel down the structure
     return ev
 
 
@@ -44,7 +46,10 @@ def _effective(sc, b, when):
 def _source_yield(ctx, p):
     """The yield of the source supplying planned order ``p``: the prepared
     source's, or the yield of the row effective on the order's due date when
-    SourceEffectivity = Y (section 62.3)."""
+    SourceEffectivity = Y (section 62.3); section 74: an order the attribute
+    path raised from another source carries that source's yield."""
+    if p.get("yield") is not None:
+        return p["yield"]
     return ctx.source_on(p["receipt_date"])[2] if ctx.source_eff else ctx.yld
 
 
@@ -116,7 +121,10 @@ def run(ctx):
     planned = [p for p in ctx.planned if p.get("exception") not in GAP_EXCEPTIONS]
     explode = ctx.explode
     bom_rows = ix.boms.get(node) if ctx.may_explode else None
-    if bom_rows and planned:
+    # section 74: an order raised from a Transfer source explodes no BOM
+    bom_planned = [p for p in planned if p.get("source_type") != "Transfer"]
+    if bom_rows and bom_planned:
+        planned_all, planned = planned, bom_planned
         memo = {}
         shares = _group_shares(ctx, bom_rows)
         for b in bom_rows:
@@ -164,10 +172,12 @@ def run(ctx):
                     continue
                 bucket.append(_dep(p, p["release_date"], q))
 
+        planned = planned_all
     tr_rows = ix.transfers.get(node) if ctx.may_explode else None
     if tr_rows and planned:
         part = ctx.part("Name")
         for t in tr_rows:
+            tid = str(sc.get("PartSource", t, "id"))
             tp = sc.get("PartSource", t, "TransferPartName") or part
             src = f'{tp}@{sc.get("PartSource", t, "TransferPartSite")}'
             bucket = None
@@ -176,6 +186,9 @@ def run(ctx):
                 # the orders due inside its effectivity window; a row that
                 # carries none feeds the supplying site nothing at all
                 if ctx.source_eff and not ctx.source_effective(t, p["receipt_date"]):
+                    continue
+                # section 74: an order from a named source feeds only that source
+                if p.get("source") and p["source"] != tid:
                     continue
                 if bucket is None:
                     bucket = explode.setdefault(src, [])

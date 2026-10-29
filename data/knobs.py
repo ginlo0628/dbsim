@@ -28,7 +28,7 @@ from dataclasses import dataclass
 FAMILY_IDS = ("lead_time", "netting", "order_policy", "safety_stock", "sourcing",
               "mps_consumption", "scheduling", "promising", "pegging", "priority_allocation",
               "capacity", "substitution", "coproducts", "expiry", "effectivity", "pooling",
-              "mls", "forecasting", "optimization", "global")
+              "attributes", "mls", "forecasting", "optimization", "global")
 
 FAMILIES = [
     {"id": "lead_time", "en": "Lead time", "zh": "前置時間"},
@@ -47,6 +47,7 @@ FAMILIES = [
     {"id": "expiry", "en": "Expiry", "zh": "效期"},
     {"id": "effectivity", "en": "Effectivity", "zh": "生效日期"},
     {"id": "pooling", "en": "Inventory pooling", "zh": "庫存池"},
+    {"id": "attributes", "en": "Attribute-based planning", "zh": "屬性規劃"},
     {"id": "mls", "en": "Multi-level search", "zh": "多層搜尋"},
     {"id": "forecasting", "en": "Forecasting and conversion", "zh": "預測與需求轉換"},
     {"id": "optimization", "en": "Optimization", "zh": "最佳化"},
@@ -60,7 +61,7 @@ KINDS = ("enum", "yn", "int", "number", "text", "list", "date")
 # decide where the nodes land and how far the segments split), not by a pass
 READ_BY = ("prepare", "shape", "net", "explode", "global", "promise", "conversion", "balance", "load")
 STATUSES = ("implemented", "partial", "planned")
-WAVES = (0, 1, 2, 3)
+WAVES = (0, 1, 2, 3, 4)     # 4 = section 74 (attributes) and section 75 (MLS phase 2)
 
 
 @dataclass(frozen=True)
@@ -153,6 +154,12 @@ CONTROL_TABLES = {t.name: t for t in (
                  "Whether late top-level demands of parts naming this rule are searched for a better "
                  "release, substitute or source, and how late orders are dated",
                  "指名此規則的料件遲交頂層需求是否搜尋更好的下料日、替代料或來源，以及遲交單怎麼定日期"),
+    # ---- section 74: attribute-based planning -- what an AttributeMap rule is used for
+    ControlTable("AttributeMapType", (("AttributeMap", "Type"),), False,
+                 "Attribute Map Types", "屬性規則型別",
+                 "Whether AttributeMap rules of each Type restrict supply allotment, forecast "
+                 "consumption, or both",
+                 "每種 AttributeMap.Type 的規則用在供給分配、預測沖銷或兩者"),
     # ---- v19 (section 69): TM32 x BOP
     ControlTable("BopPolicy", (("BopRule", "id"),), False,
                  "BOP Policies", "BOP 政策",
@@ -550,8 +557,12 @@ _k("BOMType.ExplodeNegatives", "BOMType.ExplodeNegatives", "coproducts", "bom", 
    "Y ＝ CoProduct／ByProduct 型 BOM 的負用量列在子件產生收料（|QuantityPer|×母件量×配比，日期＝母件收料日，ref 帶 CO:）；"
    "N ＝ 負用量列照舊跳過")
 _k("DemandType.PlanningRule", "DemandType.PlanningRule", "netting", "order", "enum",
-   ("Full", "Partial"), "Full", "DemandType", "planning_rule", "net", P, 1,
-   "Whether demands of this type may be satisfied partially", "此型別需求可否部分滿足")
+   ("Full", "Partial"), "Full", "DemandType", "planning_rule", "global", I, 1,
+   "Partial: the multi-level search may give up on a top-level demand of this type that is still "
+   "later than GlobalSetting.MlsLatenessTolerance days after the search (MlsDecision unsatisfied; the "
+   "demand becomes unmet and stops taking supply); Full: always planned",
+   "Partial ＝ 多層搜尋完仍遲交超過 GlobalSetting.MlsLatenessTolerance 天的此型別頂層需求可放棄（MlsDecision unsatisfied，"
+   "需求改為未滿足、不再占用供給）；Full ＝ 一律規劃")
 _k("OrderPolicy.YieldUsage", "OrderPolicy.YieldUsage", "netting", "partsource", "enum",
    ("YieldFraction", "Ignore"), "YieldFraction",
    "OrderPolicy", "yield_usage", "explode", I, 1,
@@ -1072,6 +1083,59 @@ _k("PartType.PoolSafetyStockRule", "MUEPoolNettingType.SafetyStockRule", "poolin
    "Which pool carries the safety stock; the engine keeps it in the default pool for now",
    "安全庫存歸哪個池；引擎目前固定放預設池")
 
+# ---- attributes (section 74)
+_k("PartType.AttributeRule", "MUEPoolNettingType.AttributeRule", "attributes", "part", "enum",
+   ("Ignore", "Net"), "Ignore", "PartType", "attribute_rule", "net", I, 4,
+   "Net: supply of parts of this type is allotted by attribute -- a demand matching an enabled "
+   "AttributeMap rule only takes on-hand, receipts and part sources whose attributes satisfy the rule, "
+   "demands with fewer choices first; Ignore: attributes are carried down but not checked",
+   "Net ＝ 此型別料件依屬性分配供給：符合已啟用 AttributeMap 規則的需求只能用屬性合格的庫存、在途與來源，選擇少的需求先拿；"
+   "Ignore ＝ 屬性照樣往下傳，但不檢查")
+_k("PartType.AttributeExcessRule", "MUEPoolNettingType.AttributeExcessRule", "attributes", "part", "enum",
+   ("Ignore", "Use"), "Ignore", "PartType", "attribute_excess_rule", "net", I, 4,
+   "Who may use the lot-sizing excess of a planned order raised for an attributed demand: Ignore = "
+   "only demands with the same attributes; Use = any demand the source's attributes qualify for",
+   "為某屬性需求開的計畫單，批量多出來的量誰能用：Ignore ＝ 只有同屬性的需求；Use ＝ 來源屬性合格的任何需求")
+_k("PartType.AttributeFlowToCommon", "MUEPoolNettingType.AttributeFlowToCommon", "attributes", "part", "enum",
+   ("Ignore", "Forecast"), "Ignore", "PartType", "attribute_flow_to_common", "shape", I, 4,
+   "With attribute forecast consumption: Forecast = actuals that used up the forecast of their own "
+   "attributes go on to consume the common (unattributed) forecast; Ignore = they stop",
+   "依屬性沖銷預測時：Forecast ＝ 吃完同屬性預測的實單再去吃公共（無屬性）預測；Ignore ＝ 到此為止")
+_k("AttributeMapType.SupplySelection", "AttributeMapType.SupplySelection", "attributes", "global", "yn",
+   None, "Y", "AttributeMapType", "supply_selection", "net", I, 4,
+   "Rules of this type restrict which supply a matching demand may take",
+   "此型別的規則限制符合的需求能拿哪些供給")
+_k("AttributeMapType.ForecastConsumption", "AttributeMapType.ForecastConsumption", "attributes", "global", "yn",
+   None, "N", "AttributeMapType", "forecast_consumption", "shape", I, 4,
+   "Rules of this type restrict forecast consumption: a forecast is only consumed by actuals with the "
+   "same attribute values (parts with PartType.AttributeRule = Net)",
+   "此型別的規則限制預測沖銷：預測只被同屬性值的實單沖（PartType.AttributeRule ＝ Net 的料）")
+_k("AttributeMap.Enabled", "AttributeMap.Enabled", "attributes", "global", "yn", None, "Y",
+   "AttributeMap", "Enabled", "net", I, 4,
+   "N switches the rule off (blank = on)", "N ＝ 關閉此規則（空白 ＝ 開）")
+_k("AttributeMap.Weight", "AttributeMap.Weight", "attributes", "global", "number", None, 0.0,
+   "AttributeMap", "Weight", "net", I, 4,
+   "Overrides the rule's calculated weight (0 = calculated: 1 for one value, 1/n for a list, 0.5 for a "
+   "comparison or range, 0.25 for a negation); demands with a higher total weight take supply first",
+   "覆寫規則的計算權重（0 ＝ 自動：單值 1、清單 1/n、比較或範圍 0.5、否定 0.25）；總權重高的需求先拿供給")
+_k("IndependentDemand.Attribute1", None, "attributes", "order", "text", None, "",
+   "IndependentDemand", "Attribute1", "net", I, 4,
+   "Generic demand attribute an AttributeMap rule may name (FromAttributeName = Attribute1)",
+   "通用需求屬性欄，AttributeMap 規則可指名（FromAttributeName ＝ Attribute1）")
+_k("OnHand.Attribute1", None, "attributes", "part", "text", None, "",
+   "OnHand", "Attribute1", "net", I, 4,
+   "Generic supply attribute of the inventory row (ToAttributeName = Attribute1); blank matches any demand",
+   "庫存列的通用供給屬性（ToAttributeName ＝ Attribute1）；空白 ＝ 任何需求都可用")
+_k("ScheduledReceipt.Attribute1", None, "attributes", "order", "text", None, "",
+   "ScheduledReceipt", "Attribute1", "net", I, 4,
+   "Generic supply attribute of the receipt (ToAttributeName = Attribute1); blank matches any demand",
+   "在途單的通用供給屬性（ToAttributeName ＝ Attribute1）；空白 ＝ 任何需求都可用")
+_k("PartSource.Attribute1", None, "attributes", "partsource", "text", None, "",
+   "PartSource", "Attribute1", "net", I, 4,
+   "Generic supply attribute of the source (ToAttributeName = Attribute1): planned orders for an "
+   "attributed demand come from the first source, by Priority, whose attributes qualify",
+   "來源的通用供給屬性（ToAttributeName ＝ Attribute1）：屬性需求的計畫單取 Priority 最前且屬性合格的來源")
+
 # ---- mls (64.5)
 _k("MultiLevelSearchRule.ProcessingRule", "MultiLevelSearchRule.ProcessingRule", "mls", "part", "enum",
    ("Ignore", "Use"), "Ignore", "MultiLevelSearchRule", "processing_rule", "global", I, 3,
@@ -1101,12 +1165,15 @@ _k("GlobalSetting.MlsMaxDemands", "MultiLevelSearchRule.LoggingRule", "mls", "gl
    "多層搜尋每次規劃最多處理幾筆遲交頂層需求（最遲者優先）；其餘不動")
 _k("MultiLevelSearchRule.SourceEffectivityRule", "MultiLevelSearchRule.SourceEffectivityRule", "mls", "part",
    "enum", ("DueDate", "DueDateAndLater", "PlannedAvailableDate", "AvailableDate"), "DueDate",
-   "MultiLevelSearchRule", "source_effectivity_rule", "global", P, 3,
-   "Date a candidate source must be effective on; not read yet", "候選來源須在哪個日期有效；引擎尚未讀")
+   "MultiLevelSearchRule", "source_effectivity_rule", "global", I, 3,
+   "DueDate: an alternate-source candidate must be effective on the bottleneck's need date; the other "
+   "values also accept sources that only become effective after it (the trial shows the lateness)",
+   "DueDate ＝ 替代來源候選必須在瓶頸的需求日有效；其餘值 ＝ 需求日之後才生效的來源也列入（試算會反映遲交）")
 _k("MultiLevelSearchRule.FutureAvailability", "MultiLevelSearchRule.FutureAvailability", "mls", "part",
-   "enum", ("Plan", "Ignore"), "Plan", "MultiLevelSearchRule", "future_availability", "global", P, 3,
-   "Whether the search may plan new supply or only use what exists; not read yet",
-   "搜尋可否規劃新供給或只用既有供給；引擎尚未讀")
+   "enum", ("Plan", "Ignore"), "Plan", "MultiLevelSearchRule", "future_availability", "global", I, 3,
+   "Ignore: the search only uses existing supply (release early, substitute) and never proposes an "
+   "alternate source, which would mean new planned orders; Plan: all candidates",
+   "Ignore ＝ 搜尋只用既有供給（提前下料、替代料），不提替代來源（那等於開新單）；Plan ＝ 全部候選")
 _k("MultiLevelSearchRule.ShortTermExcess", "MultiLevelSearchRule.ShortTermExcess", "mls", "part",
    "enum", ("Allow", "Reduce"), "Allow", "MultiLevelSearchRule", "short_term_excess", "global", P, 3,
    "Whether the search may leave short-term excess behind; not read yet",
@@ -1117,31 +1184,49 @@ _k("MultiLevelSearchRule.ScheduledSupplyRule", "MultiLevelSearchRule.ScheduledSu
    "Whether on hand is preferred over scheduled receipts when searching; not read yet",
    "搜尋時在手是否優先於在途；引擎尚未讀")
 _k("MultiLevelSearchRule.LoggingRule", "MultiLevelSearchRule.UnsatisfiedDemandLoggedQuantityRule", "mls", "part",
-   "enum", ("None", "UnsatisfiedDemand"), "None", "MultiLevelSearchRule", "logging_rule", "global", P, 3,
-   "Whether unsatisfied demand is logged by the search; not read yet", "搜尋是否記錄未滿足需求；引擎尚未讀")
+   "enum", ("None", "UnsatisfiedDemand"), "None", "MultiLevelSearchRule", "logging_rule", "global", I, 3,
+   "UnsatisfiedDemand: every searched demand's decision row records each candidate tried and its trial "
+   "lateness (MlsDecision.trials, calculated table MLSActivity); None: only the chosen action",
+   "UnsatisfiedDemand ＝ 每筆搜尋過的需求在決策列記下每個候選與試算遲交天數（MlsDecision.trials、計算表 MLSActivity）；None ＝ 只記選中的動作")
 _k("GlobalSetting.MultiLevelSearchRule", "MultiLevelSearchRule.ProcessingRule", "mls", "global",
-   "enum", ("Ignore", "Use"), "Ignore", "GlobalSetting", "multi_level_search_rule", "global", P, 3,
-   "Vendor-level switch kept for reference; the engine reads MultiLevelSearchRule.ProcessingRule per part",
-   "保留的全域開關；引擎讀的是每個料件的 MultiLevelSearchRule.ProcessingRule")
+   "enum", ("PerPart", "Use", "Ignore"), "PerPart", "GlobalSetting", "multi_level_search_rule", "global", I, 3,
+   "Engine-wide switch over the multi-level search: PerPart reads each part's "
+   "MultiLevelSearchRule.ProcessingRule; Use searches every part with top-level demand; Ignore searches none",
+   "多層搜尋的全域開關：PerPart ＝ 看每個料件的 MultiLevelSearchRule.ProcessingRule；Use ＝ 有頂層需求的料件全部搜尋；Ignore ＝ 全部不搜")
 _k("GlobalSetting.MLSSynchronizationRule", "MultiLevelSearchRule.SynchronizationRule", "mls",
    "global", "enum", ("PlanToDueDate", "PlanToAvailableDate"), "PlanToDueDate",
    "GlobalSetting", "mls_synchronization_rule", "global", P, 3,
    "Vendor-level switch kept for reference; the engine reads MultiLevelSearchRule.SynchronizationRule per part",
    "保留的全域開關；引擎讀的是每個料件的 MultiLevelSearchRule.SynchronizationRule")
 _k("GlobalSetting.MLSPartSourceLimit", "MultiLevelSearchRule.PartSourceLimit", "mls", "global",
-   "int", (0, 10000), 0, "GlobalSetting", "mls_part_source_limit", "global", P, 3,
-   "Most sources the search tries per part; the engine reads GlobalSetting.MlsCandidates instead",
-   "每個料件最多嘗試幾個來源；引擎讀的是 GlobalSetting.MlsCandidates")
+   "int", (0, 10000), 0, "GlobalSetting", "mls_part_source_limit", "global", I, 3,
+   "Most alternate-source candidates the search lists per bottleneck (ranked Priority, "
+   "MLSPreTargetSequence, SecondaryPriority, EffectiveInDate, id); 0 = no limit besides MlsCandidates",
+   "每個瓶頸最多列幾個替代來源候選（依 Priority、MLSPreTargetSequence、SecondaryPriority、EffectiveInDate、id 排序）；0 ＝ 只受 MlsCandidates 限制")
 _k("OrderPriority.MLSAllocationRule", "OrderPriority.MLSAllocationRule", "mls", "order", "enum",
    ("FirstComeFirstServed", "Fairshare"), "FirstComeFirstServed",
    "OrderPriority", "mls_allocation_rule", "global", P, 3,
    "How the multi-level search shares material among this priority",
    "多層搜尋在此優先序內如何分配物料")
 _k("PartSource.SecondaryPriority", "PartSource.SecondaryPriority", "mls", "partsource", "int", (0, 99), 0,
-   "PartSource", "SecondaryPriority", "global", P, 3,
-   "Tie-break rank among sources of equal Priority; not read yet (the alternate-source candidate "
-   "takes the next Priority)",
-   "同 Priority 來源的次順位；引擎尚未讀（第二來源候選取下一個 Priority）")
+   "PartSource", "SecondaryPriority", "global", I, 3,
+   "Tie-break among alternate-source candidates of equal Priority and MLSPreTargetSequence "
+   "(lower first)",
+   "替代來源候選在 Priority 與 MLSPreTargetSequence 相同時的次順位（小者先）")
+_k("PartSource.MLSPreTargetSequence", "PartSource.MLSPreTargetSequence", "mls", "partsource", "int", (0, 99), 0,
+   "PartSource", "MLSPreTargetSequence", "global", I, 4,
+   "Rank among alternate-source candidates of equal Priority, before SecondaryPriority (lower first)",
+   "替代來源候選在 Priority 相同時的排序，先於 SecondaryPriority（小者先）")
+_k("GlobalSetting.MlsDepth", None, "mls", "global", "int", (1, 10), 1,
+   "GlobalSetting", "mls_depth", "global", I, 4,
+   "Search rounds per late demand: each round takes the best action at the demand's current worst "
+   "bottleneck, then looks at the demand again and, still late, moves to the next bottleneck",
+   "每筆遲交需求搜尋幾輪：每輪在目前最晚的瓶頸選最佳動作，寫入後重看，還遲就往下一個瓶頸")
+_k("GlobalSetting.MlsLatenessTolerance", None, "mls", "global", "int", (0, 3650), 0,
+   "GlobalSetting", "mls_lateness_tolerance", "global", I, 4,
+   "Days a searched top-level demand of a DemandType with PlanningRule = Partial may still be late "
+   "after the search; later than that, it is left unsatisfied",
+   "PlanningRule ＝ Partial 的頂層需求搜尋後最多可遲幾天；超過就放棄（未滿足）")
 
 # ---- kanban and the days-supply rule (64.6; hosted on OrderPolicy / PartSource)
 _k("PartSource.KanbanBinQty", "SourceKanban.BinQty", "order_policy", "partsource", "number", None,

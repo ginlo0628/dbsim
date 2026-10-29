@@ -229,6 +229,8 @@ class IncrementalPlanner:
             return set(self.graph.nodes)
         elif table == "GlobalSetting":
             return set(self.graph.nodes)          # one row, every node reads it
+        elif table == "AttributeMapType":
+            return set(self.graph.nodes)          # section 74: rules are global
         elif table == "ConstraintType":
             # §63.1: every node loading a constraint of the type, and below
             for key, c in ix.constraints.items():
@@ -333,8 +335,9 @@ class IncrementalPlanner:
             if site in (None, ""):
                 site = sc.get("Site", idx, "id")
             out |= {n for n, p in ix.part.items() if sc.get("Part", p, "Site") == site}
-        elif table == "Calendar":
-            # §62.4: a calendar is named by GlobalSetting / Site rows anywhere
+        elif table in ("Calendar", "AttributeMap"):
+            # §62.4: a calendar is named by GlobalSetting / Site rows anywhere;
+            # §74: an attribute rule applies to every node's demand
             if self.graph is not None:
                 out |= set(self.graph.nodes)
         elif table == "BillOfMaterial":

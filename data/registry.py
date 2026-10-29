@@ -121,7 +121,9 @@ FORECAST_CATEGORY_SEEDS = (
 
 CALCULATED = ["PlannedOrder", "NodePlan", "CASD", "Shortage", "DependentDemand", "CapacityLoad",
               # section 64 (v17): promising, allocation and full-level pegging output
-              "ATP", "Allocation", "WhereUsedDemand", "WhereUsedSupply"]
+              "ATP", "Allocation", "WhereUsedDemand", "WhereUsedSupply",
+              # section 74 / 75: attribute allotment and the MLS activity log
+              "AttributeAllotment", "MLSActivity"]
 
 LAYERS = {
     "input": {
@@ -356,6 +358,18 @@ TABLES = {
                         note="Bucket 是桶首日（GlobalSetting.AllocationBucket 的週一或月初）；寫 YYYY-MM 視為該月",
                         note_en="Bucket is the bucket's first day (Monday or the 1st per "
                                 "GlobalSetting.AllocationBucket); YYYY-MM is read as that month"),
+    # ---- attribute-based planning (section 74) ----
+    "AttributeMap": _input("屬性規則",
+                           "需求屬性 From＝某值的需求，只能用供給屬性 To 符合 ToAttributeValue 的庫存、在途與來源；Type 對應 AttributeMapType 控制列",
+                           "Attribute Rules",
+                           "Demands whose FromAttributeName equals FromAttributeValue may only take on-hand, "
+                           "receipts and sources whose ToAttributeName satisfies ToAttributeValue; Type names "
+                           "an AttributeMapType control row",
+                           source="系統內維護（自訂表）",
+                           note="ToAttributeValue 可寫單值、a, b（任一）、<>a（皆非）、< <= > >=、a..b；空白＝供給值須等於需求值。Enabled＝N 關閉",
+                           note_en="ToAttributeValue takes one value, a, b (any of), <>a (none of), < <= > >=, "
+                                   "a..b; blank = the supply value must equal the demand value. Enabled = N "
+                                   "switches the rule off"),
     # ---- decisions as data (section 63): engine-written planning rows ----
     "ConstraintDeferral": _input("產能推遲決策",
                                  "Constrained 限制超載時把哪張計畫單從哪個桶推到哪個桶；全域 pass 每次規劃重寫，只看自己情境的列",
@@ -434,6 +448,8 @@ TABLES = {
                    "ConstraintType", "AlternatePartType", "SubstituteGroupType",
                    # v17 (section 64.5)
                    "MultiLevelSearchRule",
+                   # section 74
+                   "AttributeMapType",
                    # v19 (section 69)
                    "BopPolicy", "SiteMap")},
     # ---- calculated ----
@@ -485,6 +501,18 @@ TABLES = {
                              "Which top-level demands each supply (on hand / receipt / planned order) ends up "
                              "serving, and how much (GlobalSetting.PeggingDepth > 0)",
                              key="supply_ref"),
+    # ---- calculated, section 74 / 75 ----
+    "AttributeAllotment": _calc("屬性分配",
+                                "屬性路徑的節點把哪批供給（庫存／在途／計畫單）給了哪筆需求多少，帶需求的屬性簽章",
+                                "Attribute Allotment",
+                                "Which supply (on hand / receipt / planned order) a node on the attribute path "
+                                "gave to which demand, and how much, with the demand's attribute signature"),
+    "MLSActivity": _calc("多層搜尋紀錄",
+                         "每筆搜尋過的頂層需求每一輪試了哪些候選、各自試算遲交幾天、選了哪個（LoggingRule＝UnsatisfiedDemand 時才有）",
+                         "MLS Activity",
+                         "Per searched top-level demand and round: every candidate tried, its trial lateness "
+                         "and which one was chosen (only with LoggingRule = UnsatisfiedDemand)",
+                         key="demand_ref"),
 }
 
 
@@ -542,6 +570,8 @@ POLICY_TABLES = ("OrderPolicy", "SupplyType", "SupplyStatus", "SafetyStockPolicy
                  "OrderPriority", "AlternatePartType",
                  # section 64.5: one row per distinct Part.MultiLevelSearchRule
                  "MultiLevelSearchRule",
+                 # section 74: one row per distinct AttributeMap.Type
+                 "AttributeMapType",
                  # section 69: one row per BopRule id / per BopSegment.SiteType
                  "BopPolicy", "SiteMap")
 

@@ -401,6 +401,7 @@ const workbooks = {
         alt_source: "alternate source",
         source: "alternate source",
         alternate_source: "alternate source",
+        unsatisfied: "given up (partial planning)",
       },
       quote: "Quote this node",
     },
@@ -785,6 +786,12 @@ const workbooks = {
       param: "Parameter",
       before_late: "Days late before",
       after_late: "Days late after",
+      // §75 MlsDecision / MLSActivity
+      trials: "Trials",
+      chosen: "Chosen",
+      // §74 AttributeAllotment
+      attr: "Attributes",
+      supply_kind: "Supply kind",
       // §63.4 Shortage.scrap
       scrap: "Scrap",
     },

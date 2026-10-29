@@ -2400,3 +2400,74 @@ epoch、各快取 id）為簽章快取，沒變就不重走；估算與精確各
 - 重播完：每個 `base_ver < master_ver` 的直接子情境重新 `apply_pins`（在它自己的改動之後，所以我的值贏）；若重播過任何 refresh，s0 以外的 planner 全部丟掉、首次使用時 `full()`（重播前複製的計畫已過期）。
 - 已知限制：歷史與快照存的是 Store（不含提交進 s0 的 overlay）；`row_deleted` 衝突不能選 mine；深層情境不能單獨更新；一次套用在 0723 規模若動到寬表會整網重算（約 5 秒）＋每個落後情境更新時各自重算。
 - 測試：`tests/test_refresh.py`（10 個：暫存／預覽／套用釘住／衝突 409／mine／配額／歷史與保留／upsert／重啟還原仍釘住且可一次更新到最新）。
+
+## 74. 屬性規劃 ABP（Attribute-Based Planning，2026-10-29）
+
+目的：同一料號的供給依「屬性」限制能給哪些需求。半導體的典型例子：某客戶只收某幾座廠（Fab）做的晶片、某客戶只收某速度等級的料。
+對照 Maestro 第 39 章的 supply allotment、forecast consumption 兩項；forecast adjustment（S&OP 共識預測的調整）本系統沒有共識預測，不做。
+通用規則同 §61–§64：預設＝前一版行為（沒有啟用的 AttributeMap 列時引擎完全不走新路徑，黃金摘要不變）、開關進登錄簿、增量＝冷啟動。
+
+### 74.1 資料
+| 物件 | 欄位 | 語意 |
+|---|---|---|
+| `AttributeMap`（新 input 表，LOOKUP_TABLES） | id, Type, FromAttributeName, FromAttributeValue, ToAttributeName, ToAttributeValue, Enabled, Weight | 一條規則：需求屬性 From＝值的需求，只能用供給屬性 To 符合 ToAttributeValue 的供給 |
+| `AttributeMapType`（新控制表，governs AttributeMap.Type） | supply_selection（Y 預設）、forecast_consumption（N 預設） | 規則用在供給分配、預測沖銷或兩者 |
+| PartType | attribute_rule（Ignore 預設／Net）、attribute_excess_rule（Ignore 預設／Use）、attribute_flow_to_common（Ignore 預設／Forecast） | 料件層開關（Maestro 在 MUEPoolNettingType；本系統的池開關也在 PartType，照放） |
+| 屬性欄 | IndependentDemand、ForecastDetail、OnHand、ScheduledReceipt、PartSource 各加 `Attribute1`、`Attribute2` | 通用屬性欄；規則也可直接指名既有欄位（例：IndependentDemand.Customer、ScheduledReceipt.Supplier、PartSource.SupplierId、OnHand.Location） |
+
+- 屬性名解析：去掉 `ns::` 前綴；比對欄名不分大小寫；別名 `Customer` 在 ForecastDetail 讀 `CustomerId`、`Supplier` 在 PartSource 讀 `SupplierId`。表上沒有該欄＝該屬性沒在這張表啟用。
+- 規則啟用：Enabled 為 Y 或空白；ToAttributeValue 語法錯（範圍兩端不是同型別等）的規則不用，錯誤由 `GET /api/attributes/rules` 回報。
+- ToAttributeValue 語法：單值；`a, b, c`（任一）；`<>a, b`（皆非）；`<`、`<=`、`>`、`>=`（數字或 ISO 日期）；`a..b`（含兩端的範圍）。空白＝通用比對（供給值必須等於需求的 From 值）。字串比對去頭尾空白、區分大小寫。
+- FromAttributeValue 空白＝凡有此屬性值的需求都適用（搭配空白 To 即「同值才配」）。
+
+### 74.2 需求的屬性與要求
+- 需求的屬性簽章＝它在所有已啟用規則的 From 名稱上的非空值，排序後串成 `名=值; 名=值`。只有被至少一條 supply_selection 規則限制的需求才把簽章帶在事件上（`attr`）；不受限的需求不帶，所以只有規則真的限制到的節點（與其下層）才走屬性路徑，其餘節點維持原本的逐日淨算。預測沖銷用的子簽章另帶 `fcattr`。
+- 來源：IndependentDemand、ForecastDetail（demand 角色）的列本身；相依需求沿用母件計畫單的 `attr`（Maestro「屬性往下傳」）。在途單被需求用掉時不往下傳（本系統的在途不展開子件）。
+- 要求＝簽章套到 supply_selection 規則上得到的條件清單（AND）。權重＝各條規則權重相加：Weight 非 0 用 Weight；否則單值或空白 1.0、清單 1/n、比較或範圍 0.5、`<>` 0.25（最後一項是我們的決定，Maestro 文件該格缺）。
+
+### 74.3 淨算（net pass 的屬性路徑）
+啟用條件：節點 PartType.AttributeRule＝Net，**或**節點有帶 `attr` 的需求事件（中間層 Ignore 的料也要分類開單，屬性才傳得下去；Ignore 只是不檢查資格）。
+1. 供給批：每列 OnHand 一批（日期＝最早）、每張在途一批（日期＝到貨日），各帶自己的供給屬性值。
+2. 需求依序處理：鍵＝(CommitLevel＝High 時的規劃優先序, −權重, 日期, ref)。權重高（選擇少）的先拿。
+3. 一筆需求從「到貨日 ≤ 需求日、資格符合」的批裡拿，**最晚到的先拿**（保留早到的給日期更早、權重較低的需求）；資格＝每條要求都成立，供給值空白或表上沒有該欄一律符合（Maestro 規則）。Ignore 節點不檢查資格。
+4. 不夠的量在需求日開計畫單：依 Priority（再依 id）找第一個屬性符合的 PartSource；主來源符合就照原本的前置／良率／批量，非主來源用該來源的前置、良率與最小／倍數批量，列上記 `source`。沒有任何來源符合 → 例外 `attribute`（不是供給、不展開，記在 GAP_EXCEPTIONS）。
+5. 批量多出來的量成為新批：AttributeExcessRule＝Ignore 只給同簽章的需求；Use 給供給屬性（＝所用來源的屬性）符合的任何需求。
+6. 一筆需求一張計畫單（peg＝該需求，`attr`＝其簽章）；安全庫存在所有需求處理完後以總結存逐日檢查，不足開不受限的單（peg 空白）。
+7. 計畫單列帶 `attr`、`source`（非主來源時）；explode 時相依需求帶 `attr`；`source` 指到 Transfer 來源時只推到那一列的供應站點，指到非 Transfer 來源時不推任何轉撥。
+8. 屬性路徑不支援、直接略過的：庫存池（PoolRule）、效期批（ExpiryRule）、看板、DaysSupply 併單、MaximumQty 拆單、MLS 的 PlanToAvailableDate。MaxPlannedOrders 上限照常（超過後最後一張單吸收缺口）。產能推遲（ConstraintDeferral）照常套用在計畫單上。這些組合在 Maestro 也大多標成「不建議」。
+
+### 74.4 預測沖銷（forecast_consumption＝Y 的規則）
+- 只在節點 AttributeRule＝Net 時生效。天花板依 ForecastDetail 列（與 SalesForecast 型的 IndependentDemand 列）的簽章分組；實單依自己的簽章（只取 forecast_consumption 規則的 From 名稱）分組。
+- 每組實單先沖同簽章的天花板；AttributeFlowToCommon＝Forecast 時剩下的再沖公共（空簽章）天花板；空簽章實單只沖公共天花板。
+- 剩下的預測需求事件 ref 為 `FC:{node}:{月}` 加 `#{簽章}`（公共組不加），帶該組簽章的 `attr`，所以剩餘預測也受供給資格限制。CASD 列依月份加總各組。
+
+### 74.5 輸出與 API
+- 計算表 `AttributeAllotment`(node, demand_ref, attr, supply_ref, supply_kind onhand|receipt|planned, date, qty)：屬性路徑把哪批供給給了哪筆需求。
+- `GET /api/attributes/rules`：每條規則的解析結果 {id, type, from, from_value, to, to_value, enabled, weight, errors[]}。
+- 增量：AttributeMap 任一列改動＝全網 dirty（規則是全域的）；AttributeMapType／PartType 的新欄走既有的控制表 dirty 規則。
+
+### 74.6 驗收（tests/test_abp.py）
+- 無規則或規則停用＝計畫與 v73 一致；Maestro 例 1（四個客戶、三座 Fab 的元件 Z）手算；權重改變處理順序；ExcessRule Ignore／Use 的多餘量去向；沒有符合來源 → `attribute` 例外；
+  屬性經 Ignore 的中間層傳到下層；預測沖銷分組與 FlowToCommon；增量＝冷啟動；AttributeAllotment 守恆（每筆需求拿到的量＋計畫單量＝需求量）。
+
+## 75. 多層搜尋 MLS 第二階段（2026-10-29）
+
+§64.5 的簡化 MLS 只在「最晚的瓶頸」試三種動作、而且只試第二順位來源。本節補上：多個候選來源與 Maestro 的來源排序、往下一層一層找的連續搜尋、部分規劃（放棄太晚的需求）、搜尋紀錄、全域開關。
+預設值全部重現 §64.5 的行為（既有 MLS 測試不改）。
+
+| 開關 | 值 | 語意 |
+|---|---|---|
+| GlobalSetting.MultiLevelSearchRule | PerPart（預設）／Use／Ignore | PerPart＝看每個料件的 MultiLevelSearchRule；Use＝每個有頂層需求的料件都搜；Ignore＝全部不搜 |
+| GlobalSetting.MlsDepth（新） | 1（預設）–10 | 連續搜尋幾輪：每輪在「目前最晚的瓶頸」選最佳動作，寫入後重新看這筆需求，還遲就再往下一個瓶頸找 |
+| GlobalSetting.MLSPartSourceLimit | 0（預設＝不限） | 每個瓶頸最多列幾個替代來源候選（仍受 MlsCandidates 總數限制） |
+| PartSource.SecondaryPriority、PartSource.MLSPreTargetSequence（新欄） | int | 候選來源排序：Priority → MLSPreTargetSequence → SecondaryPriority → EffectiveInDate → id（Maestro 的 Target 分攤本系統沒有，略過） |
+| MultiLevelSearchRule.SourceEffectivityRule | DueDate（預設）／DueDateAndLater／PlannedAvailableDate／AvailableDate | DueDate＝候選來源必須在瓶頸的需求日有效；其餘三個值＝也接受需求日之後才生效的來源（試算會反映遲交） |
+| MultiLevelSearchRule.FutureAvailability | Plan（預設）／Ignore | Ignore＝只用既有供給：不列替代來源（新計畫單）候選 |
+| DemandType.PlanningRule ＋ GlobalSetting.MlsLatenessTolerance（新） | Full（預設）／Partial；天數（預設 0） | Partial＝搜尋完仍遲交超過容忍天數的頂層需求放棄（MlsDecision action `unsatisfied`），shape pass 把它改成 unmet 事件，不再佔用供給與產能 |
+| MultiLevelSearchRule.LoggingRule | None（預設）／UnsatisfiedDemand | UnsatisfiedDemand＝決策列多記 `trials`（每個候選的動作、參數、試算遲交天數），計算表 `MLSActivity` 攤開 |
+
+- MlsDecision 加欄 `level`（第幾輪，從 1 起）、`trials`（JSON 字串，LoggingRule 開啟時才有）；id 不變（`MLS:{ref}:{node}:{action}`），同一需求多輪各一列。
+- 計算表 `MLSActivity`(demand_ref, level, node, action, param, late_days, chosen)。
+- `unsatisfied` 列：node＝頂層需求的節點，param 空白，after_late＝放棄前的遲交天數；cone＝頂層節點（generic 規則補子孫）。
+- 不做（仍 planned）：ShortTermExcess、ScheduledSupplyRule、MLSAllocationRule（Fairshare）、GlobalSetting.MLSSynchronizationRule。
+- 驗收（tests/test_mls2.py）：預設＝§64.5 結果；三個來源依排序挑到最好的；MLSPartSourceLimit 截斷；FutureAvailability Ignore 不列來源；SourceEffectivityRule；兩層網路需要第二輪才準時；Partial＋容忍天數放棄需求、其供給轉給別筆；LoggingRule 寫 trials 與 MLSActivity；全域 Use／Ignore；增量＝冷啟動。

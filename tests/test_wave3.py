@@ -134,7 +134,7 @@ def test_wave_3_tables_passes_and_schema():
     assert "MultiLevelSearchRule" in CONTROL_TABLES
     assert SCHEMA["AllocationDecision"] == ["id", "node", "bucket", "demand_ref", "allocated_qty", "short_qty"]
     assert SCHEMA["MlsDecision"] == ["id", "demand_ref", "node", "action", "param", "date", "qty",
-                                     "before_late", "after_late"]
+                                     "before_late", "after_late", "level", "trials"]  # section 75 adds level / trials
     assert SCHEMA["Allotment"] == ["id", "PartName", "Site", "CustomerId", "Bucket", "Quantity"]
     for t in ("Allotment", "AllocationDecision", "MlsDecision"):
         assert registry.TABLES[t]["layer"] == "input"

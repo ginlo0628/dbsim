@@ -73,7 +73,7 @@ Every default reproduces the v13 loop exactly.
 import math
 from datetime import timedelta
 
-from engine.passes.context import EPS, KIND_ORDER, latest_at, num, to_date
+from engine.passes.context import EPS, GAP_EXCEPTIONS, KIND_ORDER, latest_at, num, to_date
 from engine.policy import resolve
 
 IF_DEMAND_DAYS = 90      # SafetyStockRule = IfDemand looks this far ahead
@@ -84,6 +84,31 @@ def lot_size(need, min_qty, multiple_qty):
     if multiple_qty and multiple_qty > 0:
         q = math.ceil(q / multiple_qty - EPS) * multiple_qty
     return round(q, 6)
+
+
+def schedule_order(ctx, today_d, receipt_iso, receipt_d, day_d, slt_ok, lead=None):
+    """(release date, late days, total lead, clamp) of an order received on
+    ``receipt_iso`` for a need on ``day_d``. ``lead`` None = the node's own
+    lead time (of the source effective on the receipt date when
+    SourceEffectivity = Y); section 74 passes an alternate source's lead."""
+    if lead is None:
+        # section 62.3: the source of an order is the one effective on its
+        # due date (the prepared source when SourceEffectivity = N)
+        lead = ctx.source_on(receipt_iso)[1] if ctx.source_eff else ctx.lead
+    if ctx.tp_lead:
+        v = latest_at(ctx.tp_lead, ctx.offset(receipt_iso, lead))
+        if v is not None:
+            lead = v
+    total = lead + (ctx.safety_lead if slt_ok else 0)
+    rel = ctx.offset(receipt_iso, total)
+    late = 0
+    clamp = 0
+    if rel < today_d:
+        clamp = (today_d - rel).days
+        late = clamp
+        rel = today_d
+    late += (receipt_d - day_d).days
+    return rel, late, total, clamp
 
 
 def _days(events, pool_of):
@@ -283,6 +308,13 @@ class _Lots:
 
 
 def run(ctx):
+    from engine.passes import attributes
+
+    if attributes.wants_attr_path(ctx):
+        # section 74: attribute-based allotment replaces the day sweep
+        ev_by_ref = attributes.net(ctx)
+        _apply_deferrals(ctx, ctx.planned, ctx.out, ev_by_ref, ctx.mls_release_early)
+        return ctx
     node = ctx.node
     today_d = ctx.today_date()
     cap = int(num(resolve("GlobalSetting.MaxPlannedOrders", ctx=ctx), 0))
@@ -329,23 +361,7 @@ def run(ctx):
     waive = ctx.mls_release_early        # section 64.5 release_early demand refs
 
     def schedule(receipt_iso, receipt_d, day_d, slt_ok):
-        # section 62.3: the source of an order is the one effective on its
-        # due date (the prepared source when SourceEffectivity = N)
-        lead = ctx.source_on(receipt_iso)[1] if ctx.source_eff else ctx.lead
-        if ctx.tp_lead:
-            v = latest_at(ctx.tp_lead, ctx.offset(receipt_iso, lead))
-            if v is not None:
-                lead = v
-        total = lead + (ctx.safety_lead if slt_ok else 0)
-        rel = ctx.offset(receipt_iso, total)
-        late = 0
-        clamp = 0
-        if rel < today_d:
-            clamp = (today_d - rel).days
-            late = clamp
-            rel = today_d
-        late += (receipt_d - day_d).days
-        return rel, late, total, clamp
+        return schedule_order(ctx, today_d, receipt_iso, receipt_d, day_d, slt_ok)
 
     def pieces(need):
         if kanban:
@@ -555,8 +571,20 @@ def run(ctx):
                     gap_row(day, round(need - covered, 6), tgt, peg, "kanban", p)
                     last_ev = None
 
-    # section 63.1: deferrals decided by the capacity pass for this node
-    defs = ctx.ix.deferrals.get(node) if planned else None
+    _apply_deferrals(ctx, planned, out, ev_by_ref, waive)
+    ctx.out = out
+    ctx.planned = planned
+    ctx.safety_series = series
+    ctx.safety_pre = safety_pre
+    ctx.scrap = scrap_total
+    return ctx
+
+
+def _apply_deferrals(ctx, planned, out, ev_by_ref, waive):
+    """Section 63.1: deferrals decided by the capacity pass for this node move
+    the named planned orders (shared by the day sweep and the section 74
+    attribute path); ``out`` is re-sorted when anything moved."""
+    defs = ctx.ix.deferrals.get(ctx.node) if planned else None
     if defs:
         from engine.passes.global_capacity import deferral_fits
 
@@ -567,7 +595,7 @@ def run(ctx):
         moved = False
         for p in planned:
             rows_p = by_ref.get(p["ref"])
-            if not rows_p or p.get("exception") in ("no_orders", "kanban"):
+            if not rows_p or p.get("exception") in GAP_EXCEPTIONS:
                 continue
             if waive and p.get("peg") in waive:
                 continue                     # section 64.5: released early, not deferred
@@ -594,9 +622,3 @@ def run(ctx):
             moved = True
         if moved:
             out.sort(key=lambda e: (e["date"], KIND_ORDER.get(e["kind"], 1), e.get("ref") or ""))
-    ctx.out = out
-    ctx.planned = planned
-    ctx.safety_series = series
-    ctx.safety_pre = safety_pre
-    ctx.scrap = scrap_total
-    return ctx

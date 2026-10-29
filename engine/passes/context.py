@@ -45,7 +45,8 @@ KIND_ORDER = {"scrap": -1, "receipt": 0, "planned": 1, "demand": 2, "unmet": 3}
 BALANCE_KINDS = frozenset({"scrap", "receipt", "planned", "demand"})
 # planned rows that are records of an uncovered shortage, not supply (section
 # 62.5 no_orders, section 64.6 kanban): never exploded, never counted as orders
-GAP_EXCEPTIONS = frozenset({"no_orders", "kanban"})
+# (section 74 attribute: no PartSource has qualifying attributes)
+GAP_EXCEPTIONS = frozenset({"no_orders", "kanban", "attribute"})
 
 _date_memo = {}
 
@@ -192,6 +193,12 @@ class NodeContext:
     mls_use: bool = False         # MultiLevelSearchRule.ProcessingRule == Use
     mls_sync: bool = False        # ... and SynchronizationRule == PlanToAvailableDate
     mls_release_early: set = field(default_factory=set)   # demand refs whose late orders waive fence / deferral
+    # section 74 attribute-based planning
+    attr_rules: object = None     # engine.passes.attributes.Rules, or None (no usable AttributeMap row)
+    attr_rule: bool = False       # PartType.AttributeRule == Net (eligibility is checked)
+    attr_excess_use: bool = False # PartType.AttributeExcessRule == Use
+    attr_flow: bool = False       # PartType.AttributeFlowToCommon == Forecast
+    attr_fc: bool = False         # forecast consumption by attribute applies to this node
 
     # ---- filled by shape ----
     events: list = field(default_factory=list)   # sorted input events
@@ -205,6 +212,7 @@ class NodeContext:
     safety_series: dict = field(default_factory=dict)   # day -> safety target in force
     safety_pre: list = field(default_factory=list)      # [(from_iso, target)] before the first event day (section 63.2)
     scrap: float = 0.0            # section 63.4: total quantity scrapped on expiry
+    attr_alloc: list = field(default_factory=list)      # section 74: AttributeAllotment rows
 
     # ---- filled by explode ----
     explode: dict = field(default_factory=dict)  # child node -> [demand events]

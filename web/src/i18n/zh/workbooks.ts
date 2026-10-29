@@ -401,6 +401,7 @@ const workbooks = {
         alt_source: "改來源",
         source: "改來源",
         alternate_source: "改來源",
+        unsatisfied: "放棄（部分規劃）",
       },
       quote: "試算這個節點",
     },
@@ -785,6 +786,12 @@ const workbooks = {
       param: "參數",
       before_late: "原遲交天數",
       after_late: "新遲交天數",
+      // §75 MlsDecision / MLSActivity
+      trials: "試算紀錄",
+      chosen: "選中",
+      // §74 AttributeAllotment
+      attr: "屬性",
+      supply_kind: "供給種類",
       // §63.4 Shortage.scrap
       scrap: "報廢",
     },

@@ -20,6 +20,8 @@
 
 - **2026-10-26 主資料更新（CONTRACTS §73，`master.py`）**：外部作業把資料倒進同庫的 `stage_<表名>`，管理後台「資料更新」分頁預覽／套用成新版本（`master_version`／`master_change`、舊內容進 `hist_<表名>` 帶版號、每表保留版數／天數、每人情境上限 20）。既有情境釘在自己開分支時的版本（`Scenario.pin_cells / pin_hidden / pin_kept`、`base_ver`），清單上看得到落後幾版幾格幾個衝突，按「更新」逐格選 mine／theirs；落後的情境不能提交。重啟還原靠 `refresh`／`update` 事件重播＋重新 apply_pins。操作版說明 `docs/REFRESH.md`，CLI `tools/stage_from_folder.py`，測試 `tests/test_refresh.py`。
 
+- **2026-10-29 屬性規劃 ABP（CONTRACTS §74）＋ MLS 第二階段（§75）**：新輸入表 `AttributeMap`、控制表 `AttributeMapType`、PartType 三欄（attribute_rule／attribute_excess_rule／attribute_flow_to_common）、五張表加 `Attribute1/2`；引擎 `engine/passes/attributes.py`（規則解析、權重、資格、屬性路徑淨算、依屬性沖銷預測），net pass 遇到受限需求或 AttributeRule＝Net 的節點改走屬性路徑；計算表 `AttributeAllotment`、`MLSActivity`；`GET /api/attributes/rules`。MLS：全域開關 PerPart／Use／Ignore、替代來源依 Priority→MLSPreTargetSequence→SecondaryPriority 排序並受 MLSPartSourceLimit 截斷、SourceEffectivityRule、FutureAvailability、MlsDepth 多輪（提高深度會接著搜、降低會丟掉多的輪次）、DemandType.PlanningRule＝Partial＋MlsLatenessTolerance 放棄需求（action `unsatisfied`→shape 轉 unmet）、LoggingRule 記 trials。開關總帳 206 條、150 已實作。測試 `tests/test_abp.py`（10）、`tests/test_mls2.py`（8），test_knobs 探針網路第 12 節。MLS 仍 planned：ShortTermExcess、ScheduledSupplyRule、MLSAllocationRule（Fairshare）、GlobalSetting.MLSSynchronizationRule。ABP 未做：forecast adjustment（沒有共識預測）、PartSource／ScheduledReceipt 上的需求屬性優先、屬性路徑下的池／效期／看板／DaysSupply／MaximumQty。快照缺新表時 `dbstore.reconcile_columns` 補建空表。
+
 ## 0.1 待辦清單（2026-10-21 盤點，取代原「DB 版還沒做」）
 
 **A. 營運／安全（先做）**

@@ -4725,6 +4725,22 @@ def api_knobs(sid: str = "s0"):
             "loaded": ST.loaded, "sid": sc.sid if sc is not None else None}
 
 
+@app.get("/api/attributes/rules")
+def api_attribute_rules(sid: str = "s0"):
+    """Section 74.5: every AttributeMap row as the engine parses it (kind,
+    weight, what it is used for, usable or not and why), for the scenario
+    ``sid`` (default the base)."""
+    from engine.mrp import get_index
+    from engine.passes.attributes import all_rules
+
+    if not ST.loaded:
+        return {"rules": [], "usable": 0, "sid": None}
+    sc = ST.scenarios.get(sid) or ST.base
+    ix = get_index(sc)
+    rules = [r.to_dict() for r in all_rules(sc, ix.ctl)]
+    return {"rules": rules, "usable": sum(1 for r in rules if r["usable"]), "sid": sc.sid}
+
+
 @app.get("/api/knobs/catalog")
 def api_knobs_catalog():
     """§61.5: data/knobs_catalog.json as is (name / family / kind / values /
@@ -6171,7 +6187,8 @@ def worksheet_run(body: WsRunIn):
 # -------------------------------------------------------- join suggest (§49)
 
 _SUGGEST_SKIP = {"id", "Id", "Type", "Description",
-                 "Pool"}         # section 64.3: an inventory-pool label on several tables, not a key
+                 "Pool",         # section 64.3: an inventory-pool label on several tables, not a key
+                 "Attribute1", "Attribute2"}     # section 74: generic attribute columns, not keys
 # the "which site" columns, most specific first; CustomerSite is a different thing
 _SITE_COLS = ("Site", "PartSite", "AssemblySiteValue", "ComponentSiteValue",
               "TransferPartSite", "EDPartSite")

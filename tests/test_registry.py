@@ -604,3 +604,14 @@ CALC_COLS["Allocation"] = ["node", "bucket", "demand_ref", "customer", "priority
                            "allocated", "short"]
 CALC_COLS["WhereUsedDemand"] = ["top_demand", "node", "supply_ref", "qty", "level"]
 CALC_COLS["WhereUsedSupply"] = ["supply_ref", "node", "top_demand", "qty"]
+
+
+# =============================================================================
+# sections 74 / 75: the attribute rule table (ours: no Data Spec table behind
+# it), its type control table, and the two calculated tables (attribute
+# allotment, the MLS activity log) join the pins above
+# =============================================================================
+INPUT_TABLES |= {"AttributeMap"}
+CONTROL_COLS["AttributeMapType"] = ["id", "value", "supply_selection", "forecast_consumption", "description"]
+CALC_COLS["AttributeAllotment"] = ["node", "demand_ref", "attr", "supply_ref", "supply_kind", "date", "qty"]
+CALC_COLS["MLSActivity"] = ["demand_ref", "level", "node", "action", "param", "late_days", "chosen"]
