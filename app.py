@@ -23,12 +23,14 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Resp
 from pydantic import BaseModel
 
 import auth
+import dbconn
 import dbfs
 import dbplan
 import dbstore
 import i18n
 import master
 import persist
+import usertables as UT
 from i18n import label as bilabel, msg
 from core.graph import Graph
 from core.scenario import Scenario
@@ -5225,7 +5227,7 @@ def _norm_wb(w, now=None):
 
 
 _WS_TABLE_FIELDS = ("source", "viz", "group_by", "measure", "agg", "chart")
-_WS_KINDS = ("table", "pivot", "crosstab", "network", "bom", "balance")
+_WS_KINDS = ("table", "pivot", "crosstab", "network", "bom", "balance", "datagrid", "sql")
 _BALANCE_LEVELS = ("CASDP", "JDP", "SNP")
 _BALANCE_MEASURES = ("demand", "supply", "balance", "casd", "shortage")
 _AGG_NAMES = ("sum", "count", "avg", "max", "min", "distinct")
@@ -5319,6 +5321,69 @@ def _norm_network(raw):
     return out
 
 
+def _norm_filter(w):
+    flt = w.get("filter") if isinstance(w.get("filter"), dict) else {}
+    return {"q": str(flt.get("q") or ""),
+            "where": [c for c in (flt.get("where") or []) if isinstance(c, dict)]}
+
+
+def _norm_sort(w):
+    srt = w.get("sort") if isinstance(w.get("sort"), dict) else {}
+    return {"col": str(srt.get("col") or ""), "desc": bool(srt.get("desc"))}
+
+
+def _norm_datagrid(w):
+    """§77.6: a maintenance grid over one user table."""
+    return {"table": str(w.get("table") or ""),
+            "columns": [c for c in (w.get("columns") or []) if isinstance(c, str)],
+            "filter": _norm_filter(w), "sort": _norm_sort(w),
+            "limit": _clamp_int(w.get("limit"), 1, 5000, 500),
+            "readonly": bool(w.get("readonly", False))}
+
+
+def _norm_edit(e):
+    if not isinstance(e, dict) or not e.get("table") or not e.get("column"):
+        return None
+    keys = e.get("keys") if isinstance(e.get("keys"), dict) else {}
+    return {"table": str(e["table"]), "column": str(e["column"]),
+            "keys": {str(k): str(v) for k, v in keys.items() if v}}
+
+
+def _norm_sqlsheet(w, strict=False):
+    """§77.4: one SELECT, shown as a table, a §68 chart / kpi, or a §43 pivot
+    whose values may write back (``edit``)."""
+    sql = str(w.get("sql") or "")
+    if strict and sql:
+        try:
+            UT.scan_sql(sql)
+        except UT.UTError as e:
+            raise _ut_http(e)
+    out = {"sql": sql, "description": str(w.get("description") or ""),
+           "filter": _norm_filter(w), "sort": _norm_sort(w),
+           "columns": [c for c in (w.get("columns") or []) if isinstance(c, str)],
+           "limit": _clamp_int(w.get("limit"), 1, 1000, 200)}
+    raw_ct = w.get("crosstab")
+    if isinstance(raw_ct, dict) and raw_ct.get("rows"):
+        ct = _norm_crosstab(raw_ct)
+        raw_vals = [v for v in (raw_ct.get("values") or ()) if isinstance(v, dict) and v.get("col")][:4]
+        for v, rv in zip(ct["values"], raw_vals):
+            if rv.get("label"):
+                v["label"] = str(rv["label"])
+            e = _norm_edit(rv.get("edit"))
+            if e:
+                v["edit"] = e
+        out["crosstab"] = ct
+        out["viz"] = "table"
+    else:
+        out["viz"] = charts.normalize_viz(w.get("viz") or "table")
+        if out["viz"] != "table" and isinstance(w.get("chart"), dict):
+            out["chart"] = charts.normalize_chart({**w, "viz": out["viz"]})
+        for k in ("group_by", "measure", "agg"):
+            if w.get(k) is not None:
+                out[k] = w[k]
+    return out
+
+
 def _infer_kind(w):
     for k in ("pivot", "crosstab", "network", "bom", "balance"):
         if w.get(k):
@@ -5359,6 +5424,10 @@ def _norm_ws(w, now=None, strict=False):
         out["bom"] = _norm_bom(w.get("bom"))
     elif kind == "balance":
         out["balance"] = _norm_balance(w.get("balance"))
+    elif kind == "datagrid":
+        out.update(_norm_datagrid(w))
+    elif kind == "sql":
+        out.update(_norm_sqlsheet(w, strict))
     else:                                   # table and crosstab share source/joins/filter
         out["source"] = str(w.get("source") or "")
         out["joins"] = _norm_joins(w.get("joins"))
@@ -6156,6 +6225,11 @@ def _fetch(sc, sid, name, q="", where=(), sort=None, desc=False, joins=(), key_c
         cols, rows, stats, groups = _apply_joins(sc, sid, cols, rows, joins, key_col=key_col)
     if info is not None:
         info["joins"], info["groups"] = stats, groups
+    return cols, _filter_sort(cols, rows, q, where, sort, desc)
+
+
+def _filter_sort(cols, rows, q="", where=(), sort=None, desc=False):
+    """Quick search, where conditions and sort over row lists (§29 / §77.4)."""
     if q:
         needle = q.strip().lower()
         rows = [r for r in rows
@@ -6193,7 +6267,7 @@ def _fetch(sc, sid, name, q="", where=(), sort=None, desc=False, joins=(), key_c
         rows.sort(key=lambda r: (r[k] is None,
                                  r[k] if isinstance(r[k], (int, float)) else str(r[k])),
                   reverse=bool(desc))
-    return cols, rows
+    return rows
 
 
 _AGG = {
@@ -6458,6 +6532,15 @@ def worksheet_crosstab(body: WsCrosstabIn):
     flt = ws.get("filter") or {}
     cols, rows = _fetch(sc, body.sid, name, q=flt.get("q", ""),
                         where=flt.get("where") or (), joins=ws.get("joins") or ())
+    out = _crosstab_compute(cols, rows, ct)
+    out.pop("_max_n", None)
+    out["ms"] = round((perf_counter() - t0) * 1000, 2)
+    return out
+
+
+def _crosstab_compute(cols, rows, ct):
+    """§43 pivot over (cols, row lists). `_max_n` is, per value, the most raw
+    values any one cell aggregated (§77.4 uses it to tell a one-row grain)."""
     rdims = [_dim(d) for d in ct["rows"]]
     cdims = [_dim(d) for d in ct["cols"]]
     for c, _b in rdims + cdims:
@@ -6522,7 +6605,7 @@ def worksheet_crosstab(body: WsCrosstabIn):
                        for c in col_keys},
         "grand_total": [_reduce_values(grand[k], aggs[k]) for k in range(nv)],
         "total_rows": total_rows, "truncated": truncated,
-        "ms": round((perf_counter() - t0) * 1000, 2),
+        "_max_n": [max((len(sl[k]) for sl in cells.values()), default=0) for k in range(nv)],
     }
 
 
@@ -7289,6 +7372,417 @@ def api_pivot_compare(sid: str, vs: str = "s0", measure: str = "projected",
             "hint": (msg("pivot.hint")
                      if (changed == 0 and measure == "projected" and rows_changed) else None),
             "ms": round((perf_counter() - t0) * 1000, 2)}
+
+
+# ------------------------------------- user tables / SQL worksheets (§77)
+#
+# usertables.py owns the app database (DDL, batches, import / export, undo,
+# the SQL guard, ref_ copies). This section is the HTTP face: roles, i18n of
+# its errors, and the SQL worksheet run / pivot write-back, which need the
+# §43 crosstab and §68 chart code that lives here.
+
+def _ut_http(e):
+    return HTTPException(e.status, msg(e.key, **e.kw))
+
+
+def _ut(fn, *a, **kw):
+    try:
+        return fn(*a, **kw)
+    except UT.UTError as e:
+        raise _ut_http(e)
+
+
+_SQL_ROLES = ("admin", "planner")
+
+
+def _require_sql_author(request):
+    u = user_of(request)
+    if u.get("role") not in _SQL_ROLES:
+        raise HTTPException(403, msg("ut.inline_needs_planner"))
+    return u
+
+
+def _ut_audit(u, kind, detail):
+    if ST.load_id is not None:
+        try:
+            _audit(u.get("username"), kind, detail)
+        except Exception as e:  # noqa: BLE001 - auditing never fails the call
+            _log.warning("ut audit failed: %s", e)
+
+
+class _RefProvider:
+    """DbSim tables as seen by ref_ copies: s0 rows, with the §67.3 data
+    stamp idea (epochs, planner result, overlay cells) deciding a re-copy."""
+
+    def resolve(self, name):
+        from data.registry import TABLES
+        low = str(name).lower()
+        for t in TABLES:
+            if t.lower() == low:
+                return t
+        d = dvt.get(low)
+        return d["id"] if d else None
+
+    def stamp(self, name):
+        need_loaded()
+        base = ST.base
+        meta = _table_meta(name) or {}
+        if meta.get("layer") == "derived":
+            return json.dumps([ST.load_id, ST.master_ver, _derived_stamp(base, base.sid, dvt.get(name))])
+        calc = meta.get("layer") == "calculated"
+        res_id = id(ST.planner(base.sid).res) if calc else None
+        sig = _overlay_signature(base, None if calc else {name})
+        return json.dumps([ST.load_id, ST.master_ver, list(base.chain_epoch()), list(base.chain_fepoch()),
+                           base.depoch, res_id, sig])
+
+    def rows(self, name):
+        need_loaded()
+        cols, rows, meta = _table_rows(ST.base, ST.base.sid, name)
+        key = meta.get("key") if isinstance(meta, dict) else None
+        return cols, rows, key
+
+
+UT.REF_PROVIDER = _RefProvider()
+
+
+@app.get("/api/ut")
+def ut_list(request: Request):
+    user_of(request)
+    return {"tables": _ut(UT.list_tables), "types": list(UT.TYPES), "database": dbconn.app_database()}
+
+
+@app.post("/api/ut")
+def ut_create(body: dict, request: Request):
+    u = require_admin(request)
+    t = _ut(UT.create_table, body, u)
+    _ut_audit(u, "ut_create", f"user table {t['name']} ({len(t['columns'])} columns)")
+    return t
+
+
+@app.get("/api/ut-batches")
+def ut_batches(request: Request, table: str = "", limit: int = 50):
+    user_of(request)
+    return {"batches": _ut(UT.list_batches, table or None, max(1, min(limit, 500)))}
+
+
+@app.get("/api/ut-batches/{bid}")
+def ut_batch(bid: int, request: Request):
+    user_of(request)
+    return _ut(UT.batch_detail, bid)
+
+
+class UtUndoIn(BaseModel):
+    dry_run: bool = False
+
+
+@app.post("/api/ut-batches/{bid}/undo")
+def ut_undo(bid: int, body: UtUndoIn, request: Request):
+    u = user_of(request)
+    return _ut(UT.undo_batch, bid, u, dry_run=body.dry_run)
+
+
+@app.get("/api/ut/{name}")
+def ut_get(name: str, request: Request):
+    user_of(request)
+    return _ut(UT.table_info, name)
+
+
+@app.patch("/api/ut/{name}")
+def ut_alter(name: str, body: dict, request: Request):
+    u = require_admin(request)
+    t = _ut(UT.alter_table, name, body, u)
+    _ut_audit(u, "ut_alter", f"user table {t['name']}")
+    return t
+
+
+@app.delete("/api/ut/{name}")
+def ut_drop(name: str, request: Request, confirm: str = ""):
+    u = require_admin(request)
+    out = _ut(UT.drop_table, name, confirm)
+    _ut_audit(u, "ut_drop", f"user table {out['name']}")
+    return out
+
+
+class UtQueryIn(BaseModel):
+    q: str = ""
+    where: list = []
+    sort: Optional[str] = None
+    desc: bool = False
+    offset: int = 0
+    limit: int = 500
+    ids: Optional[list] = None
+
+
+@app.post("/api/ut/{name}/query")
+def ut_query(name: str, body: UtQueryIn, request: Request):
+    user_of(request)
+    out = _ut(UT.query_rows, name, q=body.q, where=body.where, sort=body.sort, desc=body.desc,
+              offset=body.offset, limit=body.limit, ids=body.ids)
+    out["can_edit"] = UT.can_edit(out["meta"], user_of(request))
+    return out
+
+
+class UtBatchIn(BaseModel):
+    ops: list
+    dry_run: bool = True
+    note: str = ""
+
+
+@app.post("/api/ut/{name}/batch")
+def ut_batch_write(name: str, body: UtBatchIn, request: Request):
+    u = user_of(request)
+    return _ut(UT.apply_batch, name, body.ops, u, dry_run=body.dry_run, note=body.note)
+
+
+class UtBulkIn(BaseModel):
+    set: dict
+    q: str = ""
+    where: list = []
+    ids: Optional[list] = None
+    dry_run: bool = True
+    note: str = ""
+
+
+@app.post("/api/ut/{name}/bulk")
+def ut_bulk(name: str, body: UtBulkIn, request: Request):
+    u = user_of(request)
+    return _ut(UT.bulk_update, name, u, body.set, q=body.q, where=body.where, ids=body.ids,
+               dry_run=body.dry_run, note=body.note)
+
+
+@app.post("/api/ut/{name}/import")
+async def ut_import(name: str, request: Request, filename: str = "upload.xlsx", dry_run: bool = True,
+                    note: str = ""):
+    """The file is the raw request body (no multipart: python-multipart is not
+    a dependency); the name says .xlsx / .csv / .tsv."""
+    u = user_of(request)
+    data = await request.body()
+    if len(data) > 30 * 1024 * 1024:
+        raise HTTPException(413, msg("ut.bad_file", error="> 30 MB"))
+    from starlette.concurrency import run_in_threadpool
+    return await run_in_threadpool(_ut, UT.import_rows, name, filename, data, u, dry_run=dry_run, note=note)
+
+
+@app.get("/api/ut/{name}/export")
+def ut_export(name: str, request: Request, q: str = "", where: str = "", sort: str = "", desc: bool = False):
+    user_of(request)
+    try:
+        cond = json.loads(where) if where else []
+    except ValueError:
+        cond = []
+    data = _ut(UT.export_xlsx, name, q=q, where=cond, sort=sort or None, desc=desc)
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
+    return Response(content=data,
+                    media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": f'attachment; filename="{name}-{stamp}.xlsx"'})
+
+
+@app.get("/api/ut/{name}/options/{col}")
+def ut_options(name: str, col: str, request: Request, q: str = "", limit: int = 200):
+    user_of(request)
+    return _ut(UT.options, name, col, q=q, limit=max(1, min(limit, 2000)))
+
+
+class SqlRunIn(BaseModel):
+    sql: str
+    limit: int = 200
+
+
+@app.post("/api/sql/run")
+def sql_run(body: SqlRunIn, request: Request):
+    """Ad-hoc SELECT for authors (the MCP tests its SQL here before saving)."""
+    _require_sql_author(request)
+    res = _ut(UT.run_sql, body.sql)
+    n = max(1, min(int(body.limit or 200), 5000))
+    return {"columns": res["columns"], "rows": res["rows"][:n], "total": len(res["rows"]),
+            "truncated": res["truncated"] or len(res["rows"]) > n, "ms": res["ms"], "refs": res["refs"]}
+
+
+@app.get("/api/sql/refs")
+def sql_refs(request: Request):
+    """DbSim tables a SQL worksheet can read as ref_<Table>, and the copies made so far."""
+    from data.registry import TABLES
+    user_of(request)
+    avail = [{"name": t, "ref": "ref_" + t, "layer": m.get("layer"),
+              "label": bilabel(m.get("en", t), m.get("zh", t))} for t, m in TABLES.items()]
+    for d in dvt.all_defs():
+        avail.append({"name": d["id"], "ref": "ref_" + d["id"], "layer": "derived",
+                      "label": bilabel(d.get("name") or d["id"], d.get("name") or d["id"])})
+    return {"available": avail, "copies": _ut(UT.ref_status)}
+
+
+@app.post("/api/sql/refs/{name}/refresh")
+def sql_ref_refresh(name: str, request: Request):
+    _require_sql_author(request)
+    return {"refs": _ut(UT.ensure_refs, [name[4:] if name.lower().startswith("ref_") else name],
+                        UT.REF_PROVIDER, force=True)}
+
+
+class SqlSheetIn(BaseModel):
+    id: Optional[str] = None
+    worksheet: Optional[dict] = None
+    offset: int = 0
+    limit: Optional[int] = None
+    q: Optional[str] = None
+
+
+def _sql_sheet(wid, inline, u):
+    if wid and not inline:
+        _ensure_workbooks()
+        ws = WB["worksheets"].get(wid)
+        if ws is None:
+            raise HTTPException(404, msg("ws.not_found", id=wid))
+        if ws.get("kind") != "sql":
+            raise HTTPException(400, msg("ut.not_sql_sheet", id=wid))
+        return ws
+    if u.get("role") not in _SQL_ROLES:
+        raise HTTPException(403, msg("ut.inline_needs_planner"))
+    w = dict(inline or {})
+    w["id"] = str(w.get("id") or wid or "inline")
+    w["kind"] = "sql"
+    return _norm_ws(w, strict=True)
+
+
+def _edit_target(e, dims, u):
+    """(reason, info) for one pivot value's write-back: info = {table, column,
+    keys: {dim: key column}}; reason is None when the value is editable."""
+    if not e:
+        return msg("ut.edit_no_mapping"), None
+    if any(":" in d for d in dims):
+        return msg("ut.edit_bucket"), None
+    try:
+        meta = UT.get_meta(e["table"])
+    except UT.UTError as err:
+        return msg(err.key, **err.kw), None
+    cols = {c["name"].lower(): c["name"] for c in meta["columns"]}
+    col = cols.get(e["column"].lower())
+    if col is None or col in meta["key"]:
+        return msg("ut.edit_column_missing", table=meta["name"], col=e["column"]), None
+    mapping = {}
+    for d in dims:
+        tgt = cols.get(str((e.get("keys") or {}).get(d) or d).lower())
+        mapping[d] = tgt
+    if not meta["key"] or None in mapping.values() or \
+            sorted(v.lower() for v in mapping.values()) != sorted(k.lower() for k in meta["key"]):
+        return msg("ut.edit_key_mismatch", dims=", ".join(dims), table=meta["name"],
+                   key=", ".join(meta["key"]) or "–"), None
+    if not UT.can_edit(meta, u):
+        return msg("ut.edit_role", table=meta["name"]), None
+    return None, {"table": meta["name"], "column": col, "keys": mapping}
+
+
+@app.post("/api/sqlsheet/run")
+def sqlsheet_run(body: SqlSheetIn, request: Request):
+    """§77.4: run a SQL worksheet (saved by id, or inline for authors)."""
+    u = user_of(request)
+    ws = _sql_sheet(body.id, body.worksheet, u)
+    t0 = perf_counter()
+    if not ws.get("sql"):
+        raise HTTPException(400, msg("ut.sql_empty"))
+    res = _ut(UT.run_sql, ws["sql"])
+    cols = res["columns"]
+    flt = ws.get("filter") or {}
+    q = flt.get("q", "") if body.q is None else body.q
+    srt = ws.get("sort") or {}
+    rows = _filter_sort(cols, res["rows"], q, flt.get("where") or (), srt.get("col") or None, srt.get("desc"))
+    extra = {"refs": res["refs"], "source_truncated": res["truncated"], "sql_ms": res["ms"]}
+    ct = ws.get("crosstab")
+    if ct and ct.get("rows") and ct.get("values"):
+        for d in ct["rows"] + ct["cols"]:
+            if _dim(d)[0] not in cols:
+                raise HTTPException(400, msg("ct.dim_missing", col=_dim(d)[0]))
+        for v in ct["values"]:
+            if v["col"] not in cols:
+                raise HTTPException(400, msg("ct.value_missing", col=v["col"]))
+        out = _crosstab_compute(cols, rows, ct)
+        max_n = out.pop("_max_n")
+        dims = ct["rows"] + ct["cols"]
+        editable, reasons = [], []
+        for vi, v in enumerate(ct["values"]):
+            if not v.get("edit"):
+                editable.append(None)
+                reasons.append(None)
+                continue
+            reason, info = _edit_target(v["edit"], dims, u)
+            if reason is None and max_n[vi] > 1:
+                reason, info = msg("ut.edit_grain", n=max_n[vi]), None
+            editable.append(info)
+            reasons.append(reason)
+        for v, x in zip(out["values"], ct["values"]):
+            if x.get("label"):
+                v["label"] = bilabel(x["label"], x["label"])
+        out.update(extra, layout="pivot", editable=editable, editable_reason=reasons,
+                   ms=round((perf_counter() - t0) * 1000, 2))
+        return out
+    viz = charts.normalize_viz(ws.get("viz", "table"))
+    chart, series = None, []
+    if viz != "table":
+        cfg = charts.normalize_chart({**ws, "viz": viz})
+        chart = charts.build_chart(cols, rows, cfg, viz, default_label=str(ws.get("name") or "SQL"))
+        series = charts.legacy_series(chart)
+    want = [c for c in (ws.get("columns") or cols) if c in cols]
+    limit = max(1, min(int(body.limit or ws.get("limit") or 200), 5000))
+    offset = max(0, int(body.offset or 0))
+    page = rows[offset:offset + limit]
+    if want != cols:
+        keep = [cols.index(c) for c in want]
+        page = [[r[i] for i in keep] for r in page]
+    return {"columns": want, "rows": page, "total": len(rows), "offset": offset, "limit": limit,
+            "key": None, "editable_columns": [], "joins": [], "column_groups": [],
+            "series": series, "chart": chart, "layout": "chart" if viz != "table" else "table",
+            **extra, "ms": round((perf_counter() - t0) * 1000, 2)}
+
+
+class SqlWriteIn(BaseModel):
+    id: str
+    changes: list
+    dry_run: bool = True
+    note: str = ""
+
+
+@app.post("/api/sqlsheet/write")
+def sqlsheet_write(body: SqlWriteIn, request: Request):
+    """§77.4: pivot cells back into their user table, one batch per table;
+    every table is validated before any is written."""
+    u = user_of(request)
+    ws = _sql_sheet(body.id, None, u)
+    ct = ws.get("crosstab") or {}
+    rdims, cdims = ct.get("rows") or [], ct.get("cols") or []
+    values = ct.get("values") or []
+    special = {msg("ct.all"), msg("ct.blank")}
+    groups = {}
+    for ch in body.changes:
+        if not isinstance(ch, dict):
+            raise HTTPException(400, msg("ut.bad_op_row"))
+        vi = _clamp_int(ch.get("vi"), 0, max(0, len(values) - 1), 0)
+        if not values:
+            raise HTTPException(400, msg("ct.values_required"))
+        v = values[vi]
+        reason, info = _edit_target(v.get("edit"), rdims + cdims, u)
+        if reason:
+            raise HTTPException(400, msg("ut.not_editable", value=v["col"], reason=reason))
+        keys = ch.get("keys") or []
+        if len(keys) != len(rdims):
+            raise HTTPException(400, msg("ut.bad_op_row"))
+        row = {info["keys"][d]: keys[j] for j, d in enumerate(rdims)}
+        if cdims:
+            ck = ch.get("col")
+            if ck is None or ck in special:
+                raise HTTPException(400, msg("ut.not_editable", value=v["col"], reason=msg("ut.edit_all_key")))
+            row[info["keys"][cdims[0]]] = ck
+        row[info["column"]] = ch.get("new")
+        op = {"op": "upsert", "row": row}
+        if "old" in ch:
+            op["old"] = {info["column"]: ch.get("old")}
+        groups.setdefault(info["table"], []).append(op)
+    note = body.note or str(ws.get("name") or "")
+    results = [_ut(UT.apply_batch, t, ops, u, dry_run=True, note=note, kind="pivot") for t, ops in groups.items()]
+    ok = all(r["ok"] for r in results)
+    if ok and not body.dry_run:
+        results = [_ut(UT.apply_batch, t, ops, u, dry_run=False, note=note, kind="pivot")
+                   for t, ops in groups.items()]
+        ok = all(r["ok"] for r in results)
+    return {"ok": ok, "dry_run": body.dry_run, "batches": results}
 
 
 # ------------------------------------------------------------- admin (§39)

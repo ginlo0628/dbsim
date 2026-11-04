@@ -15,9 +15,11 @@ import { Card, EmptyState, PageHeader } from "../../components";
 import BalanceSheet from "./BalanceSheet";
 import BomSheet from "./BomSheet";
 import CrosstabSheet from "./CrosstabSheet";
+import DataGridSheet from "./DataGridSheet";
 import NetworkSheet from "./NetworkSheet";
 import PivotSheet from "./PivotSheet";
 import SheetEditor from "./SheetEditor";
+import SqlSheet from "./SqlSheet";
 import SimulateBar, { BranchModal, pendingStoreKey, readPending, writePending, type PendingChange, type PendingMap } from "./SimulateBar";
 import TableSheet from "./TableSheet";
 import { sheetKind, useTables, useWorkbooks } from "./useWorkbooks";
@@ -468,6 +470,10 @@ export default function WorkbookPage() {
                         version={version}
                         onOpenSettings={canManage ? (cfg) => setEditor({ open: true, ws: { ...ws, bom: cfg } }) : undefined}
                       />
+                    ) : sheetKind(ws) === "datagrid" ? (
+                      <DataGridSheet ws={ws} onOpenSettings={canManage ? () => setEditor({ open: true, ws }) : undefined} />
+                    ) : sheetKind(ws) === "sql" ? (
+                      <SqlSheet ws={ws} version={version} onOpenSettings={canManage ? () => setEditor({ open: true, ws }) : undefined} />
                     ) : sheetKind(ws) === "balance" ? (
                       <BalanceSheet
                         ws={ws}

@@ -50,6 +50,8 @@ dbconn.py           連線、.env、DATABASE 可切換（測試用）
 dbstore.py          Store ⇄ MariaDB 快照（save_store / load_store）、scenario_delta 鏡像
 dbplan.py           規劃結果歷史 plan_run / plan_node / plan_order / plan_event、沿情境鏈解析
 dbfs.py             DbPath：users.json / workbooks.json / control*.json / derived* 存在 files 表
+usertables.py       §77 自建表（獨立 DB `dbsim_app`）：DDL、批次寫入／匯入匯出／復原、SQL 守門、ref_ 參考複本
+mcp/dbsim_mcp.py    §77.7 標準庫 stdio MCP server（Claude Code／Cowork 口述建表、SQL、workbook、dashboard）
 i18n.py             後端訊息 zh/en（msg()、label()）
 core/store.py       Store / Table：欄式表，idx 是列號
 core/scenario.py    Scenario：overlay / added / deleted、epoch、branch / commit / discard
@@ -80,6 +82,7 @@ HANDOFF.md          現況、硬規則、待辦清單（§0.1）
 - **事件** `{date, kind(demand|receipt|planned|scrap|unmet), qty, ref, peg}`；**計畫單** `{receipt_date, release_date, qty, late_days, exception, peg}`。
 - **情境** `s0` 是基準；分支 `sN` 的 overlay `{(表, 欄): {列號: 值}}` 沿父鏈讀。列號 ≥ 1,000,000 是情境新增列。
 - **世代** `loads` 一列 = 一次載入；`events` 是重播真相；`scenarios` 中繼資料；`plan_run` 歷史。
+- **自建表（§77）**：另一個 database `dbsim_app`（測試 `dbsim_test_app`），與引擎無關；SQL 工作表用唯讀帳號 `dbsim_ro` 讀它，DbSim 資料以 `ref_<表>` 複本進來。
 - **MariaDB 表**：`loads / scenarios / events / audit / settings`、48 張基準快照表（同 Store 表名，`idx` 主鍵、`_types` 型別字母）、`store_tables / store_meta`、`scenario_delta`、`plan_run / plan_node / plan_order / plan_event`、`files`。ER 圖：`docs/ARCHITECTURE-C4.md` §4。
 
 ## 6. 常見任務的做法（照這個順序改，少走冤枉路）

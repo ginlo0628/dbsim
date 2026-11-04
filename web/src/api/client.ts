@@ -58,9 +58,10 @@ export function setAcceptLanguage(tag: string): void {
   acceptLanguage = tag;
 }
 
-export async function request<T>(path: string, init: RequestInit = {}, signal?: AbortSignal): Promise<T> {
+/** `contentType` is the body's type: JSON for every call except raw uploads (postRaw). */
+export async function request<T>(path: string, init: RequestInit = {}, signal?: AbortSignal, contentType = "application/json"): Promise<T> {
   const headers: Record<string, string> = { Accept: "application/json", "Accept-Language": acceptLanguage };
-  if (init.body !== undefined) headers["Content-Type"] = "application/json";
+  if (init.body !== undefined) headers["Content-Type"] = contentType;
   const token = getToken();
   if (token) headers.Authorization = `Bearer ${token}`;
   const res = await fetch(path, { ...init, headers, signal, credentials: "same-origin" });
@@ -90,6 +91,12 @@ export function get<T>(path: string, signal?: AbortSignal): Promise<T> {
 
 export function post<T>(path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
   return request<T>(path, { method: "POST", body: body === undefined ? undefined : JSON.stringify(body) }, signal);
+}
+
+/** POST raw bytes (a file) instead of JSON — §77.3 import takes the file as the body, not multipart.
+ *  Token, Accept-Language and the 401 handling are the same as every other call. */
+export function postRaw<T>(path: string, body: Blob | ArrayBuffer, signal?: AbortSignal): Promise<T> {
+  return request<T>(path, { method: "POST", body }, signal, "application/octet-stream");
 }
 
 export function put<T>(path: string, body: unknown): Promise<T> {

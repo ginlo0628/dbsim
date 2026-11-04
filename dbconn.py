@@ -13,6 +13,8 @@ database the way the file edition pointed paths at a temp directory.
 from __future__ import annotations
 
 import contextlib
+import hashlib
+import hmac
 import os
 from pathlib import Path
 
@@ -42,6 +44,17 @@ DATABASE = os.environ.get("DBSIM_DB_NAME", "dbsim")
 USER = os.environ.get("DBSIM_DB_USER", "dbsim")
 PASSWORD = os.environ.get("DBSIM_DB_PASSWORD", "")
 ROOT_PASSWORD = os.environ.get("DBSIM_DB_ROOT_PASSWORD", "")
+# §77: user tables live in "<DATABASE>_app"; SQL worksheets read it through an
+# account that may only SELECT there. Its password defaults to one derived from
+# the application password (whoever has that one can read everything anyway),
+# so no new secret has to be managed.
+RO_USER = os.environ.get("DBSIM_DB_RO_USER", "dbsim_ro")
+RO_PASSWORD = os.environ.get("DBSIM_DB_RO_PASSWORD") or     hmac.new(PASSWORD.encode("utf-8"), b"dbsim-ro", hashlib.sha256).hexdigest()[:32]
+
+
+def app_database(name=None):
+    """The user-table database next to ``name`` (default: the current one)."""
+    return (name or DATABASE) + "_app"
 
 
 def url() -> str:
@@ -118,6 +131,14 @@ def create_database(name=None, user=None, password=None):
         for host in ("127.0.0.1", "localhost"):
             execute(c, f"CREATE USER IF NOT EXISTS %s@'{host}' IDENTIFIED BY %s", (user, password))
             execute(c, f"GRANT ALL PRIVILEGES ON `{name}`.* TO %s@'{host}'", (user,))
+        # §77: the user-table database, and the read-only account of SQL worksheets
+        app = app_database(name)
+        execute(c, f"CREATE DATABASE IF NOT EXISTS `{app}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci")
+        for host in ("127.0.0.1", "localhost"):
+            execute(c, f"GRANT ALL PRIVILEGES ON `{app}`.* TO %s@'{host}'", (user,))
+            execute(c, f"CREATE USER IF NOT EXISTS %s@'{host}' IDENTIFIED BY %s", (RO_USER, RO_PASSWORD))
+            execute(c, f"ALTER USER %s@'{host}' IDENTIFIED BY %s", (RO_USER, RO_PASSWORD))
+            execute(c, f"GRANT SELECT ON `{app}`.* TO %s@'{host}'", (RO_USER,))
         execute(c, "FLUSH PRIVILEGES")
         c.commit()
     finally:
@@ -128,6 +149,7 @@ def drop_database(name):
     c = raw_connect(None, user="root", password=ROOT_PASSWORD)
     try:
         execute(c, f"DROP DATABASE IF EXISTS `{name}`")
+        execute(c, f"DROP DATABASE IF EXISTS `{app_database(name)}`")
         c.commit()
     finally:
         c.close()

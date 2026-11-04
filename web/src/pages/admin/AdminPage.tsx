@@ -21,6 +21,7 @@ import PerfTab from "./tabs/PerfTab";
 import RefreshTab from "./tabs/RefreshTab";
 import ScenariosTab from "./tabs/ScenariosTab";
 import UsersTab from "./tabs/UsersTab";
+import UserTablesTab from "./tabs/UserTablesTab";
 import "./admin.css";
 
 const TABS = [
@@ -36,6 +37,8 @@ const TABS = [
   { key: "control", el: <ControlTab /> },
   { key: "groups", el: <GroupsTab /> },
   { key: "derived", el: <DerivedTab /> },
+  // section 77: user tables, their write batches and the ref_ copies SQL sheets read
+  { key: "usertables", el: <UserTablesTab /> },
   { key: "audit", el: <AuditTab /> },
   { key: "changes", el: <ChangesTab /> },
   { key: "perf", el: <PerfTab /> },

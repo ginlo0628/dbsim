@@ -92,3 +92,6 @@ data/scenario_seeds_local.py
 
 # taste-skill working files (design inspector screenshots / dealt sheet)
 .taste-skill/
+
+# --- §77 MCP credentials ---
+mcp/.env.mcp

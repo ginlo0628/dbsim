@@ -467,10 +467,14 @@ export interface ChartOut {
 export type Agg = "sum" | "count" | "avg" | "max" | "min" | "distinct";
 export type WhereOp = "=" | "!=" | ">" | ">=" | "<" | "<=" | "contains";
 
+/** §77.6 data grids also filter with these (the user-table query, CONTRACTS.md §77.2) */
+export type UtExtraOp = "starts" | "in" | "empty" | "not_empty";
+
 export interface Where {
   col: string;
-  op: WhereOp;
-  value: string | number;
+  op: WhereOp | UtExtraOp;
+  /** a list for "in"; ignored for empty / not_empty */
+  value: string | number | (string | number)[];
 }
 
 export type Measure = "projected" | "demand" | "sched_receipt" | "planned_receipt";
@@ -485,7 +489,8 @@ export interface PivotConfig {
   only_late?: boolean;
 }
 
-export type SheetKind = "table" | "pivot" | "crosstab" | "network" | "bom" | "balance";
+/** §77: datagrid = maintenance grid over a user table; sql = one SELECT shown as a table, chart / KPI or pivot */
+export type SheetKind = "table" | "pivot" | "crosstab" | "network" | "bom" | "balance" | "datagrid" | "sql";
 
 // ------------------------------------------------------- balance check (§57)
 
@@ -930,10 +935,19 @@ export interface BomConfig {
   include_expired?: boolean;
 }
 
-/** §43 */
+/** §77.4 pivot write-back target of one value: a user table column; `keys` maps a dimension to a key column (default: same name) */
+export interface CrosstabEdit {
+  table: string;
+  column: string;
+  keys?: Record<string, string>;
+}
+
+/** §43; `label` and `edit` only in SQL worksheets (§77.4) */
 export interface CrosstabValue {
   col: string;
   agg: Agg;
+  label?: string;
+  edit?: CrosstabEdit;
 }
 
 export interface CrosstabConfig {
@@ -977,6 +991,12 @@ export interface Worksheet {
   network?: NetworkConfig;
   bom?: BomConfig;
   balance?: BalanceConfig;
+  /** §77.6 datagrid: the user table and whether the grid is read-only */
+  table?: string;
+  readonly?: boolean;
+  /** §77.4 sql: the SELECT and a line for the reader */
+  sql?: string;
+  description?: string;
   owner?: string;
   updated_at?: string;
 }
@@ -1240,7 +1260,7 @@ export interface BomOut {
 
 // -------------------------------------------------------------- crosstab
 
-export interface CrosstabValueOut extends CrosstabValue {
+export interface CrosstabValueOut extends Omit<CrosstabValue, "label"> {
   label: LabelText;
 }
 
@@ -2208,4 +2228,285 @@ export interface RefreshChangesOut {
   total: number;
   ver: number;
   version: MasterVersion | null;
+}
+
+// ------------------------------------------- user tables, SQL worksheets (§77)
+
+export type UtType = "text" | "long_text" | "int" | "number" | "date" | "month" | "bool" | "datetime";
+
+/** §77.2 one column of a user table */
+export interface UtColumn {
+  name: string;
+  label?: string;
+  type: UtType;
+  required?: boolean;
+  default?: unknown;
+  min?: number | null;
+  max?: number | null;
+  /** fixed pick list */
+  choices?: (string | number)[] | null;
+  /** values must exist in another user table or a ref_ copy */
+  lookup?: { table: string; column: string } | null;
+  description?: string;
+}
+
+/** §77.2 a user table's definition (`rows` when read) */
+export interface UtTable {
+  name: string;
+  label?: string;
+  description?: string;
+  columns: UtColumn[];
+  /** business key (0–4 columns, UNIQUE) */
+  key: string[];
+  edit_roles?: string[];
+  owner?: string;
+  created_at?: string;
+  updated_at?: string;
+  rows?: number | null;
+}
+
+export interface UtListOut {
+  tables: UtTable[];
+  types: UtType[];
+  database: string;
+}
+
+export type UtWhereOp = WhereOp | UtExtraOp;
+
+export interface UtWhere {
+  col: string;
+  op: UtWhereOp;
+  value?: unknown;
+}
+
+export interface UtQueryIn {
+  q?: string;
+  where?: UtWhere[];
+  sort?: string | null;
+  desc?: boolean;
+  offset?: number;
+  limit?: number;
+  ids?: number[];
+}
+
+/** one row: the physical id, the user columns, who last wrote it */
+export type UtRow = Record<string, unknown> & { _id: number; _updated_at?: string | null; _updated_by?: string | null };
+
+export interface UtQueryOut {
+  table: string;
+  key: string[];
+  /** "_id", the user columns, "_updated_at", "_updated_by" */
+  columns: string[];
+  meta: UtTable;
+  rows: UtRow[];
+  total: number;
+  offset: number;
+  limit: number;
+  /** the user's role is in the table's edit_roles */
+  can_edit: boolean;
+}
+
+export interface UtOptionsOut {
+  column: string;
+  values: unknown[];
+  /** "choices", "<table>.<column>" for a lookup, null when the column has neither */
+  source: string | null;
+}
+
+/** §77.3 one write; `old` is the optimistic check (the values the client last saw) */
+export type UtOp =
+  | { op: "insert"; row: Record<string, unknown> }
+  | { op: "update"; _id?: number; key?: Record<string, unknown>; set: Record<string, unknown>; old?: Record<string, unknown> }
+  | { op: "upsert"; row: Record<string, unknown>; old?: Record<string, unknown> }
+  | { op: "delete"; _id?: number; key?: Record<string, unknown> };
+
+/** `i` = the op's index in the batch (null for table-wide errors), `col` the column when known */
+export interface UtBatchError {
+  i: number | null;
+  col: string | null;
+  message: string;
+}
+
+export interface UtPreviewRow {
+  op: "insert" | "update" | "delete";
+  _id: number | null;
+  key: string[] | null;
+  before: Record<string, unknown> | null;
+  after: Record<string, unknown> | null;
+}
+
+/** §77.3 result of a batch (nothing is written when ok is false) */
+export interface UtBatchOut {
+  table: string;
+  dry_run: boolean;
+  ok: boolean;
+  batch_id: number | null;
+  inserted: number;
+  updated: number;
+  deleted: number;
+  unchanged: number;
+  errors: UtBatchError[];
+  error_count: number;
+  /** the first 100 rows touched */
+  preview: UtPreviewRow[];
+  ms: number;
+}
+
+export type UtBulkOp = "set" | "add" | "mul" | "clear";
+
+export interface UtBulkSpec {
+  op: UtBulkOp;
+  value?: unknown;
+  /** decimals to round add / mul results to */
+  round?: number | null;
+}
+
+export interface UtBulkIn {
+  set: Record<string, UtBulkSpec>;
+  q?: string;
+  where?: UtWhere[];
+  ids?: number[];
+  note?: string;
+}
+
+export interface UtBulkOut extends UtBatchOut {
+  matched: number;
+}
+
+export interface UtImportOut extends UtBatchOut {
+  /** non-empty data rows in the file */
+  rows_read: number;
+  /** headers that matched no column */
+  ignored_columns: string[];
+}
+
+export type UtBatchKind = "edit" | "bulk" | "import" | "pivot" | "undo";
+
+export interface UtBatch {
+  id: number;
+  table_name: string;
+  kind: UtBatchKind | string;
+  user: string;
+  ts: string;
+  note: string;
+  n_insert: number;
+  n_update: number;
+  n_delete: number;
+  undo_of: number | null;
+  undone_by: number | null;
+}
+
+export interface UtBatchDetail {
+  batch: UtBatch;
+  changes: { _id: number; op: "insert" | "update" | "delete"; before: Record<string, unknown> | null; after: Record<string, unknown> | null }[];
+}
+
+export interface UtUndoOut {
+  ok: boolean;
+  dry_run: boolean;
+  batch_id: number | null;
+  undo_of: number;
+  table: string;
+  /** row ids changed after the batch (ok = false) */
+  conflicts?: number[];
+  errors?: UtBatchError[];
+  rows?: number;
+  inserted?: number;
+  updated?: number;
+  deleted?: number;
+}
+
+/** §77.5 one ref_<Table> copy a statement read */
+export interface SqlRef {
+  name: string;
+  source: string;
+  rows: number;
+  refreshed_at: string;
+  /** false = the stamp had not changed, the old copy was used */
+  copied?: boolean;
+  ms?: number;
+}
+
+/** POST /api/sql/run (authors' test run) */
+export interface SqlRunOut {
+  columns: string[];
+  rows: unknown[][];
+  total: number;
+  truncated: boolean;
+  ms: number;
+  refs: SqlRef[];
+}
+
+export interface SqlRefCopy {
+  name: string;
+  source: string;
+  rows: number;
+  columns: string[];
+  refreshed_at: string;
+  ms: number;
+}
+
+export interface SqlRefsOut {
+  available: { name: string; ref: string; layer: string; label: LabelText }[];
+  copies: SqlRefCopy[];
+}
+
+export type SqlLayout = "table" | "chart" | "pivot";
+
+interface SqlRunExtra {
+  layout: SqlLayout;
+  refs: SqlRef[];
+  /** the statement returned more than 50,000 rows; the rest were dropped */
+  source_truncated: boolean;
+  sql_ms?: number;
+}
+
+/** a SQL worksheet without crosstab: the /api/worksheet/run shape */
+export interface SqlSheetTableOut extends WsRunOut, SqlRunExtra {
+  layout: "table" | "chart";
+}
+
+/** the write-back target of one pivot value as resolved by the backend */
+export interface SqlEditTarget {
+  table: string;
+  column: string;
+  /** dimension → key column of the target table */
+  keys: Record<string, string>;
+}
+
+/** a SQL worksheet with crosstab: the §43 shape plus which values write back */
+export interface SqlSheetPivotOut extends CrosstabOut, SqlRunExtra {
+  layout: "pivot";
+  /** one per value: the target, or null when that value is read-only */
+  editable: (SqlEditTarget | null)[];
+  /** one per value: why it is read-only (null when editable or never mapped) */
+  editable_reason: (string | null)[];
+}
+
+export type SqlSheetOut = SqlSheetTableOut | SqlSheetPivotOut;
+
+/** saved sheets by id; an unsaved (inline) worksheet only for admins / planners */
+export interface SqlSheetRunIn {
+  id?: string;
+  worksheet?: Partial<Worksheet>;
+  offset?: number;
+  limit?: number;
+  q?: string;
+}
+
+/** one pivot cell: its row-dimension values, column key and value index */
+export interface SqlWriteChange {
+  keys: (string | null)[];
+  col: string;
+  vi: number;
+  /** the value loaded (optimistic check); left out when the check cannot tell (see SqlSheet) */
+  old?: unknown;
+  new: unknown;
+}
+
+/** one batch per target table; nothing is written unless every table passes */
+export interface SqlWriteOut {
+  ok: boolean;
+  dry_run: boolean;
+  batches: UtBatchOut[];
 }

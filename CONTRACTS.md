@@ -2489,3 +2489,121 @@ epoch、各快取 id）為簽章快取，沒變就不重走；估算與精確各
 - 全部是 mockup：料件 `MD-*`、站點 `MD1`、客戶 `MDCUST`，自己的控制列 `MultiLevelSearchRule.MDSearch`、`DemandType.MDOrder`／`MDPartial`、`OrderPolicy.MDFrz`（AfterPTF），日期由載入資料的 TODAY 往後推。
 - 情境樹：「0 資料」（插入整組列、MLS 關）→「1 開啟 MLS」→ 2–10 各改一個設定（步驟 10 另插入一條 BOP 製程段 WF→CP→AS→FT ＋在 AS 消耗的 BOM 元件鏈 MD-S-*，深度 5、記錄試算）；GlobalSetting 的改動在情境內，也會作用到該情境裡其他會搜的料件。
 - 驗收（tests/test_rows_api.py，small 資料集）：各步驟的 MlsDecision 列與遲交天數固定；深度 3 的鏈 MD-B ← MD-B1 ← MD-B2 依「最晚的瓶頸先處理」由下往上修（35→20→10→4）；部分規劃把 MD-DH 改成 unmet 100；全域 Ignore 清空決策；基準看不到任何 MD 列；`rows` 事件可還原。
+
+
+## 77. 自建表、SQL 工作表與 MCP（2026-11-04）
+
+User 常要 IT 開一個「維護資料」或「看報表（多半是 pivot）」的畫面。本節讓 Claude（Claude Code／Cowork，透過 `mcp/dbsim_mcp.py`）
+用口述直接在 DbSim 長出：MariaDB 新表、SQL 邏輯、Workbook／Dashboard。設計理由見
+`docs/superpowers/specs/2026-11-04-dbsim-mcp-app-builder-design.md`。規劃引擎（Store、情境、事件重播、黃金摘要）完全不碰。
+
+### 77.1 資料庫與帳號
+- 自建表放在 `<DATABASE>_app`（正式 `dbsim_app`、測試 `dbsim_test_app`），`dbconn.app_database()`。
+- `dbconn.create_database()`（`tools/init_db.py`、pytest session fixture，root 執行）一併建 `<DB>_app`、把它的 ALL 給應用帳號、
+  建唯讀帳號 `DBSIM_DB_RO_USER`（預設 `dbsim_ro`）並只給 `<DB>_app.*` 的 SELECT。密碼 `DBSIM_DB_RO_PASSWORD`，沒設時
+  ＝ HMAC-SHA256(應用密碼, "dbsim-ro") 前 32 字（不用多管一個密鑰）。
+- app 資料庫裡的系統表：`_tables`（name、body＝表定義 JSON）、`_batches`、`_changes`（每列改前改後 JSON）、`_refs`（ref_ 複本的戳記）。
+- 資料庫不存在時所有 §77 端點回 503 `ut.no_database`（提示執行 `tools/init_db.py`）。
+
+### 77.2 自建表（user table）
+```
+Column { "name": /^[A-Za-z][A-Za-z0-9_]{0,63}$/, "label"?: str, "type": "text"|"long_text"|"int"|"number"|"date"|"month"|"bool"|"datetime",
+         "required"?: bool, "default"?: 值, "min"?/"max"?: 數字（int/number）, "choices"?: [值], "lookup"?: {"table": 自建表或 ref_X, "column"},
+         "description"?: str }
+Table  { "name": /^[A-Za-z][A-Za-z0-9_]{0,47}$/ 且不以 ref_ 開頭, "label", "description", "columns": [Column]（1–120）,
+         "key": [欄名]（0–4，業務主鍵＝UNIQUE uk_key；主鍵欄自動 required；long_text 不能當主鍵）,
+         "edit_roles": [角色]（預設 ["admin","planner"]；admin 一律可寫）, "owner", "created_at", "updated_at", "rows"(讀取時) }
+```
+- 實體欄：`_id` BIGINT AUTO_INCREMENT 主鍵、使用者欄（text＝VARCHAR(255)、long_text＝TEXT、int＝BIGINT、number＝DOUBLE、date＝DATE、
+  month＝CHAR(7) `YYYY-MM`、bool＝TINYINT(1)、datetime＝DATETIME）、`_updated_at`、`_updated_by`。DDL 不設 NOT NULL／DEFAULT：
+  必填與預設由程式檢查（新增欄位到既有表時才不會失敗）。
+- 值的轉換（`usertables.coerce`）：空字串＝None；數字可帶千分位；date 收 date 物件、`YYYY-MM-DD`、`YYYY/MM/DD`、`YYYYMMDD`；
+  month 收 `YYYY-MM`、`YYYY/MM`、`YYYYMM` 或任何日期；bool 收 true/false/1/0/yes/no/是/否；然後檢查 min／max／choices。
+
+| 方法 | 路徑 | 權限 | 說明 |
+|---|---|---|---|
+| GET | `/api/ut` | 登入 | `{tables: [Table], types: [...], database}` |
+| POST | `/api/ut` | admin | 建表，回 Table（409 同名） |
+| GET | `/api/ut/{name}` | 登入 | Table |
+| PATCH | `/api/ut/{name}` | admin | `{add_columns?, drop_columns?, update_columns?: [{name, ...要改的}], key?, label?, description?, edit_roles?}`；改型別前檢查每個既有值（`ut.type_change_bad`）；主鍵欄不能刪；換主鍵前檢查重複 |
+| DELETE | `/api/ut/{name}?confirm={name}` | admin | 刪表＋它的批次紀錄 |
+| POST | `/api/ut/{name}/query` | 登入 | `{q, where:[{col,op,value}], sort, desc, offset, limit≤50000, ids?}` → `{table, key, columns, meta, rows:[{_id, 欄..., _updated_at, _updated_by}], total, offset, limit, can_edit}`；op：`= != > >= < <= contains starts in empty not_empty`；預設依主鍵排序 |
+| GET | `/api/ut/{name}/options/{col}?q=&limit=` | 登入 | `{column, values, source}`：choices 或 lookup 欄的不重複值 |
+
+### 77.3 批次寫入（一次操作＝一個批次）
+```
+POST /api/ut/{name}/batch  {"ops": [Op], "dry_run": true(預設), "note"}
+Op = {"op":"insert","row":{...}} | {"op":"update","_id"|"key":{...},"set":{...},"old"?:{...}}
+   | {"op":"upsert","row":{...},"old"?:{...}}      // row 有 _id 用 _id；否則用主鍵找；找不到就新增
+   | {"op":"delete","_id"|"key":{...}}
+→ BatchOut {table, dry_run, ok, batch_id|null, inserted, updated, deleted, unchanged,
+            errors:[{i: op 序號|null, col|null, message}], error_count, preview:[{op,_id,key,before,after}]（前 100）, ms}
+```
+- 先驗證整批（所有 op 依序套在記憶體裡的表上），**任何一格錯就整批不寫**（ok=false、batch_id=null）；dry_run 只回預覽。
+- `old`＝樂觀鎖：給了就比對現值，不同 → `ut.conflict`（列不存在而 old 有值也算）。
+- 主鍵唯一性看**最終狀態**（批次中途可以互相穿過）；寫入順序：刪除 → 更新（依「目標主鍵的現任持有者先讓位」排序，互換＝循環 → `ut.key_swap`）→ 新增。
+- lookup 欄的值要在對照表找得到（`ut.v_lookup`）；寫入權限看 `edit_roles`（403 `ut.no_edit_permission`）。
+- 寫入時整張表 `SELECT … FOR UPDATE`；`_batches` 記 kind（edit／bulk／import／pivot／undo）、user、ts、note、筆數；`_changes` 記每列 before／after。
+
+| 方法 | 路徑 | 說明 |
+|---|---|---|
+| POST | `/api/ut/{name}/bulk` | `{set: {欄: {op:"set"|"add"|"mul"|"clear", value, round?} | 值}, q, where, ids?, dry_run, note}` → BatchOut＋`matched`；add／mul 只限數字欄 |
+| POST | `/api/ut/{name}/import?filename=x.xlsx&dry_run=true&note=` | body＝檔案原始位元組（不用 multipart）；.xlsx 讀第一個工作表，.csv／.tsv 先試 UTF-8 再試 cp950；標題對欄名（不分大小寫）或顯示名稱；有 `_id` 用 `_id` 對，否則主鍵；`_delete` 欄為真值＝刪除；→ BatchOut＋`rows_read`、`ignored_columns` |
+| GET | `/api/ut/{name}/export?q=&where=JSON&sort=&desc=` | xlsx：`data` 工作表（`_id`＋欄位）＋`columns` 工作表（欄位說明）；改完可原檔上傳 |
+| GET | `/api/ut-batches?table=&limit=` | 最近的批次 |
+| GET | `/api/ut-batches/{id}` | `{batch, changes:[{_id, op, before, after}]}` |
+| POST | `/api/ut-batches/{id}/undo` | `{dry_run}`；反向寫成新批次（kind undo、undo_of），原批次記 undone_by；任何一列在之後被改過 → ok=false、`conflicts`；已復原過 → 409 |
+
+### 77.4 SQL 工作表（worksheet kind `sql`）
+```
+{ "kind": "sql", "name", "description"?, "sql": "SELECT …",
+  "filter": {"q", "where"}, "sort": {"col","desc"}, "columns": [...], "limit": 1..1000(200),
+  // 擇一：
+  "viz": "table" | §68 圖表 | "kpi", "chart": {...§68...},
+  "crosstab": { §43 的 rows/cols/values/totals/limit，values 每個可再帶
+                "label"?: str, "edit"?: {"table": 自建表, "column": 欄, "keys"?: {維度: 主鍵欄}} } }
+```
+- SQL 守門（`usertables.scan_sql`）：只能一句 SELECT 或 WITH…SELECT；尾端 `;` 可以；字串與註解裡的 `;`、關鍵字不算；
+  拒絕 `/*! */` 可執行註解與 `INTO OUTFILE/DUMPFILE`。存工作表時就檢查（400）。
+- 執行：唯讀帳號、`SET SESSION TRANSACTION READ ONLY`、`max_statement_time=20`、`sql_select_limit=50001`（最多 5 萬列，多的標 `source_truncated`）。
+  唯讀帳號讀不到 `dbsim` 本庫（`files` 有帳號與 token 密鑰）。
+- `POST /api/sqlsheet/run {id? | worksheet?, offset, limit, q}`：存過的工作表用 id（任何登入者）；未存的 inline 工作表只限 admin／planner。
+  - 沒有 crosstab：回與 `/api/worksheet/run` 相同的形狀（columns、rows、total、offset、limit、key=null、editable_columns=[]、series、chart）＋`layout`（table|chart）、`refs`、`source_truncated`、`sql_ms`。
+  - 有 crosstab：回 §43 的形狀＋`layout:"pivot"`、`editable: [ {table, column, keys:{維度: 主鍵欄}} | null ]`（每個值一個）、`editable_reason: [str|null]`。
+- **可寫回條件**（`_edit_target`）：值宣告了 edit；維度都不帶日期桶；目標表存在、欄存在且不是主鍵；列維度＋欄維度對到的欄（`edit.keys`，預設同名，不分大小寫）剛好等於目標表主鍵；
+  使用者角色在 edit_roles；而且這次結果裡**每一格最多只加總了 1 列**（join 把列放大時自動變唯讀，理由 `ut.edit_grain`）。
+- `POST /api/sqlsheet/write {id, changes:[{keys:[列維度值], col: 欄鍵, vi: 值序號, old, new}], dry_run, note}`：每格變成目標表的 upsert（old→樂觀鎖），
+  每張表一個批次（kind pivot）；所有表都先 dry-run 通過才真的寫。欄鍵是（全部）／（空白）→ 400。回 `{ok, dry_run, batches:[BatchOut]}`。
+- `POST /api/sql/run {sql, limit}`（admin／planner）：給作者（MCP）試跑，回 `{columns, rows, total, truncated, ms, refs}`。
+
+### 77.5 DbSim 資料的參考複本 `ref_<表>`
+- SQL 裡出現 `ref_<表名>`（不分大小寫；登錄表或衍生表 id）時，執行前把**引擎 s0** 的那張表（`_table_rows`，含提交進 s0 的 overlay；計算表當場物化）
+  複製成 `<DB>_app.ref_<表>`。戳記＝[load_id, master_ver, chain_epoch, chain_fepoch, depoch, 計算表時的規劃結果 id, overlay 簽章]（衍生表用 §67.3 戳記），
+  SHA1 後存 `_refs`；戳記沒變就不重抄。先寫 `ref_X__new` 再 `RENAME TABLE` 換上，查詢中途不會讀到半張表。
+- 欄名不分大小寫衝突（`id`／`Id`）時後者補 `_`（`Id_`）；型別依值推（全整數 BIGINT、全數字 DOUBLE、否則 VARCHAR(255)／MEDIUMTEXT）；
+  主鍵欄與常見 join 欄（Name、PartName、Site、Part、Product…）加索引。
+- **限制**：只有 s0（基準），看不到 what-if 情境；第一次讀大表（例如 YieldValue）要幾秒。
+- `GET /api/sql/refs` → `{available:[{name, ref, layer, label}], copies:[{name, source, rows, columns, refreshed_at, ms}]}`；
+  `POST /api/sql/refs/{name}/refresh`（admin／planner）強制重抄。
+
+### 77.6 維護表格（worksheet kind `datagrid`）
+```
+{ "kind": "datagrid", "name", "table": 自建表, "columns": [...](空＝全部), "filter": {"q","where"},
+  "sort": {"col","desc"}, "limit": 1..5000(500), "readonly": bool }
+```
+- 畫面（`DataGridSheet.tsx`）：可編輯格（依型別；choices／lookup 是下拉）、新增列、刪除勾選列、從 Excel 貼上一整塊（從焦點格開始，超出的列＝新增）、
+  改過的格先標色暫存 → 「儲存」送一個批次（錯誤標回格子）；「整批改」對話框（篩選中的列或勾選的列，設值／加減／乘比例／清空）先預覽再寫；
+  下載 xlsx、上傳 xlsx 先預覽再寫；「批次紀錄」可復原。
+- SQL pivot（`SqlSheet.tsx`）：可寫回的值格可直接改（暫存→儲存）；「整批改」選一個可寫值＋欄鍵範圍＋篩選中的列，設值／加減／乘／複製前一欄。
+- 儀表板磚：datagrid 顯示唯讀精簡表；sql 依 layout 用 TableWidget／ChartWidget／KpiWidget（資料來自 `/api/sqlsheet/run`）或精簡 pivot。
+
+### 77.7 MCP（`mcp/dbsim_mcp.py`）
+- Python 標準庫寫的 stdio MCP server（JSON-RPC 2.0、protocol 2025-06-18），只呼叫上面的 HTTP API；設定 `DBSIM_URL`、`DBSIM_USER`、`DBSIM_PASSWORD`
+  （或 `DBSIM_MCP_ENV` 指向一個 env 檔）。工具清單與用法見 `mcp/README.md`。
+- 寫入類工具（寫資料、整批改、匯入、復原）預設 dry_run，Claude 先把預覽給人看再送 `dry_run:false`。
+
+### 77.8 驗收（tests/test_usertables.py）
+建表與 UNIQUE 主鍵、壞規格六種、改欄（型別檢查／主鍵欄不能刪／換主鍵查重複）、dry-run 不寫、一格錯整批不寫、upsert 依主鍵＋unchanged 計數、
+樂觀鎖衝突、主鍵重複與互換、整批乘 1.1＋復原＋不能復原兩次、被改過不能復原、刪除復原回原 _id、edit_roles、lookup、xlsx 匯入（顯示名稱標題、_delete、忽略欄）、
+匯出再匯入、CSV UTF-8／cp950、SQL 守門五種、唯讀帳號讀不到本庫也寫不了、列上限、ref_ 戳記不變不重抄、API：DDL 只限 admin、存檔驗 SQL、
+pivot 可寫回與樂觀鎖、join 放大／維度不等於主鍵 → 唯讀、圖表工作表、inline 只限作者、HTTP 匯入匯出、真實 ref_Part 列數。

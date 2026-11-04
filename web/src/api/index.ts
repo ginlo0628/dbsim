@@ -1,7 +1,7 @@
 /* Every endpoint the app uses, typed. Paths are same-origin /api/*; in dev
  * vite.config.ts proxies them to the backend.
  */
-import { ApiError, del, get, patch, post, put, qs } from "./client";
+import { ApiError, del, get, patch, post, postRaw, put, qs } from "./client";
 import type {
   AdminChangesOut,
   AdminEngine,
@@ -20,6 +20,27 @@ import type {
   LoadScope,
   MemoryOut,
   ScenarioLifecycle,
+  SqlRefsOut,
+  SqlRunOut,
+  SqlSheetOut,
+  SqlSheetRunIn,
+  SqlRef,
+  SqlWriteChange,
+  SqlWriteOut,
+  UtBatch,
+  UtBatchDetail,
+  UtBatchOut,
+  UtBulkIn,
+  UtBulkOut,
+  UtImportOut,
+  UtListOut,
+  UtOp,
+  UtOptionsOut,
+  UtQueryIn,
+  UtQueryOut,
+  UtTable,
+  UtUndoOut,
+  UtWhere,
   BenchOut,
   BomOut,
   BopEndPartsOut,
@@ -268,6 +289,44 @@ export const api = {
   /** §69.10 process flow derived from the tree: one lane per material, blocks per service stage, merge edges where a child material is stacked on */
   bopFlow: (sid: string, part: string, site = "", levels = 14, split = 0, signal?: AbortSignal) =>
     get<BopFlowOut>(`/api/scenario/${enc(sid)}/bop/flow${qs({ part, site, levels, split })}`, signal),
+
+  // ------------------------------------------- user tables (§77.2, §77.3)
+  /** every user table with its row count; 503 ut.no_database when the app database is missing */
+  utTables: (signal?: AbortSignal) => get<UtListOut>("/api/ut", signal),
+  utTable: (name: string, signal?: AbortSignal) => get<UtTable>(`/api/ut/${enc(name)}`, signal),
+  /** one page of rows (default order = the business key); `can_edit` says whether this user may write */
+  utQuery: (name: string, body: UtQueryIn, signal?: AbortSignal) => post<UtQueryOut>(`/api/ut/${enc(name)}/query`, body, signal),
+  /** pick list of a choices / lookup column */
+  utOptions: (name: string, col: string, q = "", limit = 2000, signal?: AbortSignal) =>
+    get<UtOptionsOut>(`/api/ut/${enc(name)}/options/${enc(col)}${qs({ q, limit })}`, signal),
+  /** one batch: every op is validated first; any error → nothing is written (ok = false) */
+  utBatch: (name: string, ops: UtOp[], dryRun: boolean, note = "") =>
+    post<UtBatchOut>(`/api/ut/${enc(name)}/batch`, { ops, dry_run: dryRun, note }),
+  /** one change (set / add / mul / clear per column) over the rows matching q + where, or the given ids */
+  utBulk: (name: string, body: UtBulkIn, dryRun: boolean) => post<UtBulkOut>(`/api/ut/${enc(name)}/bulk`, { ...body, dry_run: dryRun }),
+  /** .xlsx / .csv / .tsv as the raw request body; rows upsert on _id, else the key; a truthy _delete column deletes */
+  utImport: (name: string, filename: string, data: Blob | ArrayBuffer, dryRun: boolean, note = "") =>
+    postRaw<UtImportOut>(`/api/ut/${enc(name)}/import${qs({ filename, dry_run: dryRun, note })}`, data),
+  /** xlsx of the rows matching the filter (a `data` sheet + a `columns` sheet); fetch it with downloadFile */
+  utExportUrl: (name: string, p: { q?: string; where?: UtWhere[]; sort?: string; desc?: boolean } = {}) =>
+    `/api/ut/${enc(name)}/export${qs({ q: p.q, where: p.where?.length ? JSON.stringify(p.where) : undefined, sort: p.sort, desc: p.desc || undefined })}`,
+  utBatches: (table?: string, limit = 50, signal?: AbortSignal) =>
+    get<{ batches: UtBatch[] }>(`/api/ut-batches${qs({ table, limit })}`, signal),
+  utBatchDetail: (id: number, signal?: AbortSignal) => get<UtBatchDetail>(`/api/ut-batches/${id}`, signal),
+  /** the inverse as a new batch; ok = false with `conflicts` when a row was changed since; 409 when already undone */
+  utUndo: (id: number, dryRun = false) => post<UtUndoOut>(`/api/ut-batches/${id}/undo`, { dry_run: dryRun }),
+
+  // ------------------------------------------------ SQL worksheets (§77.4, §77.5)
+  /** authors (admin / planner): run a SELECT without saving it */
+  sqlRun: (sql: string, limit = 200, signal?: AbortSignal) => post<SqlRunOut>("/api/sql/run", { sql, limit }, signal),
+  /** DbSim tables readable as ref_<Table>, and the copies made so far */
+  sqlRefs: (signal?: AbortSignal) => get<SqlRefsOut>("/api/sql/refs", signal),
+  sqlRefRefresh: (name: string) => post<{ refs: SqlRef[] }>(`/api/sql/refs/${enc(name)}/refresh`),
+  /** a saved sheet by id, or an inline one (authors only); pivot sheets answer the §43 shape + editable */
+  runSqlSheet: (body: SqlSheetRunIn, signal?: AbortSignal) => post<SqlSheetOut>("/api/sqlsheet/run", body, signal),
+  /** pivot cells back into their user tables: one batch per table, every table validated before any is written */
+  writeSqlSheet: (id: string, changes: SqlWriteChange[], dryRun: boolean, note = "") =>
+    post<SqlWriteOut>("/api/sqlsheet/write", { id, changes, dry_run: dryRun, note }),
 
   // --------------------------------------------------------------- pivot
   pivot: (sid: string, p: PivotParams, signal?: AbortSignal) =>

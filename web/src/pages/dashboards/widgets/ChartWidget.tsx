@@ -39,13 +39,15 @@ import type { ChartOut, ChartSeries, Series, Viz, Worksheet } from "../../../api
 import { CATEGORICAL, slds } from "../../../app/theme";
 import { fmt } from "../../../components";
 import { aggLabel } from "../../workbooks/useWorkbooks";
-import { runMessage, useRun } from "./useRun";
+import { runMessage, useRun, type RunState } from "./useRun";
 import "../../workbooks/workbooks.css";
 
 interface Props {
   ws: Worksheet;
   sid: string;
   refreshKey: string;
+  /** a run the caller already made (SqlSheet); nothing is fetched then */
+  preset?: RunState;
 }
 
 const DATE_LIKE = /^\d{4}-\d{2}/;
@@ -558,9 +560,9 @@ function hasData(viz: Viz, chart: ChartOut): boolean {
   }
 }
 
-export default function ChartWidget({ ws, sid, refreshKey }: Props) {
+export default function ChartWidget({ ws, sid, refreshKey, preset }: Props) {
   const { t } = useTranslation("workbooks");
-  const run = useRun(ws, sid, refreshKey);
+  const run = useRun(ws, sid, refreshKey, preset);
   const viz: Viz = ws.viz ?? "bar";
   const legacyName = ws.measure ? t("widgets.aggLabel", { col: ws.measure, agg: aggLabel(ws.agg) }) : t("widgets.count");
   const chart = useMemo<ChartOut | null>(() => {

@@ -14,11 +14,13 @@ import { Card, EmptyState, PageHeader } from "../../components";
 import BalanceSheet from "../workbooks/BalanceSheet";
 import BomSheet from "../workbooks/BomSheet";
 import CrosstabSheet from "../workbooks/CrosstabSheet";
+import DataGridSheet from "../workbooks/DataGridSheet";
 import NetworkSheet from "../workbooks/NetworkSheet";
 import PivotSheet from "../workbooks/PivotSheet";
 import SheetEditor from "../workbooks/SheetEditor";
+import SqlSheet from "../workbooks/SqlSheet";
 import { ContainerSettingsModal, SharedNote, useCanManage, worksheetCopy } from "../workbooks/WorkbookPage";
-import { kindLabel, sheetKind, tableLabel, useTables, useWorkbooks, vizLabel } from "../workbooks/useWorkbooks";
+import { kindLabel, sheetKind, sheetSummary, tableLabel, useTables, useWorkbooks, vizLabel } from "../workbooks/useWorkbooks";
 import { AddTileModal, TILE_H, TILE_W, TileToolbar } from "./DashboardEditor";
 import ChartWidget from "./widgets/ChartWidget";
 import KpiWidget from "./widgets/KpiWidget";
@@ -55,6 +57,11 @@ function TileBody({ ws, sid, isBase, version, refreshKey }: BodyProps) {
       return <BomSheet ws={ws} sid={sid} version={version} refreshKey={refreshKey} compact />;
     case "balance":
       return <BalanceSheet ws={ws} sid={sid} version={version} refreshKey={refreshKey} isBase={isBase} compact />;
+    // §77.6: a read-only compact grid; a SQL sheet draws its own layout (table / chart / KPI / pivot)
+    case "datagrid":
+      return <DataGridSheet ws={ws} refreshKey={refreshKey} compact />;
+    case "sql":
+      return <SqlSheet ws={ws} version={version} refreshKey={refreshKey} compact />;
     default:
       break;
   }
@@ -191,6 +198,9 @@ export default function DashboardPage() {
         return `${kindLabel("balance")} · ${ws.balance?.level ?? "CASDP"}`;
       case "crosstab":
         return `${kindLabel("crosstab")}${src ? ` · ${src}` : ""}`;
+      case "datagrid":
+      case "sql":
+        return sheetSummary(ws);
       default:
         return `${vizLabel(ws.viz)}${src ? ` · ${src}` : ""}`;
     }

@@ -196,3 +196,46 @@
 .ds-memory .ds-kpis { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 @media (max-width: 1100px) { .ds-memory .ds-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 640px) { .ds-memory .ds-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* ---- §77 user tables: data grid, SQL sheet, batch results ---- */
+/* header glyph (key column / write-back value): quiet, same ink as the header text */
+.ds-head-mark { display: inline-flex; align-items: center; gap: 4px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ds-head-mark__icon { font-size: 11px; color: var(--ds-text2); }
+.ag-header-cell.ds-head-key .ag-header-cell-text, .ag-header-cell.ds-head-key .ds-head-mark { color: var(--ds-text); font-weight: 600; }
+/* _id / changed / by: present but out of the way */
+.ag-header-cell.ds-head-sys .ag-header-cell-text { color: var(--ds-muted); font-weight: 400; }
+.ag-cell.ds-cell-sys { color: var(--ds-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+/* a cell a failed batch points at: the error tint with a 1px error edge (message in the tooltip) */
+.ag-cell.ds-cell-error { background: var(--ds-error-soft) !important; outline: 1px solid var(--ds-error); outline-offset: -1px; }
+.ds-dg__actions { padding-top: 6px; padding-bottom: 6px; gap: 6px; }
+.ds-sql__desc { max-width: 420px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ds-sql__refs { font-size: 12px; max-width: 70%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* bulk / upload dialogs */
+.ds-bulk .ds-join__label { margin-top: 12px; }
+.ds-bulk .ds-join__label:first-child { margin-top: 0; }
+.ds-bulk__value { flex: 1; min-width: 120px; }
+.ds-ut-result { border: 1px solid var(--ds-line); border-radius: var(--ds-radius); margin-top: 12px; background: var(--ds-card); }
+.ds-ut-result__counts {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding: 6px 10px;
+  border-bottom: 1px solid var(--ds-rule); font-size: 12px; color: var(--ds-text2); font-variant-numeric: tabular-nums;
+}
+.ds-ut-result__bad { color: var(--ds-error-ink); font-weight: 600; }
+.ds-ut-result__meta { padding: 6px 10px; font-size: 12px; color: var(--ds-text2); border-bottom: 1px solid var(--ds-rule); }
+.ds-ut-result__errors { margin: 0; padding: 6px 10px 6px 26px; font-size: 12px; color: var(--ds-error-ink); max-height: 180px; overflow: auto; }
+.ds-ut-result__errors li + li { margin-top: 2px; }
+.ds-sheet__alert .ds-ut-result__errors { padding: 0 0 0 16px; max-height: 120px; }
+.ds-ut-result__table .ant-table { font-size: 12px; }
+.ds-ut-result__table .ant-table-thead > tr > th, .ds-ut-result__table .ant-table-tbody > tr > td { padding: 3px 8px !important; }
+
+/* batch history */
+.ds-ut-history__bar { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 12px; }
+.ds-ut-changes { margin: 0; padding-left: 16px; font-size: 12px; color: var(--ds-text2); max-height: 240px; overflow: auto; }
+.ds-ut-changes__op { display: inline-block; min-width: 44px; color: var(--ds-text); font-weight: 500; }
+
+/* editor: SQL box and pivot write-back targets */
+.ds-sql-box { font-family: Consolas, "Cascadia Mono", "Courier New", monospace; font-size: 12.5px; line-height: 1.5; }
+.ds-sql-edit { margin-top: 2px; }
+.ds-sql-edit__keys { padding: 4px 0 0 72px; font-size: 12px; }
+.ds-sql-edit__keys .ds-where-row { margin: 4px 0 0; }
+.ds-sql-edit__dim { min-width: 96px; font-family: Consolas, "Cascadia Mono", monospace; font-size: 12px; color: var(--ds-text); }

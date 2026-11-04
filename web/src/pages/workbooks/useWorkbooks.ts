@@ -85,10 +85,18 @@ function upsert<T extends { id: string }>(list: T[], item: T): T[] {
   return i < 0 ? [...list, item] : list.map((x, j) => (j === i ? item : x));
 }
 
+const KNOWN_KINDS = new Set<SheetKind>(["pivot", "crosstab", "network", "bom", "balance", "datagrid", "sql"]);
+
 /** Seeds written before v7 carry no kind; a worksheet without one is a table. */
 export function sheetKind(ws: Worksheet | undefined): SheetKind {
   const k = ws?.kind;
-  return k === "pivot" || k === "crosstab" || k === "network" || k === "bom" || k === "balance" ? k : "table";
+  return k && KNOWN_KINDS.has(k) ? k : "table";
+}
+
+/** §77.4 how a SQL worksheet draws: pivot (crosstab), its chart viz, or a table. */
+function sqlSummary(ws: Worksheet): string {
+  if (ws.crosstab?.rows?.length && ws.crosstab.values?.length) return tw("editor.sql.layouts.pivot");
+  return vizLabel(ws.viz && ws.viz !== "table" ? ws.viz : "table");
 }
 
 /** One line that tells a user what a worksheet shows, for pickers. */
@@ -104,6 +112,10 @@ export function sheetSummary(ws: Worksheet): string {
       return `${kindLabel("bom")}${ws.bom?.part ? ` · ${ws.bom.part}` : ""}`;
     case "balance":
       return `${kindLabel("balance")} · ${ws.balance?.level ?? "CASDP"}`;
+    case "datagrid":
+      return `${kindLabel("datagrid")}${ws.table ? ` · ${ws.table}` : ""}${ws.readonly ? ` · ${tw("editor.datagrid.readonlyShort")}` : ""}`;
+    case "sql":
+      return `${kindLabel("sql")} · ${sqlSummary(ws)}`;
     default:
       return `${vizLabel(ws.viz)}${ws.source ? ` · ${ws.source}` : ""}`;
   }

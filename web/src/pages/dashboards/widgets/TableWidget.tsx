@@ -8,20 +8,22 @@ import type { Worksheet } from "../../../api";
 import { agTheme } from "../../../app/theme";
 import { fmt, fmtNum } from "../../../components";
 import { inferNumeric, toRecords, type Rec } from "../../workbooks/TableSheet";
-import { runMessage, useRun } from "./useRun";
+import { runMessage, useRun, type RunState } from "./useRun";
 import "../../workbooks/workbooks.css";
 
 interface Props {
   ws: Worksheet;
   sid: string;
   refreshKey: string;
+  /** a run the caller already made (SqlSheet); nothing is fetched then */
+  preset?: RunState;
 }
 
 const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] ?? c);
 
-export default function TableWidget({ ws, sid, refreshKey }: Props) {
+export default function TableWidget({ ws, sid, refreshKey, preset }: Props) {
   const { t } = useTranslation("workbooks");
-  const run = useRun(ws, sid, refreshKey);
+  const run = useRun(ws, sid, refreshKey, preset);
   const out = run.out;
 
   const rows = useMemo<Rec[]>(() => (out ? toRecords(out.columns, out.rows, out.columns[0] ?? "", 0) : []), [out]);

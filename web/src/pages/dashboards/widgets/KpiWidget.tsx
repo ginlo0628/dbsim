@@ -5,18 +5,20 @@ import type { Worksheet } from "../../../api";
 import { slds } from "../../../app/theme";
 import { fmt } from "../../../components";
 import { aggLabel } from "../../workbooks/useWorkbooks";
-import { runMessage, useRun } from "./useRun";
+import { runMessage, useRun, type RunState } from "./useRun";
 import "../../workbooks/workbooks.css";
 
 interface Props {
   ws: Worksheet;
   sid: string;
   refreshKey: string;
+  /** a run the caller already made (SqlSheet); nothing is fetched then */
+  preset?: RunState;
 }
 
-export default function KpiWidget({ ws, sid, refreshKey }: Props) {
+export default function KpiWidget({ ws, sid, refreshKey, preset }: Props) {
   const { t } = useTranslation("workbooks");
-  const run = useRun(ws, sid, refreshKey);
+  const run = useRun(ws, sid, refreshKey, preset);
   const msg = runMessage(run);
   if (msg || !run.out) return <div className="ds-widget-msg">{msg ?? t("widgets.noData")}</div>;
 

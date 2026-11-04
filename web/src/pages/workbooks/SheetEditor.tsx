@@ -4,7 +4,10 @@
  * (§68: Excel-style chart types with their own `chart` block);
  * pivot: time-phased parameters; crosstab: row & column dimensions, values,
  * totals; network: part / site / levels; bom: part / site / direction /
- * levels / expired. The parent decides what to attach a new sheet to (a
+ * levels / expired; §77 datagrid: user table / columns / filter / sort /
+ * page size / read-only; §77 sql: the statement (test run, ref_ tables to
+ * insert) shown as a table, a chart or a pivot whose values may write back to
+ * a user table. The parent decides what to attach a new sheet to (a
  * workbook's tabs or a dashboard's tiles) through onSaved.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -28,6 +31,7 @@ import {
   type ChartStacked,
   type ColumnGroup,
   type CrosstabValue,
+  type SqlLayout,
   type Join,
   type JoinAgg,
   type JoinAggregate,
@@ -52,18 +56,29 @@ import { BALANCE_LEVELS, BALANCE_MEASURES, BALANCE_MONTHS, balanceMeasureLabel, 
 import { BOM_DIRECTIONS, BOM_LEVELS, directionLabel, normalizeBom } from "./BomSheet";
 import { LEVELS, normalizeNetwork, PartSearch, useSites } from "./NetworkSheet";
 import { bucketLabel, MEASURES, measureLabel, normalizePivot, PART_TYPES } from "./PivotSheet";
+import { SqlAuthoring, ValueEditTarget } from "./SqlSheetForm";
 import { joinedColumns, joinModeLabel, joinPrefix, joinTypeLabel } from "./TableSheet";
+import { SYSTEM_COLS, sqlLayout, useUserTables, utColLabel, utTableLabel } from "./userTables";
 import { aggLabel, kindLabel, layerLabel, sheetKind, tableLabel, useWorkbooks, vizLabel } from "./useWorkbooks";
 import "./workbooks.css";
 
 const OPS: WhereOp[] = ["=", "!=", ">", ">=", "<", "<=", "contains"];
 const OP_SYMBOL: Record<Exclude<WhereOp, "contains">, string> = { "=": "=", "!=": "≠", ">": ">", ">=": "≥", "<": "<", "<=": "≤" };
+/** §77.2: a data grid's user-table query also knows starts / in / empty / not_empty */
+const DG_OPS: Where["op"][] = [...OPS, "starts", "in", "empty", "not_empty"];
+const WORD_OPS = new Set<string>(["contains", "starts", "in", "empty", "not_empty"]);
+const NO_VALUE_OPS = new Set<string>(["empty", "not_empty"]);
 const AGGS: Agg[] = ["sum", "count", "avg", "max", "min", "distinct"];
 const JOIN_AGGS: JoinAgg[] = ["sum", "count", "avg", "max", "min", "distinct", "first"];
 const JOIN_TYPES: JoinType[] = ["left", "inner"];
 const JOIN_MODES: JoinMode[] = ["first", "expand", "aggregate"];
 const LAYER_ORDER: Layer[] = ["input", "control", "calculated", "derived"];
 const KINDS: SheetKind[] = ["table", "pivot", "crosstab", "network", "bom", "balance"];
+/** §77: kinds over the app database (user tables, SQL) */
+const USER_KINDS: SheetKind[] = ["datagrid", "sql"];
+const SQL_LAYOUTS: SqlLayout[] = ["table", "chart", "pivot"];
+/** columns from different places do not mix: switching between these families clears the column picks */
+const kindFamily = (k: SheetKind) => (k === "datagrid" ? "datagrid" : k === "sql" ? "sql" : "registry");
 
 /** §68.3: the chart menu grouped the way Excel groups its chart types; "table" sits on top ungrouped */
 const VIZ_GROUPS: { key: string; vizes: Viz[] }[] = [
@@ -197,6 +212,13 @@ interface Draft {
   net: Required<NetworkConfig>;
   bom: Required<BomConfig>;
   bal: Required<BalanceConfig>;
+  /** §77.6 datagrid */
+  table: string;
+  readonly: boolean;
+  /** §77.4 sql */
+  sql: string;
+  description: string;
+  layout: SqlLayout;
 }
 
 function splitColDim(s: string | undefined): { col: string; bucket: DateBucket } {
@@ -230,10 +252,11 @@ function fromWs(ws: Worksheet | null): Draft {
     joins: (ws?.joins ?? []).map(normalizeJoin),
     columns: ws?.columns ?? [],
     q: ws?.filter?.q ?? "",
-    where: (ws?.filter?.where ?? []).map((w) => ({ ...w })),
+    // an "in" list is edited as comma-separated text
+    where: (ws?.filter?.where ?? []).map((w) => ({ ...w, value: Array.isArray(w.value) ? w.value.join(", ") : w.value })),
     sortCol: ws?.sort?.col ?? "",
     sortDesc: !!ws?.sort?.desc,
-    limit: ws?.limit ?? 200,
+    limit: ws?.limit ?? (ws?.kind === "datagrid" ? 500 : 200),
     viz: ws?.viz ?? "table",
     chart: chartFromWs(ws),
     pivot: normalizePivot(ws?.pivot),
@@ -241,14 +264,30 @@ function fromWs(ws: Worksheet | null): Draft {
       rows: [...(ws?.crosstab?.rows ?? [])],
       col: dim.col,
       bucket: dim.bucket,
-      values: (ws?.crosstab?.values ?? []).map((v) => ({ ...v })),
+      values: (ws?.crosstab?.values ?? []).map((v) => ({ ...v, edit: v.edit ? { ...v.edit, keys: { ...(v.edit.keys ?? {}) } } : undefined })),
       totals: ws?.crosstab?.totals ?? true,
       limit: ws?.crosstab?.limit ?? 500,
     },
     net: normalizeNetwork(ws?.network),
     bom: normalizeBom(ws?.bom),
     bal: normalizeBalance(ws?.balance),
+    table: ws?.table ?? "",
+    readonly: !!ws?.readonly,
+    sql: ws?.sql ?? "",
+    description: ws?.description ?? "",
+    layout: sqlLayout(ws ?? undefined),
   };
+}
+
+/** §77.4 a SQL pivot value as saved: label and write-back target only when set */
+function cleanSqlValue(v: CrosstabValue): CrosstabValue {
+  const out: CrosstabValue = { col: v.col, agg: v.agg };
+  if (v.label?.trim()) out.label = v.label.trim();
+  if (v.edit?.table && v.edit.column) {
+    const keys = Object.fromEntries(Object.entries(v.edit.keys ?? {}).filter(([k, c]) => k && c));
+    out.edit = { table: v.edit.table, column: v.edit.column, ...(Object.keys(keys).length ? { keys } : {}) };
+  }
+  return out;
 }
 
 /** What the backend will keep: complete joins only, defaults left implicit. */
@@ -299,8 +338,22 @@ function toWs(d: Draft, original: Worksheet | null): Partial<Worksheet> {
     network: undefined,
     bom: undefined,
     balance: undefined,
+    table: undefined,
+    readonly: undefined,
+    sql: undefined,
+    description: undefined,
   };
-  const filter = { q: d.q.trim(), where: d.where.filter((w) => w.col) };
+  const filter = {
+    q: d.q.trim(),
+    where: d.where
+      .filter((w) => w.col)
+      .map((w): Where => {
+        if (w.op === "in") return { ...w, value: (Array.isArray(w.value) ? w.value : String(w.value ?? "").split(",")).map((x) => String(x).trim()).filter(Boolean) };
+        if (NO_VALUE_OPS.has(w.op)) return { col: w.col, op: w.op, value: "" };
+        return w;
+      }),
+  };
+  const sort = d.sortCol ? { col: d.sortCol, desc: d.sortDesc } : {};
   switch (d.kind) {
     case "pivot":
       return { ...base, pivot: { ...d.pivot, q: (d.pivot.q ?? "").trim(), type: d.pivot.type ?? "", site: (d.pivot.site ?? "").trim() } };
@@ -320,11 +373,56 @@ function toWs(d: Draft, original: Worksheet | null): Partial<Worksheet> {
         crosstab: {
           rows: d.ct.rows.slice(0, 3),
           cols: d.ct.col ? [d.ct.bucket && isDateLike(d.ct.col) ? `${d.ct.col}:${d.ct.bucket}` : d.ct.col] : [],
-          values: d.ct.values.filter((v) => v.col).slice(0, 4),
+          values: d.ct.values
+            .filter((v) => v.col)
+            .slice(0, 4)
+            .map((v) => ({ col: v.col, agg: v.agg })),
           totals: d.ct.totals,
           limit: Math.max(50, Math.min(5000, Math.round(d.ct.limit || 500))),
         },
       };
+    case "datagrid":
+      return {
+        ...base,
+        table: d.table,
+        columns: d.columns,
+        filter,
+        sort,
+        limit: Math.max(1, Math.min(5000, Math.round(d.limit || 500))),
+        readonly: d.readonly,
+      };
+    case "sql": {
+      const common: Partial<Worksheet> = {
+        ...base,
+        sql: d.sql,
+        description: d.description.trim(),
+        filter,
+        sort,
+        columns: d.layout === "table" ? d.columns : [],
+        limit: Math.max(1, Math.min(1000, Math.round(d.limit || 200))),
+      };
+      if (d.layout === "pivot") {
+        return {
+          ...common,
+          viz: "table",
+          crosstab: {
+            rows: d.ct.rows.slice(0, 3),
+            // SQL result columns carry no type: the bucket is the author's call (ignored on non-dates)
+            cols: d.ct.col ? [d.ct.bucket ? `${d.ct.col}:${d.ct.bucket}` : d.ct.col] : [],
+            values: d.ct.values.filter((v) => v.col).slice(0, 4).map(cleanSqlValue),
+            totals: d.ct.totals,
+            limit: Math.max(1, Math.min(5000, Math.round(d.ct.limit || 500))),
+          },
+        };
+      }
+      if (d.layout === "chart") {
+        const viz: Viz = d.viz === "table" ? "bar" : d.viz;
+        const chart = cleanChart(viz, d.chart);
+        const m0 = chart.measures?.[0];
+        return { ...common, viz, chart, group_by: chart.category || undefined, measure: m0?.col || undefined, agg: m0?.agg ?? "sum" };
+      }
+      return { ...common, viz: "table" };
+    }
     default: {
       const isChart = d.viz !== "table";
       const chart = isChart ? cleanChart(d.viz, d.chart) : undefined;
@@ -494,6 +592,14 @@ export default function SheetEditor({ open, ws, tables, onClose, onSaved, onDele
   const sites = useSites(sid);
   // §60: product groups for the balance form (fetched only while a balance sheet is being edited)
   const productGroups = useProductGroups(sid, open && d.kind === "balance");
+  // §77: the user tables (datagrid source, SQL insert list, pivot write-back targets)
+  const ut = useUserTables(open && (d.kind === "datagrid" || d.kind === "sql"));
+  const utList = useMemo(() => ut.tables ?? [], [ut.tables]);
+  /** result columns of the last SQL test run */
+  const [sqlCols, setSqlCols] = useState<string[]>([]);
+  // bumps when the draft is reset on open: the SQL box remounts with the sheet's own statement
+  const [draftKey, setDraftKey] = useState(0);
+  const canRunSql = isAdmin || user?.role === "planner";
   const lang = i18n.language;
   // a worksheet is changed only by its owner or an admin (the backend answers
   // 403 otherwise); a new one, or one without an owner, is always ours
@@ -505,6 +611,8 @@ export default function SheetEditor({ open, ws, tables, onClose, onSaved, onDele
       setTouched(false);
       setSuggestNote({});
       setPreviewGroups(null);
+      setSqlCols([]);
+      setDraftKey((k) => k + 1);
     }
   }, [open, ws]);
 
@@ -517,6 +625,23 @@ export default function SheetEditor({ open, ws, tables, onClose, onSaved, onDele
   const patchChart = (p: Partial<ChartDraft>) => setD((x) => ({ ...x, chart: { ...x.chart, ...p } }));
   const setMeasure = (i: number, p: Partial<ChartMeasure>) => setD((x) => ({ ...x, chart: { ...x.chart, measures: x.chart.measures.map((m, k) => (k === i ? { ...m, ...p } : m)) } }));
   const setJoin = (i: number, p: Partial<Join>) => setD((x) => ({ ...x, joins: x.joins.map((j, k) => (k === i ? { ...j, ...p } : j)) }));
+  const setCtValue = (i: number, p: Partial<CrosstabValue>) => setD((x) => ({ ...x, ct: { ...x.ct, values: x.ct.values.map((v, k) => (k === i ? { ...v, ...p } : v)) } }));
+  const changeKind = (k: SheetKind) => {
+    if (kindFamily(k) === kindFamily(d.kind)) {
+      patch({ kind: k });
+      return;
+    }
+    setPreviewGroups(null);
+    patch({
+      kind: k,
+      columns: [],
+      where: [],
+      sortCol: "",
+      limit: k === "datagrid" ? 500 : 200,
+      chart: { ...EMPTY_CHART, measures: [] },
+      ct: { ...d.ct, rows: [], col: "", bucket: "", values: [] },
+    });
+  };
 
   // ---------------------------------------------------------- columns
   const tableMeta = useCallback((name?: string) => tables?.tables.find((tb) => tb.name === name), [tables]);
@@ -553,7 +678,7 @@ export default function SheetEditor({ open, ws, tables, onClose, onSaved, onDele
   const leftColNames = useCallback((upTo: number) => colGroupsLocal(upTo).flatMap((g) => g.options.map((o) => o.value)), [colGroupsLocal]);
 
   // the backend's column_groups (from the live preview) are authoritative when present
-  const allColGroups = useMemo<OptGroup[]>(() => {
+  const tableColGroups = useMemo<OptGroup[]>(() => {
     if (previewGroups?.length) {
       return previewGroups.map((g, i) => ({
         label: i === 0 ? `${pickLabel(g.label) || g.name} (${g.name})` : `${t("editor.joins.groupPrefix")}${pickLabel(g.label) || g.name} (${g.name})`,
@@ -562,6 +687,38 @@ export default function SheetEditor({ open, ws, tables, onClose, onSaved, onDele
     }
     return colGroupsLocal(d.joins.length);
   }, [previewGroups, colGroupsLocal, d.joins.length, t]);
+
+  // §77: a datagrid picks from its user table; a SQL sheet from the last test run plus whatever the draft already names
+  const dgMeta = utList.find((tb) => tb.name === d.table);
+  const dgColOptions = useMemo(() => (dgMeta?.columns ?? []).map((c) => ({ value: c.name, label: utColLabel(c) })), [dgMeta]);
+  const sqlColNames = useMemo(() => {
+    const named = [
+      ...d.columns,
+      d.sortCol,
+      ...d.where.map((w) => w.col),
+      ...d.ct.rows,
+      d.ct.col,
+      ...d.ct.values.map((v) => v.col),
+      d.chart.category,
+      d.chart.series_by,
+      d.chart.x,
+      d.chart.y,
+      d.chart.size,
+      ...d.chart.measures.map((m) => m.col),
+    ];
+    return Array.from(new Set([...sqlCols, ...named.filter(Boolean)]));
+  }, [sqlCols, d.columns, d.sortCol, d.where, d.ct, d.chart]);
+  const allColGroups = useMemo<OptGroup[]>(() => {
+    if (d.kind === "datagrid") {
+      if (!dgMeta) return [];
+      return [
+        { label: utTableLabel(dgMeta), options: dgColOptions },
+        { label: t("editor.datagrid.sysCols"), options: SYSTEM_COLS.map((c) => ({ value: c, label: c })) },
+      ];
+    }
+    if (d.kind === "sql") return sqlColNames.length ? [{ label: t("editor.sql.resultCols"), options: sqlColNames.map((c) => ({ value: c, label: c })) }] : [];
+    return tableColGroups;
+  }, [d.kind, dgMeta, dgColOptions, sqlColNames, tableColGroups, t]);
   const hasCols = allColGroups.some((g) => g.options.length);
 
   const nameErr = touched && !d.name.trim();
@@ -570,6 +727,9 @@ export default function SheetEditor({ open, ws, tables, onClose, onSaved, onDele
   const ctErr = touched && d.kind === "crosstab" && (!d.ct.rows.length || !d.ct.values.some((v) => v.col));
   const netErr = touched && d.kind === "network" && !d.net.part;
   const bomErr = touched && d.kind === "bom" && !d.bom.part;
+  const dgErr = touched && d.kind === "datagrid" && !d.table;
+  const sqlErr = touched && d.kind === "sql" && !d.sql.trim();
+  const sqlPivotErr = touched && d.kind === "sql" && d.layout === "pivot" && (!d.ct.rows.length || !d.ct.values.some((v) => v.col));
 
   // the preview runs the draft as a plain table run (joins + filter + sort)
   const previewWs = useMemo<Partial<Worksheet> | null>(() => {
@@ -587,6 +747,8 @@ export default function SheetEditor({ open, ws, tables, onClose, onSaved, onDele
     if (d.kind === "crosstab" && (!d.ct.rows.length || !d.ct.values.some((v) => v.col))) return;
     if (d.kind === "network" && !d.net.part) return;
     if (d.kind === "bom" && !d.bom.part) return;
+    if (d.kind === "datagrid" && !d.table) return;
+    if (d.kind === "sql" && (!d.sql.trim() || (d.layout === "pivot" && (!d.ct.rows.length || !d.ct.values.some((v) => v.col))))) return;
     setBusy(true);
     try {
       const saved = await saveWorksheet(toWs(d, ws));
@@ -932,14 +1094,19 @@ export default function SheetEditor({ open, ws, tables, onClose, onSaved, onDele
             />
             <Select
               value={w.op}
-              options={OPS.map((o) => ({ value: o, label: o === "contains" ? t("editor.ops.contains") : OP_SYMBOL[o] }))}
+              options={(d.kind === "datagrid" ? DG_OPS : OPS).map((o) => ({
+                value: o,
+                label: WORD_OPS.has(o) ? t(`editor.ops.${o}`) : OP_SYMBOL[o as Exclude<WhereOp, "contains">],
+              }))}
               onChange={(v) => patch({ where: d.where.map((x, j) => (j === i ? { ...x, op: v } : x)) })}
-              style={{ width: 100 }}
+              style={{ width: d.kind === "datagrid" ? 130 : 100 }}
+              popupMatchSelectWidth={false}
             />
             <Input
-              placeholder={t("editor.whereValue")}
-              value={String(w.value ?? "")}
+              placeholder={w.op === "in" ? t("editor.ops.inPlaceholder") : t("editor.whereValue")}
+              value={NO_VALUE_OPS.has(w.op) ? "" : Array.isArray(w.value) ? w.value.join(", ") : String(w.value ?? "")}
               onChange={(e) => patch({ where: d.where.map((x, j) => (j === i ? { ...x, value: e.target.value } : x)) })}
+              disabled={NO_VALUE_OPS.has(w.op)}
               style={{ flex: 1 }}
             />
             <Button
@@ -1115,6 +1282,231 @@ export default function SheetEditor({ open, ws, tables, onClose, onSaved, onDele
     </>
   );
 
+  /** sort column + direction + page size (datagrid: 1–5000, SQL table: 1–1000) */
+  const sortBlock = (min: number, max: number, def: number) => (
+    <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
+      <Form.Item label={t("editor.sortCol")} style={{ flex: 1, minWidth: 180 }}>
+        <Select allowClear showSearch placeholder={t("editor.noSort")} value={d.sortCol || undefined} options={allColGroups} onChange={(v) => patch({ sortCol: v ?? "" })} disabled={!hasCols} />
+      </Form.Item>
+      <Form.Item label={t("editor.direction")}>
+        <Segmented
+          value={d.sortDesc ? "desc" : "asc"}
+          onChange={(v) => patch({ sortDesc: v === "desc" })}
+          options={[
+            { value: "asc", label: t("editor.asc") },
+            { value: "desc", label: t("editor.desc") },
+          ]}
+        />
+      </Form.Item>
+      <Form.Item label={t("editor.perPage")}>
+        <InputNumber min={min} max={max} step={50} value={d.limit} onChange={(v) => patch({ limit: v ?? def })} style={{ width: 100 }} />
+      </Form.Item>
+    </div>
+  );
+
+  const datagridBlock = (
+    <>
+      <Form.Item label={t("editor.datagrid.table")} required validateStatus={dgErr ? "error" : undefined} help={dgErr ? t("editor.datagrid.tableRequired") : undefined}>
+        <Select
+          showSearch
+          optionFilterProp="label"
+          loading={ut.loading && !ut.tables}
+          placeholder={ut.tables ? t("editor.datagrid.tablePlaceholder") : t("editor.sourceLoading")}
+          value={d.table || undefined}
+          options={utList.map((tb) => ({
+            value: tb.name,
+            label: `${utTableLabel(tb)}${tb.rows !== null && tb.rows !== undefined ? ` · ${t("editor.datagrid.rowsN", { n: fmt(tb.rows) })}` : ""}`,
+          }))}
+          onChange={(v: string) => patch({ table: v, columns: [], where: [], sortCol: "" })}
+          notFoundContent={<span className="muted">{t("editor.datagrid.noTables")}</span>}
+        />
+      </Form.Item>
+      {ut.error ? <Alert type="warning" showIcon style={{ marginBottom: 12 }} message={ut.error} /> : null}
+      {dgMeta ? (
+        <div className="ds-form-hint">
+          {dgMeta.description ? `${dgMeta.description} ` : ""}
+          {t("editor.datagrid.tableHint", {
+            key: dgMeta.key.join(" + ") || "–",
+            roles: (dgMeta.edit_roles?.length ? dgMeta.edit_roles : ["admin", "planner"]).join(", "),
+            cols: dgMeta.columns.length,
+          })}
+        </div>
+      ) : null}
+      <Form.Item label={t("editor.columns")} extra={t("editor.datagrid.columnsExtra")}>
+        <Select
+          mode="multiple"
+          allowClear
+          placeholder={t("editor.columnsPlaceholder")}
+          value={d.columns}
+          options={dgColOptions}
+          onChange={(v) => patch({ columns: v })}
+          disabled={!dgMeta}
+          maxTagCount="responsive"
+        />
+      </Form.Item>
+      {filterBlock}
+      {sortBlock(1, 5000, 500)}
+      <Form.Item label={t("editor.datagrid.readonly")} extra={t("editor.datagrid.readonlyExtra")}>
+        <Switch checked={d.readonly} onChange={(v) => patch({ readonly: v })} />
+      </Form.Item>
+      <div className="ds-form-hint">{t("editor.datagrid.hint")}</div>
+    </>
+  );
+
+  // dimensions a write-back value maps to key columns (a bucket suffix never maps: such a value stays read-only)
+  const sqlDims = [...d.ct.rows, ...(d.ct.col ? [d.ct.col] : [])];
+  const sqlPivotBlock = (
+    <>
+      <Form.Item
+        label={t("editor.crosstab.rows")}
+        required
+        validateStatus={sqlPivotErr && !d.ct.rows.length ? "error" : undefined}
+        help={sqlPivotErr && !d.ct.rows.length ? t("editor.crosstab.rowsRequired") : undefined}
+      >
+        <Select
+          mode="multiple"
+          showSearch
+          placeholder={t("editor.crosstab.rowsPlaceholder")}
+          value={d.ct.rows}
+          options={allColGroups}
+          onChange={(v) => patchCt({ rows: v.slice(0, 3) })}
+          maxCount={3}
+          disabled={!hasCols}
+        />
+      </Form.Item>
+      <div style={{ display: "flex", gap: 12 }}>
+        <Form.Item label={t("editor.crosstab.col")} style={{ flex: 1 }}>
+          <Select
+            allowClear
+            showSearch
+            placeholder={t("editor.crosstab.colPlaceholder")}
+            value={d.ct.col || undefined}
+            options={allColGroups}
+            onChange={(v) => patchCt({ col: v ?? "", bucket: v ? d.ct.bucket : "" })}
+            disabled={!hasCols}
+          />
+        </Form.Item>
+        {d.ct.col ? (
+          <Form.Item label={t("editor.crosstab.bucket")} tooltip={t("editor.sql.bucketTip")}>
+            <Select
+              value={d.ct.bucket}
+              options={BUCKET_KEYS.map((b) => ({ value: b.value, label: t(`editor.crosstab.buckets.${b.key}`) }))}
+              onChange={(v) => patchCt({ bucket: v })}
+              style={{ width: 120 }}
+            />
+          </Form.Item>
+        ) : null}
+      </div>
+      <Form.Item
+        label={t("editor.crosstab.values")}
+        required
+        validateStatus={sqlPivotErr && !d.ct.values.some((v) => v.col) ? "error" : undefined}
+        help={sqlPivotErr && !d.ct.values.some((v) => v.col) ? t("editor.crosstab.valuesRequired") : undefined}
+        extra={d.ct.bucket ? t("editor.sql.bucketReadOnly") : t("editor.sql.valuesExtra")}
+      >
+        {d.ct.values.map((v, i) => (
+          <div className="ds-join" key={i}>
+            <div className="ds-where-row">
+              <Select
+                showSearch
+                placeholder={t("editor.crosstab.valueCol")}
+                value={v.col || undefined}
+                options={allColGroups}
+                onChange={(c) => setCtValue(i, { col: c })}
+                style={{ flex: 1 }}
+                disabled={!hasCols}
+                popupMatchSelectWidth={false}
+              />
+              <Select value={v.agg} options={AGGS.map((a) => ({ value: a, label: aggLabel(a) }))} onChange={(a) => setCtValue(i, { agg: a })} style={{ width: 120 }} />
+              <Input placeholder={t("editor.sql.valueLabel")} value={v.label ?? ""} onChange={(e) => setCtValue(i, { label: e.target.value })} style={{ width: 140 }} />
+              <Button
+                type="text"
+                size="small"
+                icon={<MinusCircleOutlined />}
+                aria-label={t("editor.crosstab.removeValue")}
+                onClick={() => patchCt({ values: d.ct.values.filter((_, j) => j !== i) })}
+              />
+            </div>
+            <ValueEditTarget value={v.edit} dims={sqlDims} tables={utList} onChange={(e) => setCtValue(i, { edit: e })} />
+          </div>
+        ))}
+        <Button size="small" icon={<PlusOutlined />} onClick={() => patchCt({ values: [...d.ct.values, { col: "", agg: "sum" }] })} disabled={!hasCols || d.ct.values.length >= 4}>
+          {t("editor.crosstab.addValue")}
+        </Button>
+      </Form.Item>
+      <div style={{ display: "flex", gap: 12 }}>
+        <Form.Item label={t("editor.crosstab.totals")}>
+          <Switch checked={d.ct.totals} onChange={(v) => patchCt({ totals: v })} />
+        </Form.Item>
+        <Form.Item label={t("editor.crosstab.limit")}>
+          <InputNumber min={1} max={5000} step={50} value={d.ct.limit} onChange={(v) => patchCt({ limit: v ?? 500 })} style={{ width: 110 }} />
+        </Form.Item>
+      </div>
+    </>
+  );
+
+  const sqlBlock = (
+    <>
+      <Form.Item label={t("editor.sql.description")}>
+        <Input.TextArea rows={2} value={d.description} onChange={(e) => patch({ description: e.target.value })} placeholder={t("editor.sql.descriptionPlaceholder")} maxLength={300} />
+      </Form.Item>
+      <Form.Item label={t("editor.sql.sql")} required>
+        <SqlAuthoring
+          key={draftKey}
+          sql={d.sql}
+          onChange={(v) => patch({ sql: v })}
+          onColumns={setSqlCols}
+          canRun={canRunSql}
+          autoRun
+          userTables={utList}
+          error={sqlErr ? t("editor.sql.sqlRequired") : undefined}
+        />
+      </Form.Item>
+      <Form.Item label={t("editor.sql.layout")} extra={t(`editor.sql.layoutHints.${d.layout}`)}>
+        <Segmented
+          value={d.layout}
+          onChange={(v) => patch({ layout: v as SqlLayout, ...(v === "chart" && d.viz === "table" ? { viz: "bar" as Viz } : {}) })}
+          options={SQL_LAYOUTS.map((l) => ({ value: l, label: t(`editor.sql.layouts.${l}`) }))}
+        />
+      </Form.Item>
+      {hasCols ? null : <div className="ds-form-hint">{t("editor.sql.noCols")}</div>}
+      {d.layout === "table" ? (
+        <>
+          <Form.Item label={t("editor.columns")} extra={t("editor.sql.columnsExtra")}>
+            <Select
+              mode="multiple"
+              allowClear
+              placeholder={t("editor.columnsPlaceholder")}
+              value={d.columns}
+              options={allColGroups}
+              onChange={(v) => patch({ columns: v })}
+              disabled={!hasCols}
+              maxTagCount="responsive"
+            />
+          </Form.Item>
+          {sortBlock(1, 1000, 200)}
+        </>
+      ) : null}
+      {d.layout === "chart" ? (
+        <>
+          <Form.Item label={t("editor.vizLabel")}>
+            <Select
+              value={d.viz === "table" ? "bar" : d.viz}
+              options={VIZ_GROUPS.map((g) => ({ label: t(`editor.vizGroups.${g.key}`), options: g.vizes.map((v) => ({ value: v, label: vizLabel(v) })) }))}
+              onChange={(v: Viz) => patch({ viz: v })}
+              style={{ width: 220 }}
+              popupMatchSelectWidth={false}
+            />
+          </Form.Item>
+          {chartBlock}
+        </>
+      ) : null}
+      {d.layout === "pivot" ? sqlPivotBlock : null}
+      {filterBlock}
+      <div className="ds-form-hint">{t("editor.sql.hint")}</div>
+    </>
+  );
+
   const siteOptions = (current: string) =>
     Array.from(new Set([...sites, ...(current ? [current] : [])]))
       .sort()
@@ -1125,7 +1517,7 @@ export default function SheetEditor({ open, ws, tables, onClose, onSaved, onDele
       title={ws ? t("editor.titleEdit", { name: ws.name }) : t("editor.titleNew")}
       open={open}
       onClose={onClose}
-      width={620}
+      width={d.kind === "sql" ? 720 : 620}
       destroyOnClose
       footer={
         <div className="ds-drawer-foot">
@@ -1160,9 +1552,20 @@ export default function SheetEditor({ open, ws, tables, onClose, onSaved, onDele
         <Form.Item label={t("editor.name")} required validateStatus={nameErr ? "error" : undefined} help={nameErr ? t("editor.nameRequired") : undefined}>
           <Input value={d.name} onChange={(e) => patch({ name: e.target.value })} placeholder={t("editor.namePlaceholder")} maxLength={60} autoFocus />
         </Form.Item>
-        <Form.Item label={t("editor.kind")}>
-          <Segmented block value={d.kind} onChange={(v) => patch({ kind: v as SheetKind })} options={KINDS.map((k) => ({ value: k, label: kindLabel(k) }))} />
+        <Form.Item label={t("editor.kind")} extra={t(`editor.kindHints.${d.kind}`, { defaultValue: "" }) || undefined}>
+          <Select
+            value={d.kind}
+            onChange={(v: SheetKind) => changeKind(v)}
+            options={[
+              { label: t("editor.kindGroups.planning"), options: KINDS.map((k) => ({ value: k, label: kindLabel(k) })) },
+              { label: t("editor.kindGroups.user"), options: USER_KINDS.map((k) => ({ value: k, label: kindLabel(k) })) },
+            ]}
+            style={{ width: 260 }}
+          />
         </Form.Item>
+
+        {d.kind === "datagrid" ? datagridBlock : null}
+        {d.kind === "sql" ? sqlBlock : null}
 
         {d.kind === "table" ? (
           <>

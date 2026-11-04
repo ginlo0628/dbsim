@@ -178,3 +178,16 @@
 - v20-db.4：§56.4 CD→JD 轉換規則（engine/cdjd.py）：客戶 In/Out、前置位移、尾端推月（固定／SNP LT）、Actualization、發布按天拆、RHJD 複寫；8 個 ConversionPolicy 開關預設 Off；Customer.InOut 欄；tests/test_cdjd.py。
 - **v20-db.6**（2026-10-22）衍生表資料來源追溯：`GET /api/derived/{id}/lineage`（§67.8，定義層、欄到欄）、`DerivedLineage.tsx` 關聯圖（點欄位亮整條鏈＋底部路徑條）；儀表板圖表套 achromatic ledger（方角長條、直線無點、只留基線、序列色改為資料藍＋墨色＋灰、KPI 26px/400）；8030 上建了三層範例鏈 dv_demo_*。
 - v20-db.5：前端改版（CONTRACTS §40.2、docs/UI-STYLE.md）：taste-skill「achromatic ledger」風格；介面去色、主要按鈕近黑、KPI 改分格條、頁首去卡片與圖示方塊、全站無靜止陰影、內文 14px、手機版頁首與導覽收合；tools/ui_inspect.py 可登入後跑檢查器。只動 web/，引擎與 API 不變。
+
+### v77 自建表、SQL 工作表與 MCP（2026-11-04，CONTRACTS §77）
+
+- `usertables.py`：自建表放在獨立資料庫 `dbsim_app`（不碰引擎）；建表／改欄／刪表、業務主鍵＝UNIQUE、`_id` 實體主鍵；
+  批次寫入（整批驗證、一格錯整批不寫、樂觀鎖、主鍵看最終狀態並排寫入順序、lookup 檢查）、整批改（設值／加減／乘／清空）、
+  xlsx／csv 匯入（UTF-8／cp950、`_delete` 欄）與 xlsx 匯出、批次紀錄與復原（被改過拒絕）。
+- SQL 工作表 kind `sql`：只能一句 SELECT（守門＋唯讀帳號 `dbsim_ro`＋READ ONLY 交易＋20 秒＋5 萬列）；DbSim 資料以 `ref_<表>`
+  參考複本讀（s0、資料戳記變才重抄）；表格／§68 圖表／KPI／§43 pivot，pivot 值宣告 `edit` 且維度＝目標表主鍵、每格 1 列時可寫回。
+- 維護表格 kind `datagrid`；`/api/ut/*`、`/api/ut-batches/*`、`/api/sql/*`、`/api/sqlsheet/run|write`。
+- `dbconn.create_database` 一併建 `<DB>_app` 與唯讀帳號（`tools/init_db.py` 重跑一次即可）。
+- `mcp/dbsim_mcp.py`：標準庫 stdio MCP（23 個工具，含一次建好整個小系統的 `apply_app_spec`），接 Claude Code 與 Cowork。
+- `app.py` 小重構：`_fetch` 的篩選排序抽成 `_filter_sort`、crosstab 計算抽成 `_crosstab_compute`（行為不變，v7–v13 測試全綠）。
+- 測試：`tests/test_usertables.py` 36、`tests/test_mcp.py` 7。

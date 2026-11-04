@@ -24,6 +24,8 @@
 
 - **2026-10-29 情境整列新增＋MLS 展示（CONTRACTS §76）**：`POST /api/scenario/{sid}/rows`（輸入表／控制表整列，控制表限管理員，事件 kind `rows` 可還原）；`tools/mls_demo.py` 建 10 個「MLS展示」情境（mockup MD-* / MD1），8030 上是 s6–s15。**修了 §75 的回歸**：舊控制檔與舊 MariaDB 快照的 `GlobalSetting.multi_level_search_rule = Ignore` 是 §75 前的參考用種子值，§75 起變成真開關會把 MLS 全關；現在控制檔寫 `format: 2`、快照寫 `store_meta.control_format = 2`，較舊的載入時把 Ignore 改回 PerPart（`dbstore.migrate_controls`）。
 
+- **2026-11-04 自建表、SQL 工作表與 MCP（CONTRACTS §77，v77）**：`usertables.py`＋`/api/ut*`、`/api/sql*`、`/api/sqlsheet/*`；worksheet kind `datagrid`（維護表格）與 `sql`（表格／圖表／KPI／可寫回 pivot）；自建表在獨立 DB `dbsim_app`，SQL 用唯讀帳號 `dbsim_ro`，DbSim 資料以 `ref_<表>` 複本讀（只有 s0）。`mcp/dbsim_mcp.py` 標準庫 stdio MCP，23 個工具，接 Claude Code（user scope）與 Cowork（`claude_desktop_config.json`）；帳號在 git-ignored 的 `mcp/.env.mcp`。新機器要先跑一次 `tools/init_db.py`（root）建 `dbsim_app` 與唯讀帳號。已知限制：參考表看不到 what-if 情境；pivot 改合計攤回明細（spreading）未做；`/api/ut/{name}/batch` 寫入時鎖整張表（自建表規模夠用）。設計理由 `docs/superpowers/specs/2026-11-04-dbsim-mcp-app-builder-design.md`。
+
 ## 0.1 待辦清單（2026-10-21 盤點，取代原「DB 版還沒做」）
 
 **A. 營運／安全（先做）**
