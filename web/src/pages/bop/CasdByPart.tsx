@@ -78,7 +78,8 @@ export default function CasdByPart({ sid, kind, loaded, version, currentNode, on
         </Button>
       ),
     },
-    { key: "site", title: t("bop.casd.cols.site"), width: 130, render: (_v, r) => r.site },
+    // §85: a planning item is not read by site
+    ...(kind === "pbom" ? [] : [{ key: "site", title: t("bop.casd.cols.site"), width: 130, render: (_v: unknown, r: BopEndPart) => r.site }]),
     { key: "group", title: t("bop.casd.cols.group"), width: 200, render: (_v, r) => r.pgroup || <span className="ds-bop-casd__none">{t("bop.casd.noGroup")}</span> },
     {
       key: "casd",

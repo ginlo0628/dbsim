@@ -1113,11 +1113,13 @@ const pages = {
     flow: {
       title: "BOP process flow",
       legend: "Lane = material · block = service stage / BOP segment · merge arrow = child material stacked on at that block · dashed = split preview · red CASD = CASD kept there",
+      legendItems: "Lane = one material · block = one SCM Planning BOM item, named by its stage · number on a line = how many it takes · the site is left out: a part's BOM is read from the row it is made at · red CASD = CASD kept there",
       meta: "{{lanes}} lanes · {{total}} blocks · {{ms}} ms",
       loading: "Loading the flow…",
       error: "Could not load the process flow",
       truncated: "Too many nodes; the flow shows only the first {{total}} blocks. Lower the split level or pick another end part.",
       buys: "+{{n}} bought",
+      noStage: "(no stage)",
       virtualTip: "Split preview node — no data of its own",
       empty: "Pick an end part to show its process flow",
     },

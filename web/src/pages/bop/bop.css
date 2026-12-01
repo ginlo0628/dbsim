@@ -80,6 +80,8 @@
 .ds-bop-flow__arrowhead { fill: var(--ds-line-strong); }
 .ds-bop-flow__merge polyline { fill: none; stroke: var(--ds-text2); stroke-width: 1.5; }
 .ds-bop-flow__arrowhead--merge { fill: var(--ds-text2); }
+/* section 85: the quantity between two planning items of one lane */
+.ds-bop-flow__qty { font-size: 11px; fill: var(--ds-text2); font-variant-numeric: tabular-nums; paint-order: stroke; stroke: var(--ds-card); stroke-width: 3px; stroke-linejoin: round; }
 .ds-bop-flow__merge text { font-size: 11px; fill: var(--ds-text2); font-variant-numeric: tabular-nums; paint-order: stroke; stroke: var(--ds-card); stroke-width: 3px; stroke-linejoin: round; }
 
 /* lane gutter */

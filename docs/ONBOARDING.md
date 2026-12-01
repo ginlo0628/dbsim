@@ -58,10 +58,10 @@ flowchart LR
 |---|---|
 | 程式庫 | <https://github.com/ginlo0628/dbsim>（私有，要請擁有者加你為協作者） |
 | 主線 | `main`。`ui-antd` 分支已併入 `main`，保留不刪 |
-| 版本 | v84（`CONTRACTS.md` 寫到 §84） |
+| 版本 | v85（`CONTRACTS.md` 寫到 §85） |
 | 線上網址 | <https://dbsim.haruannu-lab.com/app>（舊網址 `deltasim.haruannu-lab.com` 也指到同一台） |
 | 線上資料 | 一份真實資料集（15,790 個節點），**不在 git 裡**，也不可以放進 git |
-| 測試 | 1,070 個，全部通過；在開發機一次跑完約 10 分半 |
+| 測試 | 1,072 個，全部通過；在開發機一次跑完約 10 分半 |
 | 介面 | 預設是 Ant Design 風格（左側選單）；網址加 `?ui=ledger` 可切回舊的風格 |
 | 語言 | 右上角切換中文／英文。CD to JD 頁目前只有英文 |
 
@@ -74,6 +74,7 @@ flowchart LR
 | v82 | 工作表的資料來源追溯；深色側欄；產品名稱改為 SCM 2.0 Platform | §82 |
 | v83 | 畫面只留一層 SCM Planning BOM；CASD 擺在哪一段由每個規劃群組決定 | §83 |
 | v84 | Planning BOM Explorer 看得出每一顆在哪一段吃 CASD | §84 |
+| v85 | 從 SCM Planning BOM 進來時只看項目、不分 site | §85 |
 
 ## 3. 第一天：在自己的機器跑起來
 
@@ -116,7 +117,7 @@ cd web; npm ci; npm run build; cd ..     # 產生 web/dist；沒有它 /app 會�
 | Home | 入口與最近用過的東西 | §40 | `web/src/pages/Home.tsx` |
 | Scenarios | 開分支、比較、提交或丟棄情境 | §36 | `pages/scenarios` |
 | Workbooks | 工作簿＝一組工作表。工作表有八種：表格、交叉表、樞紐、網路圖、BOM、供需平衡、維護表格、SQL | §38、§43、§77 | `pages/workbooks` |
-| Planning BOM Explorer | 一顆料的 BOM 樹、製程段流程圖、每一顆在哪一段吃 CASD | §69、§83、§84 | `pages/bop` |
+| Planning BOM Explorer | 一顆料的 BOM 樹、製程段流程圖、每一顆在哪一段吃 CASD；從 SCM Planning BOM 進來只看項目、不分 site | §69、§83–§85 | `pages/bop` |
 | Dashboards | 把工作表排成 12 欄的磚 | §38 | `pages/dashboards` |
 | Demand to Support → CD to JD | 客戶需求換算成 JD：對照、依比例拆、換算片數、審核、分版送出 | §80 | `pages/cdjd` |
 | Demand to Support → Balance Check | 逐月供需；在 CASD 點輸入 CASD 並發布 | §57、§60、§83 | `pages/balance`、`pages/workbooks/BalanceSheet.tsx` |
@@ -221,6 +222,7 @@ CONTRACTS.md      規格。API 的形狀、每個功能的規則都在這裡
 
 - `web/dist` 不進 git。剛 clone 下來沒有建置，`/app` 是 404。
 - 整套測試不要和重啟 8030 同時進行，會出現偶發的失敗（兩者搶同一個 MariaDB）。
+- 測試檔一定要放在 `tests/` 底下。放在別處吃不到 `tests/conftest.py`，測試就會去連正式資料庫；2026-12-01 發生過一次，small 蓋掉了真實資料（已還原，經過在 `CONTRACTS.md` §85.4）。現在連線層會直接擋下來，看到 `a test tried to open the configured database` 就是這個原因。
 - `run_db.ps1`、`start_all.ps1` 裡寫死了原開發機的路徑，換機器要改。
 - `app.py` 很長。找東西用搜尋，註解裡的 `§NN` 就是 `CONTRACTS.md` 的節號。
 - Windows 上工作目錄的檔案是 CRLF（git 的 autocrlf）。用腳本批次改檔時要注意換行，不然會比對不到。
@@ -251,7 +253,7 @@ CONTRACTS.md      規格。API 的形狀、每個功能的規則都在這裡
 
 | 想知道 | 讀這份 |
 |---|---|
-| 某個功能的規則、API 的形狀 | `CONTRACTS.md`（搜尋路徑或功能名；到 §84） |
+| 某個功能的規則、API 的形狀 | `CONTRACTS.md`（搜尋路徑或功能名；到 §85） |
 | 從安裝到上線的每一步 | `docs/GUIDE.md` |
 | 架構圖、資料表關聯圖、流程 | `docs/ARCHITECTURE-C4.md` |
 | 引擎每個步驟怎麼算（有範例） | `docs/ALGORITHMS.html` |
@@ -297,5 +299,5 @@ CONTRACTS.md      規格。API 的形狀、每個功能的規則都在這裡
 - [ ] 讀完 `AGENTS.md` 和 `docs/ARCHITECTURE-C4.md`。
 - [ ] 做完第 7 節的三個練習。
 - [ ] 換掉自己環境的預設密碼。
-- [ ] 跑一次整套測試，確認是 1,070 個通過。
+- [ ] 跑一次整套測試，確認是 1,072 個通過。
 - [ ] 第一次要重啟線上服務時，找原開發者在旁邊看一次。

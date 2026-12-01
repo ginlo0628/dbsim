@@ -225,3 +225,10 @@
 - 來源料號讀它所屬項目的 CASD；`/bop/tree` 回應多 `casd` 摘要；`/api/bop/endparts` 每筆帶 `casd`／`pgroup`，支援 `casd=with|without`、`stats=true`。
 - 頁面：樹上方的摘要、根節點下拉的 CASD 標示、最下方「每一顆在哪一段吃 CASD」清單。
 - 新手導讀：`docs/ONBOARDING.md`。
+
+### v85 從 SCM Planning BOM 進來時只看項目、不分 site（2026-12-01，CONTRACTS §85）
+
+- `/bop/tree`、`/bop/flow` 多 `view=items`：沒有 BOM 的列取生產它的那一列的 BOM（沿 transfer），不掛來源料號，項目帶段名。
+- 同一顆料在別的 site 的列算同一個項目，CASD 標記、段別、群組都跟著；`kind=pbom` 的清單改用同一套走法。
+- 流程圖的項目檢視：一種料一條泳道、箭頭上標用量、支線從上游排起；End part 入口不變。
+- `dbconn` 在 pytest 執行中拒絕連到設定的資料庫（當天有一支放錯位置的測試把 small 載進正式資料庫，已還原）。

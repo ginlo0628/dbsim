@@ -31,7 +31,7 @@
 copy .env.example .env                          # 填 DB 密碼
 .venv\Scripts\python tools\init_db.py           # 建 database／帳號／固定表（冪等）
 .\run.ps1 -today 2026-07-23                     # :8030，啟動時從 DB 還原上一世代（DELTASIM_AUTOLOAD=1）
-.venv\Scripts\python -m pytest tests -q         # 1,070 個測試，一次跑完約 10 分半；不要和重啟 8030 同時進行（見 §8）
+.venv\Scripts\python -m pytest tests -q         # 1,072 個測試，一次跑完約 10 分半；不要和重啟 8030 同時進行（見 §8）
 .venv\Scripts\python tools\smoke_db.py small    # 載入→改值→假裝重啟→逐格比對
 cd web; npx tsc --noEmit; npx vite build        # 前端（web/dist 不進 git）
 ```
@@ -73,8 +73,8 @@ tests/              conftest.py（builders、assert_plans_equal、DB fixture）�
                     test_wave1..3（§62–§64 演算法）；test_mrp / incremental / ctp / demand / bop；test_dbplan；golden/
 tools/              init_db、smoke_db、algo_examples、sim_scenarios、build_knobs_catalog
 docs/               GUIDE（安裝到上線）、ARCHITECTURE-C4（C4／ER／流程）、ALGORITHMS.html、SQL、CHANGELOG、BENCH
-CONTRACTS.md        ★ 規格（到 §84）：§1 schema、§46 事件重播、§57 balance、§61–§64 四波演算法、§69 BOP、§72 DB 版、
-                    §77 自建表與 SQL、§80 CD to JD、§82 資料來源追溯、§83–§84 SCM Planning BOM 與 CASD 擺放
+CONTRACTS.md        ★ 規格（到 §85）：§1 schema、§46 事件重播、§57 balance、§61–§64 四波演算法、§69 BOP、§72 DB 版、
+                    §77 自建表與 SQL、§80 CD to JD、§82 資料來源追溯、§83–§85 SCM Planning BOM 與 CASD 擺放
 HANDOFF.md          現況、硬規則、待辦清單（§0.1）
 ```
 
@@ -117,7 +117,7 @@ HANDOFF.md          現況、硬規則、待辦清單（§0.1）
 
 ## 8. 已知的坑
 
-- 整套 pytest 在目前的開發機可以一次跑完（1,070 個、約 10 分半），但不要和重啟 8030 同時進行（搶同一個 MariaDB，會偶發失敗）。記憶體不夠的機器分三批：`test_api_v7 v7_hardening derived knobs` / `test_api_v8..v13 control memory_api` / 其餘。
+- 整套 pytest 在目前的開發機可以一次跑完（1,072 個、約 10 分半），但不要和重啟 8030 同時進行（搶同一個 MariaDB，會偶發失敗）。記憶體不夠的機器分三批：`test_api_v7 v7_hardening derived knobs` / `test_api_v8..v13 control memory_api` / 其餘。
 - Windows MariaDB 表名小寫（`information_schema` 回小寫）、欄名不分大小寫（spec 的 `Id` 與主鍵 `id` 同表時快照存成 `Id_`）。
 - 載入真實資料 15,790 節點：匯入 64 秒、全網規劃 5 秒、快照寫入約 60 秒；程序 1.2 GB；每個 what-if 多 70–90 MB。
 - `plan_*` 歷史每次整網 run 約 380 MB，沒有自動清理（HANDOFF §0.1 第 3 條）。

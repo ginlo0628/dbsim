@@ -1954,6 +1954,8 @@ export type BopTier = "CASDP" | "JDP" | "SNP" | "TM32" | "Buy" | "other";
 export type BopLink = "SrcPartMappingToSNP";
 /** which parts /api/bop/endparts lists (§69.8); default end */
 export type BopRootKind = "end" | "snp" | "jdp" | "casdp" | "pbom";
+/** §85 `items` = the SCM Planning BOM items only, the site left out (a part's BOM is read from the row it is made at); `parts` = every row as stored */
+export type BopView = "parts" | "items";
 
 export interface BopTreeOut {
   root: BopNode;
@@ -2102,6 +2104,8 @@ export interface BopBlock {
   link: BopLink | null;
   /** §83 the stages this block carries CASD for; empty = not a CASD point */
   casd?: string[];
+  /** §85 how many of this block one of the next block of its lane takes (null on the lane's last block: that one is on the merge edge) */
+  qty?: number | null;
 }
 
 /** One material = one swim lane; `blocks` run upstream → downstream. */
@@ -2141,6 +2145,7 @@ export interface BopFlowOut {
   total: number;
   truncated: boolean;
   ms: number;
+  view?: BopView;
 }
 
 // ------------------------------------------- hierarchical balance (§69.14)

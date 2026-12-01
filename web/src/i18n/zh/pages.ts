@@ -1084,11 +1084,13 @@ const pages = {
     flow: {
       title: "BOP 流程圖",
       legend: "泳道＝材料 · 方塊＝service stage／BOP 段 · 合流箭頭＝子材料在該段被疊上 · 虛線＝拆細預覽 · 紅色 CASD＝CASD 擺在這一段",
+      legendItems: "一條泳道＝一種料 · 方塊＝一顆 SCM Planning BOM item，上排是它所在的段 · 線上的數字＝用量 · 不分 site：一顆料的 BOM 讀它被生產的那一列 · 紅色 CASD＝CASD 擺在這一顆",
       meta: "{{lanes}} 條泳道 · {{total}} 塊 · {{ms}} ms",
       loading: "載入流程圖…",
       error: "無法載入流程圖",
       truncated: "節點超過上限，流程圖只畫前 {{total}} 塊；請縮小拆細層級或換一個成品。",
       buys: "+{{n}} 買進料",
+      noStage: "（沒有段）",
       virtualTip: "展開預覽節點，無獨立資料",
       empty: "選一個成品以顯示流程圖",
     },

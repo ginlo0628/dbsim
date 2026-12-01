@@ -2892,3 +2892,46 @@ PlacementOut { dataset, by, by_options: [by…], item_tier, items: int, default:
 ### 84.4 驗收
 `tests/test_casd_place.py::test_structure_views_show_where_each_part_keeps_casd`：項目自己當根、同群但鏈上沒有、把子件設成來源料號後出現 `via` 標記
 （樹、節點、流程圖）、候選清單的 `casd`／`pgroup`、`stats` 與兩種篩選。
+
+## §85 從 SCM Planning BOM 進來時只看項目、不分 site（2026-12-01）
+
+### 85.1 目的
+這個階段的規劃人員看 SCM Planning BOM 不看 site。原本從項目進 Planning BOM Explorer，樹照 BOM 列上的 site 走：
+一顆料在某個 site 的那一列沒有 BOM（BOM 掛在生產它的 site，中間是 transfer），樹就停在那裡；再往上是靠「對應的來源料號」
+接出來的 TM32 鏈，而且對應到幾顆來源料號就重複畫幾次。sample0723 的一個 AS 項目原本是 49 條泳道、162 個方塊，其中只有 3 個是項目。
+本節讓這個入口只畫項目，同一顆料不管在哪個 site 都是同一顆。
+
+### 85.2 規則
+- `GET /api/scenario/{sid}/bop/tree` 與 `/bop/flow` 多參數 `view`＝`items`｜`parts`（預設 `parts`，其他值當 `parts`），回應帶 `view`。
+  前端在根節點種類是 `pbom` 時送 `items`，其餘不送。
+- 項目檢視（`items`）：
+  1. 節點自己那一列沒有 BOM 列時，取這顆料被生產的那一列的 BOM：沿 `PartSource` 的 Transfer（`TransferPartSite`）往來源 site 找，最多 6 步；
+     找不到時取同料號第一個有 BOM 列的列，都沒有就沒有子件（`_CasdPlace.bom_node`、`kids(node, items=True)`）。
+  2. 不掛對應的來源料號（§69.8 的 link 子節點不出現）。
+  3. 項目沒有 `ServiceStage` 時，`service_stage` 回它的段別代碼（§83.2），樹和流程方塊因此都有段名。
+- 同一顆料在別的 site 的列是同一個項目（兩種檢視都適用）：`_CasdPlace.item_of(node)` 依序比節點、料號名稱、來源料號對應。
+  同名的列都帶項目的 CASD 標記、段別與規劃群組；`mark()` 的 `via` 只有在標記來自另一顆料時才有值。
+- `chain_stages(node, items=True)` 用同一套走法；`/api/bop/endparts?kind=pbom` 的 `casd` 改用它，清單、樹上方摘要、流程圖三處一致。
+- 流程圖（`_bop_flow(view="items")`）：
+  - 同一條泳道＝料號第一個 `-` 前的代碼相同（`material`）；`label` 仍是泳道最後一顆的完整料號。買進料收進方塊的 `buys`。
+  - Block 多 `qty`：這一顆對同泳道下一顆的用量（泳道最後一顆是 null，它的用量在合流邊上）。兩種檢視都有這個欄位，只有項目檢視畫出來。
+  - 併進同一條泳道的支線，從最上游那個方塊的先排，往上併的直線不會穿過別的方塊（`parts` 檢視維持原本的順序）。
+- 已知限制：同一顆料在不同 site 的 BOM 內容不同時，只看得到其中一份（transfer 來源那一份，或第一份），不偵測也不提示。
+
+### 85.3 畫面
+- Planning BOM Explorer 種類選「SCM Planning BOM」：樹只有項目；流程圖方塊較寬（184×46），上排段名、下排料號、不顯示 site；
+  泳道內每個箭頭標用量（`fmtQty` 由 4 位小數改為 6 位）；沒有段的方塊上排寫「（沒有段）」；泳道標籤只留料的代碼；下方清單不顯示廠區欄。
+- 種類選「End part」：不變。
+
+### 85.4 測試不會連到設定的資料庫
+`dbconn.raw_connect` 在 pytest 執行中（環境變數 `PYTEST_CURRENT_TEST`）拒絕連到程序設定的資料庫（`dbsim` 與 `dbsim_app`），
+丟 `RuntimeError: a test tried to open the configured database`。
+起因：2026-12-01 一支放在 `tests/` 以外的測試檔沒有吃到 `tests/conftest.py`，`loaded` fixture 把 small 載進正式資料庫，
+蓋掉了 sample0723 的快照。當天已還原：`settings.last_load_id` 指回原世代、該世代的情境狀態改回 active、重啟後由來源資料夾
+重新匯入並重放 20 筆事件；還原後各頁的筆數與事前記錄一致。
+
+### 85.5 驗收
+- `tests/test_casd_place.py::test_item_view_leaves_the_site_out`：transfer 過去的列在兩種檢視下的子件、不掛來源料號、同料異 site 的 CASD 與段名、
+  清單的 `casd`、流程圖的 `qty` 與支線順序、`parts` 檢視不變。
+- `tests/test_casd_place.py::test_a_test_cannot_open_the_configured_database`。
+- sample0723 同一個 AS 項目的項目檢視：15 條泳道、53 個方塊（全是項目）、14 條合流邊；樹 59 列。

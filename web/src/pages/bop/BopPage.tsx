@@ -9,7 +9,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Alert, Empty, Segmented, Select, Spin, Tag } from "antd";
-import { api, errorText, isAbort, type BopCasdSummary, type BopEndPart, type BopNode, type BopNodeOut, type BopRootKind, type BopTreeOut } from "../../api";
+import { api, errorText, isAbort, type BopCasdSummary, type BopEndPart, type BopNode, type BopNodeOut, type BopRootKind, type BopView, type BopTreeOut } from "../../api";
 import { scenarioLabel, useScenario } from "../../app/scenario";
 import { Card, EmptyState, PageHeader } from "../../components";
 import BopFlow from "./BopFlow";
@@ -88,6 +88,8 @@ export default function BopPage() {
   const site = params.get("site") ?? "";
   const split = parseSplit(params.get("split"));
   const kind = parseKind(params.get("kind"));
+  // §85: opened from the SCM Planning BOM, the tree and the flow show the items only, the site left out
+  const view: BopView = kind === "pbom" ? "items" : "parts";
 
   const setRoot = useCallback(
     (nextPart: string, nextSite: string, nextSplit = split, nextKind = kind) => {
@@ -170,7 +172,7 @@ export default function BopPage() {
     const ac = new AbortController();
     setTreeLoading(true);
     api
-      .bopTree(sid, part, site, TREE_LEVELS, split, ac.signal)
+      .bopTree(sid, part, site, TREE_LEVELS, split, ac.signal, view)
       .then((o) => {
         setTree(o);
         setTreeError(null);
@@ -184,7 +186,7 @@ export default function BopPage() {
         if (!ac.signal.aborted) setTreeLoading(false);
       });
     return () => ac.abort();
-  }, [sid, part, site, split, loaded, version]);
+  }, [sid, part, site, split, view, loaded, version]);
 
   // ------------------------------------------------------------- selection
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
@@ -346,7 +348,7 @@ export default function BopPage() {
       </div>
       {/* §69.10 process flow: full width under the grid, same root and split as the tree */}
       <Card title={t("bop.flow.title")} flush className="ds-bop-flow-card">
-        <BopFlow part={part} site={site} split={split} selectedId={selectedId} onSelect={selectNode} />
+        <BopFlow part={part} site={site} split={split} view={view} selectedId={selectedId} onSelect={selectNode} />
       </Card>
       {/* §84 every part and the stage where it keeps its CASD */}
       <Card title={t("bop.casd.title")} flush className="ds-bop-flow-card">

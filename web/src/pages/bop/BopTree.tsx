@@ -18,13 +18,13 @@ export const EXPAND_ALL_UNDER = 300;
 // ------------------------------------------------------------ formatting
 
 const qtyFormatters = new Map<string, Intl.NumberFormat>();
-/** qty_per with up to four decimals, trailing zeros stripped (Intl does that by default). */
+/** qty_per with up to six decimals (§85: planning items carry ratios like 0.001961), trailing zeros stripped. */
 export function fmtQty(v: number | null | undefined): string {
   if (v === null || v === undefined || !Number.isFinite(v)) return "";
   const tag = localeTag();
   let f = qtyFormatters.get(tag);
   if (!f) {
-    f = new Intl.NumberFormat(tag, { maximumFractionDigits: 4 });
+    f = new Intl.NumberFormat(tag, { maximumFractionDigits: 6 });
     qtyFormatters.set(tag, f);
   }
   return f.format(v);

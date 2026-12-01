@@ -54,6 +54,7 @@ import type {
   BopFlowOut,
   BopNodeOut,
   BopRootKind,
+  BopView,
   BopRulesOut,
   BopTreeOut,
   CellOut,
@@ -303,16 +304,16 @@ export const api = {
   bopEndParts: (sid: string, q = "", limit = 200, kind: BopRootKind = "end", signal?: AbortSignal, opts: { casd?: "with" | "without"; stats?: boolean } = {}) =>
     get<BopEndPartsOut>(`/api/bop/endparts${qs({ sid, q, limit, kind, ...opts })}`, signal),
   /** nested TM32 tree under one end part; split > 0 expands rule segments into virtual nodes in the response only */
-  bopTree: (sid: string, part: string, site = "", levels = 12, split = 0, signal?: AbortSignal) =>
-    get<BopTreeOut>(`/api/scenario/${enc(sid)}/bop/tree${qs({ part, site, levels, split })}`, signal),
+  bopTree: (sid: string, part: string, site = "", levels = 12, split = 0, signal?: AbortSignal, view: BopView = "parts") =>
+    get<BopTreeOut>(`/api/scenario/${enc(sid)}/bop/tree${qs({ part, site, levels, split, ...(view === "items" ? { view } : {}) })}`, signal),
   /** one node with its Part row, TM32 row, rule chain, policy, sources, constraints, yields, lead times, parents and plan */
   bopNode: (sid: string, node: string, signal?: AbortSignal) =>
     get<BopNodeOut>(`/api/scenario/${enc(sid)}/bop/node${qs({ node })}`, signal),
   /** every BOP rule with segments, the policy per rule and the SiteType → site map */
   bopRules: (sid: string, signal?: AbortSignal) => get<BopRulesOut>(`/api/bop/rules${qs({ sid })}`, signal),
   /** §69.10 process flow derived from the tree: one lane per material, blocks per service stage, merge edges where a child material is stacked on */
-  bopFlow: (sid: string, part: string, site = "", levels = 14, split = 0, signal?: AbortSignal) =>
-    get<BopFlowOut>(`/api/scenario/${enc(sid)}/bop/flow${qs({ part, site, levels, split })}`, signal),
+  bopFlow: (sid: string, part: string, site = "", levels = 14, split = 0, signal?: AbortSignal, view: BopView = "parts") =>
+    get<BopFlowOut>(`/api/scenario/${enc(sid)}/bop/flow${qs({ part, site, levels, split, ...(view === "items" ? { view } : {}) })}`, signal),
 
   // ------------------------------------------- user tables (§77.2, §77.3)
   /** every user table with its row count; 503 ut.no_database when the app database is missing */

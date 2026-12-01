@@ -61,7 +61,24 @@ def url() -> str:
     return f"mariadb://{USER}@{HOST}:{PORT}/{DATABASE}"
 
 
+# the database this process was configured for (tests switch DATABASE to their own)
+_CONFIGURED = DATABASE
+
+
+def _refuse_configured_database_in_tests(database):
+    """A test must never open the configured database. tests/conftest.py moves
+    the suite to dbsim_test, but a test file kept outside tests/ does not get
+    that conftest: its fixtures would load a preset over the live data (this
+    happened on 2026-12-01). pytest sets PYTEST_CURRENT_TEST while a test runs."""
+    if (database and os.environ.get("PYTEST_CURRENT_TEST") and not _CONFIGURED.endswith("_test")
+            and database in (_CONFIGURED, _CONFIGURED + "_app")):
+        raise RuntimeError(
+            f"a test tried to open the configured database {database!r}; keep test files under tests/ "
+            "so tests/conftest.py switches them to dbsim_test")
+
+
 def raw_connect(database=None, user=None, password=None):
+    _refuse_configured_database_in_tests(database)
     return pymysql.connect(
         host=HOST, port=PORT, user=user or USER,
         password=PASSWORD if password is None else password,

@@ -2548,10 +2548,13 @@ class _CasdPlace:
         self.cfg = casd_place.get(ST.preset)
         self._segs = None
         self._codes, self._group, self._at, self._chain = {}, {}, {}, {}
+        self._chain_items, self._bom_node = {}, {}
         # one node per part name, the plant row before a transfer row (the balance sheet's pick)
         by_name = {}
+        self.rows_of = {}                               # part name -> its nodes, in Part order
         for node, pidx in ix.part.items():
             name = sc.get("Part", pidx, "Name")
+            self.rows_of.setdefault(name, []).append(node)
             cur = by_name.get(name)
             if cur is None or (sc.get("Part", pidx, "Type") != "Transfer"
                                and sc.get("Part", ix.part[cur], "Type") == "Transfer"):
@@ -2682,7 +2685,11 @@ class _CasdPlace:
         else None. A TM32 part under an end part reads its CASD through this."""
         if node in self.item_set:
             return node
-        snp = self.tiers.src_to_snp.get(node.partition("@")[0])
+        name = node.partition("@")[0]
+        it = self.by_name.get(name)
+        if it in self.item_set:                         # section 85: the same part at another site is the same item
+            return it
+        snp = self.tiers.src_to_snp.get(name)
         it = self.by_name.get(snp) if snp else None
         return it if it in self.item_set else None
 
@@ -2691,7 +2698,45 @@ class _CasdPlace:
         when they come from the item it is a source part of, that item's node."""
         it = self.item_of(node)
         codes = self.at(it) if it is not None else []
-        return list(codes), (it if codes and it != node else None)
+        other = it is not None and it.partition("@")[0] != node.partition("@")[0]
+        return list(codes), (it if codes and other else None)
+
+    def bom_node(self, node):
+        """Section 85: the row whose BOM stands for this part when the site is
+        left out. Its own row when that has BOM rows; else the row it is
+        transferred from (followed while that one has none either); else the
+        first row of the same part that has BOM rows; else itself."""
+        hit = self._bom_node.get(node)
+        if hit is not None:
+            return hit
+        sc, ix = self.sc, self.ix
+        name = node.partition("@")[0]
+        out, cur, seen = None, node, set()
+        while cur not in seen and len(seen) < 6:
+            seen.add(cur)
+            if ix.boms.get(cur):
+                out = cur
+                break
+            nxt = None
+            for i in ix.transfers.get(cur, ()):
+                cand = f'{name}@{sc.get("PartSource", i, "TransferPartSite")}'
+                if cand in ix.part and cand not in seen:
+                    nxt = cand
+                    break
+            if nxt is None:
+                break
+            cur = nxt
+        if out is None:
+            out = next((n for n in self.rows_of.get(name, ()) if ix.boms.get(n)), node)
+        self._bom_node[node] = out
+        return out
+
+    def kids(self, node, items=False):
+        """The BOM rows under a node; ``items`` = the site is left out (section 85)."""
+        own = self.ix.boms.get(node, ())
+        if own or not items:
+            return own
+        return self.ix.boms.get(self.bom_node(node), ())
 
     def stage(self, node):
         """The stage a mark on ``node`` is named by: the stage code of its item."""
@@ -2702,11 +2747,12 @@ class _CasdPlace:
         it = self.item_of(node)
         return self.label(self.group(it)) if it is not None else ""
 
-    def chain_stages(self, node):
+    def chain_stages(self, node, items=False):
         """Section 84: the stages that carry CASD on the BOM under ``node``
-        (itself included), in display order. One walk per node per request."""
+        (itself included), in display order. One walk per node per request.
+        ``items`` (section 85) walks the planning items with the site left out."""
         order = {c.lower(): i for i, c in enumerate(_CASD_STAGE_ORDER)}
-        memo, sc, ix = self._chain, self.sc, self.ix
+        memo, sc, ix = (self._chain_items if items else self._chain), self.sc, self.ix
 
         def go(n, path):
             hit = memo.get(n)
@@ -2717,7 +2763,7 @@ class _CasdPlace:
             out = set()
             if self.mark(n)[0]:
                 out.add(self.stage(n))
-            for b in ix.boms.get(n, ()):
+            for b in self.kids(n, items):
                 out |= go(f'{sc.get("BillOfMaterial", b, "ComponentName")}@'
                           f'{sc.get("BillOfMaterial", b, "ComponentSiteValue")}', path + (n,))
             memo[n] = frozenset(out)
@@ -2834,12 +2880,19 @@ def _bop_casd_summary(place, tree, cap=60):
             "stages": stages, "points": points}
 
 
+def _bop_view(view):
+    """Section 85: ``items`` = the SCM Planning BOM items with the site left out; anything else = ``parts``."""
+    return "items" if str(view or "").strip().lower() == "items" else "parts"
+
+
 def _bop_node_out(sc, ix, res, node, level, today_bucket, qty_per=1.0, cum=1.0, tiers=None, link=None,
-                  place=None):
+                  place=None, items=False):
     card = _node_card(sc, ix, res, node, level, today_bucket)
     pidx = ix.part.get(node)
     attr = {k: (sc.get("Part", pidx, k) if pidx is not None else None) for k in _BOP_NODE_KEYS}
     tier = tiers.tier(card["part"]) if tiers is not None else None
+    if items and place is not None and not attr["ServiceStage"] and place.item_of(node) is not None:
+        attr["ServiceStage"] = place.stage(node) or None    # section 85: a planning item is named by its stage code
     return {
         "id": node, "part": card["part"], "site": card["site"], "type": card["type"],
         "tier": tier, "link": link,
@@ -2856,10 +2909,14 @@ def _bop_node_out(sc, ix, res, node, level, today_bucket, qty_per=1.0, cum=1.0, 
     }
 
 
-def _bop_tree(sc, ip, root, levels=12, split=0, cap=_BOM_CAP, place=None):
+def _bop_tree(sc, ip, root, levels=12, split=0, cap=_BOM_CAP, place=None, view="parts"):
     """§69.5: the BOM under ``root`` as a nested tree with the section-69 node
     attributes. ``split > 0`` stacks each `{stage}_{L1}` node into the chain
-    its rule gives at that level (virtual nodes; the data is untouched)."""
+    its rule gives at that level (virtual nodes; the data is untouched).
+    ``view="items"`` (section 85): the planning items only, the site left out --
+    a row without BOM rows takes the BOM of the row the part is made at, and
+    the mapped source parts are not hung under the items."""
+    items = view == "items"
     from engine.mrp import get_index
 
     ix, res = get_index(sc), ip.result()
@@ -2875,7 +2932,7 @@ def _bop_tree(sc, ip, root, levels=12, split=0, cap=_BOM_CAP, place=None):
             by_name.setdefault(sc.get("Part", i, "Name"), []).append(sc.get("Part", i, "id"))
 
     def kids(node):
-        return ix.boms.get(node, ())
+        return place.kids(node, items)
 
     def link_kids(node):
         """Section 69.8: the TM32 source parts an SNP rolls up (view-only links)."""
@@ -2890,9 +2947,9 @@ def _bop_tree(sc, ip, root, levels=12, split=0, cap=_BOM_CAP, place=None):
                 f'{sc.get("BillOfMaterial", b, "ComponentSiteValue")}')
 
     def make(node, level, qty_per, cum, path, link=None):
-        out = _bop_node_out(sc, ix, res, node, level, today_bucket, qty_per, cum, tiers, link, place)
+        out = _bop_node_out(sc, ix, res, node, level, today_bucket, qty_per, cum, tiers, link, place, items)
         children = list(kids(node))
-        links = link_kids(node) if out["tier"] == merge_tm32.TIER_SNP else []
+        links = link_kids(node) if out["tier"] == merge_tm32.TIER_SNP and not items else []
         out["children_count"] = len(children) + len(links)
         if node in path or level >= levels:
             return out
@@ -2954,9 +3011,13 @@ def _bop_tree(sc, ip, root, levels=12, split=0, cap=_BOM_CAP, place=None):
     return tree, state["n"], state["truncated"]
 
 
-def _bop_flow(sc, ip, root, levels=14, split=0):
-    """§69.10: lanes (one per material) and merge edges, derived from the tree."""
-    tree, total, truncated = _bop_tree(sc, ip, root, levels, split)
+def _bop_flow(sc, ip, root, levels=14, split=0, view="parts"):
+    """§69.10: lanes (one per material) and merge edges, derived from the tree.
+    ``view="items"`` (section 85): one lane per material code of the planning
+    items, and the lanes feeding a lane are laid out upstream block first, so
+    a merge line never runs through another block."""
+    items = view == "items"
+    tree, total, truncated = _bop_tree(sc, ip, root, levels, split, view=view)
     tiers = _bop_tiers(sc)
     lanes, edges = [], []
     supplier = {}
@@ -2986,6 +3047,8 @@ def _bop_flow(sc, ip, root, levels=14, split=0):
 
     def same_material(parent, child):
         """0723 rows carry no CompType: same prod body + version letter = same chain."""
+        if items:                                       # planning items: the code in front of the stage
+            return material_of(parent["part"]) == material_of(child["part"])
         p, c = bop.split_name(parent["part"])[0], bop.split_name(child["part"])[0]
         if child["comp_type"]:
             return child["comp_type"] == "SRC"
@@ -3002,12 +3065,14 @@ def _bop_flow(sc, ip, root, levels=14, split=0):
         if feeds is not None:
             edges.append({"from": None, "to": feeds, "qty": qty, "uom": node["uom"], "comp_type": comp_type,
                           "lane": lane["id"]})
-        cur = node
+        cur, feeding = node, []
         while cur is not None:
             block = {"id": cur["id"], "part": cur["part"], "stage": cur["service_stage"],
                      "segment": cur["segment"], "site": cur["site"], "uom": cur["uom"], "type": cur["type"],
                      "tier": cur["tier"], "virtual": cur["virtual"], "col": 0, "buys": [], "link": cur["link"],
-                     "casd": cur.get("casd") or []}
+                     "casd": cur.get("casd") or [],
+                     # section 85: how many of this block one of the next block of the lane takes
+                     "qty": cur["qty_per"] if cur is not node else None}
             lane["blocks"].insert(0, block)
             chain_next, others = None, []
             for c in cur.get("children", []):
@@ -3018,9 +3083,15 @@ def _bop_flow(sc, ip, root, levels=14, split=0):
                     chain_next = c
                 else:
                     others.append(c)
-            for c in others:
-                lane_of(c, block["id"], c["qty_per"], c["comp_type"] or ("map" if c["link"] else None))
+            if items:
+                feeding.append((block["id"], others))
+            else:
+                for c in others:
+                    lane_of(c, block["id"], c["qty_per"], c["comp_type"] or ("map" if c["link"] else None))
             cur = chain_next
+        for bid, others in reversed(feeding):           # the most upstream block's lanes first
+            for c in others:
+                lane_of(c, bid, c["qty_per"], c["comp_type"])
         if feeds is not None and lane["blocks"]:
             for e in edges:
                 if e["lane"] == lane["id"] and e["from"] is None:
@@ -3048,11 +3119,12 @@ def _bop_flow(sc, ip, root, levels=14, split=0):
         e.pop("lane", None)
     columns = max((b["col"] for ln in lanes for b in ln["blocks"]), default=0) + 1
     return {"root": tree["id"], "lanes": lanes, "edges": [e for e in edges if e["from"]],
-            "columns": columns, "total": total, "truncated": truncated}
+            "columns": columns, "total": total, "truncated": truncated, "view": view}
 
 
 @app.get("/api/scenario/{sid}/bop/flow")
-def api_bop_flow(sid: str, part: str = "", site: str = "", levels: int = 14, split: int = 0):
+def api_bop_flow(sid: str, part: str = "", site: str = "", levels: int = 14, split: int = 0,
+                 view: str = "parts"):
     need_loaded()
     t0 = perf_counter()
     from engine.mrp import get_index
@@ -3062,7 +3134,7 @@ def api_bop_flow(sid: str, part: str = "", site: str = "", levels: int = 14, spl
     sc, ip = ST.sc(sid), ST.planner(sid)
     ix = get_index(sc)
     root = _resolve_root(sc, ix, part, site)
-    out = _bop_flow(sc, ip, root, levels, split)
+    out = _bop_flow(sc, ip, root, levels, split, _bop_view(view))
     out.update({"split": split, "ms": round((perf_counter() - t0) * 1000, 2)})
     return out
 
@@ -3126,7 +3198,8 @@ def api_bop_endparts(sid: str = "s0", q: str = "", limit: int = 200, kind: str =
     out.sort(key=lambda r: r["part"])
 
     def stages_of(r):                                 # section 84: where the part keeps its CASD
-        return place.chain_stages(r["node"]) if r["node"] in ix.part else []
+        # section 85: a planning item is walked with the site left out, like the item view of the tree
+        return place.chain_stages(r["node"], items=(kind == "pbom")) if r["node"] in ix.part else []
 
     casd = (casd or "").strip().lower()
     counts = None
@@ -3155,7 +3228,8 @@ def api_bop_endparts(sid: str = "s0", q: str = "", limit: int = 200, kind: str =
 
 
 @app.get("/api/scenario/{sid}/bop/tree")
-def api_bop_tree(sid: str, part: str = "", site: str = "", levels: int = 12, split: int = 0):
+def api_bop_tree(sid: str, part: str = "", site: str = "", levels: int = 12, split: int = 0,
+                 view: str = "parts"):
     need_loaded()
     t0 = perf_counter()
     from engine.mrp import get_index
@@ -3166,9 +3240,10 @@ def api_bop_tree(sid: str, part: str = "", site: str = "", levels: int = 12, spl
     ix = get_index(sc)
     root = _resolve_root(sc, ix, part, site)
     place = _CasdPlace(sc, ix)
-    tree, total, truncated = _bop_tree(sc, ip, root, levels, split, place=place)
+    view = _bop_view(view)
+    tree, total, truncated = _bop_tree(sc, ip, root, levels, split, place=place, view=view)
     return {"root": tree, "total": total, "truncated": truncated, "split": split,
-            "levels": levels, "casd": _bop_casd_summary(place, tree),
+            "levels": levels, "view": view, "casd": _bop_casd_summary(place, tree),
             "ms": round((perf_counter() - t0) * 1000, 2)}
 
 

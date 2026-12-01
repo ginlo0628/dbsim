@@ -196,3 +196,82 @@ def test_structure_views_show_where_each_part_keeps_casd(loaded, admin, place_tm
     assert w["total"] == cc["with"] and all(e["casd"] for e in w["endparts"]) and "casd_counts" not in w
     wo = admin.get("/api/bop/endparts?kind=pbom&limit=2000&casd=without").json()
     assert wo["total"] == cc["without"] and not any(e["casd"] for e in wo["endparts"])
+
+
+def test_item_view_leaves_the_site_out(loaded, admin, place_tmp):
+    """Section 85: opened from the SCM Planning BOM, the tree and the flow show
+    the items only and do not care which site a row sits at. SNP-00003 is made
+    at F15 (2 BOM rows) and transferred to DC-US (no BOM rows of its own)."""
+    plant, dc = "SNP-00003@F15", "SNP-00003@DC-US"
+
+    def tree_of(node, **kw):
+        part, _, site = node.partition("@")
+        return admin.get("/api/scenario/s0/bop/tree", params={"part": part, "site": site, **kw}).json()
+
+    def boms(n):
+        return [c for c in n["children"] if not c["link"]]
+
+    def walk(n):
+        yield n
+        for c in n["children"]:
+            yield from walk(c)
+
+    # as stored: the transferred row has nothing under it but what is mapped to it
+    t = tree_of(dc)
+    assert t["view"] == "parts" and boms(t["root"]) == []
+    # the item view reads the BOM from the row the part is made at, and hangs no source parts
+    ti, tp = tree_of(dc, view="items"), tree_of(plant, view="items")
+    assert ti["view"] == "items" and ti["root"]["id"] == dc
+    assert [c["id"] for c in ti["root"]["children"]] == [c["id"] for c in tp["root"]["children"]]
+    assert len(ti["root"]["children"]) == 2 == ti["root"]["children_count"]
+    assert not any(n["link"] for n in walk(ti["root"])) and not any(n["link"] for n in walk(tp["root"]))
+    assert tree_of(dc, view="nonsense")["view"] == "parts"
+
+    # the same part at another site is the same item: both rows carry its CASD and its stage
+    _stage(admin, plant, "CoW")
+    assert admin.put("/api/casd/placement", json={"default": ["CoW"]}).status_code == 200
+    for node in (plant, dc):
+        r = tree_of(node, view="items")["root"]
+        assert (r["casd"], r["casd_via"], r["service_stage"]) == (["CoW"], None, "CoW"), node
+    r = tree_of(dc)["root"]
+    assert (r["casd"], r["casd_via"]) == (["CoW"], None) and not r["service_stage"]
+    assert tree_of(dc, view="items")["casd"]["stages"] == ["CoW"]
+    node = admin.get("/api/scenario/s0/bop/node", params={"node": dc}).json()["node"]
+    assert node["casd"] == ["CoW"] and node["pgroup"] is not None
+
+    # the list of the planning items walks the same way
+    parts = {e["part"]: e for e in admin.get("/api/bop/endparts?kind=pbom&limit=2000").json()["endparts"]}
+    assert parts["SNP-00003"]["casd"] == ["CoW"]
+
+    # the flow of the item view: items only, a quantity on every step of a lane,
+    # and the lanes feeding one lane come upstream block first
+    f = admin.get("/api/scenario/s0/bop/flow", params={"part": "SNP-00003", "site": "DC-US", "view": "items"}).json()
+    assert f["view"] == "items" and f["root"] == dc
+    blocks = [b for ln in f["lanes"] for b in ln["blocks"]]
+    assert blocks and not any(b["link"] for b in blocks)
+    assert f["lanes"][0]["blocks"][-1]["id"] == dc and f["lanes"][0]["blocks"][-1]["casd"] == ["CoW"]
+    assert (f["lanes"][0]["material"], f["lanes"][0]["label"]) == ("SNP", "SNP-00003")
+    for ln in f["lanes"]:
+        assert ln["blocks"][-1]["qty"] is None
+        assert all(b["qty"] is not None for b in ln["blocks"][:-1])
+    col = {b["id"]: b["col"] for b in blocks}
+    for ln in f["lanes"]:
+        mine = {b["id"] for b in ln["blocks"]}
+        fed = [col[x["feeds"]] for x in f["lanes"] if x["feeds"] in mine]
+        assert fed == sorted(fed), ln["id"]
+    # the stored view is unchanged: nothing but the transferred row and what is mapped to it
+    fp = admin.get("/api/scenario/s0/bop/flow", params={"part": "SNP-00003", "site": "DC-US"}).json()
+    assert fp["view"] == "parts" and fp["lanes"][0]["label"] == "SNP-00003"
+
+
+def test_a_test_cannot_open_the_configured_database():
+    """The connection refuses the database the server is configured for while a
+    test runs (a test file outside tests/ would otherwise load over live data)."""
+    import dbconn
+
+    if dbconn._CONFIGURED.endswith("_test"):
+        pytest.skip("the process itself is configured for a test database")
+    assert dbconn.DATABASE == "dbsim_test"                 # what tests/conftest.py set
+    for name in (dbconn._CONFIGURED, dbconn._CONFIGURED + "_app"):
+        with pytest.raises(RuntimeError, match="configured database"):
+            dbconn.raw_connect(name)
