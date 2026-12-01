@@ -1,6 +1,6 @@
 # AGENTS.md — 給 AI 助理（Claude Code／Copilot／Cursor／公司內部 agent）的專案說明
 
-> 這一份是給「要在這個 repo 裡寫 code 的 AI」看的。人類請讀 `README.md`。
+> 這一份是給「要在這個 repo 裡寫 code 的 AI」看的。人類請先讀 `docs/ONBOARDING.md`（新手導讀），再看 `README.md`。
 > 讀完這份（約 5 分鐘）就能開工；要查細節時照第 9 節的「讀取順序」去翻，不要整個 repo 掃一遍。
 > 每一條都是事實，不是建議；與下面文件衝突時以 `CONTRACTS.md` 為準。
 
@@ -31,7 +31,7 @@
 copy .env.example .env                          # 填 DB 密碼
 .venv\Scripts\python tools\init_db.py           # 建 database／帳號／固定表（冪等）
 .\run.ps1 -today 2026-07-23                     # :8030，啟動時從 DB 還原上一世代（DELTASIM_AUTOLOAD=1）
-.venv\Scripts\python -m pytest tests -q         # 約 900 個測試；16 GB 機器請分批（見 §8）
+.venv\Scripts\python -m pytest tests -q         # 1,070 個測試，一次跑完約 10 分半；不要和重啟 8030 同時進行（見 §8）
 .venv\Scripts\python tools\smoke_db.py small    # 載入→改值→假裝重啟→逐格比對
 cd web; npx tsc --noEmit; npx vite build        # 前端（web/dist 不進 git）
 ```
@@ -65,6 +65,7 @@ engine/demand.py    預測消耗、CASD；engine/conversion.py 需求轉換；en
 engine/calc_tables.py 計算表物化；engine/charts.py 圖表
 data/schema.py      輸入表欄位（vendor spec 名稱）；data/registry.py 三層表註冊、控制表 schema、seed_control
 data/knobs.py       ★ 開關註冊表（179 條 KnobSpec）；data/knobs_catalog.json 目錄
+data/casd_place.py  §83 CASD 擺放設定（文件 casd_placement.json，每個資料集一份；引擎不讀）
 data/synth.py       合成資料 small / medium / large；data/import_*.py 真實資料匯入；data/scenario_seeds.py what-if 種子
 web/src/            App.tsx（路由）、shell/（導覽）、app/（auth / scenario / theme）、api/（client、index、types）、
                     pages/（admin, balance, bop, dashboards, demand, hbalance, scenarios, workbooks…）、i18n/{zh,en}/
@@ -72,7 +73,8 @@ tests/              conftest.py（builders、assert_plans_equal、DB fixture）�
                     test_wave1..3（§62–§64 演算法）；test_mrp / incremental / ctp / demand / bop；test_dbplan；golden/
 tools/              init_db、smoke_db、algo_examples、sim_scenarios、build_knobs_catalog
 docs/               GUIDE（安裝到上線）、ARCHITECTURE-C4（C4／ER／流程）、ALGORITHMS.html、SQL、CHANGELOG、BENCH
-CONTRACTS.md        ★ 規格（70 節）：§1 schema、§46 事件重播、§57 balance、§61–§64 四波演算法、§69 BOP、§72 DB 版
+CONTRACTS.md        ★ 規格（到 §84）：§1 schema、§46 事件重播、§57 balance、§61–§64 四波演算法、§69 BOP、§72 DB 版、
+                    §77 自建表與 SQL、§80 CD to JD、§82 資料來源追溯、§83–§84 SCM Planning BOM 與 CASD 擺放
 HANDOFF.md          現況、硬規則、待辦清單（§0.1）
 ```
 
@@ -115,7 +117,7 @@ HANDOFF.md          現況、硬規則、待辦清單（§0.1）
 
 ## 8. 已知的坑
 
-- 16 GB 機器跑整套 pytest 會被殺；分三批：`test_api_v7 v7_hardening derived knobs` / `test_api_v8..v13 control memory_api` / 其餘。
+- 整套 pytest 在目前的開發機可以一次跑完（1,070 個、約 10 分半），但不要和重啟 8030 同時進行（搶同一個 MariaDB，會偶發失敗）。記憶體不夠的機器分三批：`test_api_v7 v7_hardening derived knobs` / `test_api_v8..v13 control memory_api` / 其餘。
 - Windows MariaDB 表名小寫（`information_schema` 回小寫）、欄名不分大小寫（spec 的 `Id` 與主鍵 `id` 同表時快照存成 `Id_`）。
 - 載入真實資料 15,790 節點：匯入 64 秒、全網規劃 5 秒、快照寫入約 60 秒；程序 1.2 GB；每個 what-if 多 70–90 MB。
 - `plan_*` 歷史每次整網 run 約 380 MB，沒有自動清理（HANDOFF §0.1 第 3 條）。
@@ -125,7 +127,7 @@ HANDOFF.md          現況、硬規則、待辦清單（§0.1）
 
 ## 9. 讀取順序（照這個讀，不要全掃）
 
-1. 這份 `AGENTS.md`。
+1. 這份 `AGENTS.md`（人類接手：先讀 `docs/ONBOARDING.md`）。
 2. `docs/ARCHITECTURE-C4.md`（10 分鐘：三張 C4 圖、ER、五張流程）。
 3. 要改引擎 → `docs/ALGORITHMS.html` 對應節 → `engine/passes/<pass>.py` 的模組 docstring（每個 pass 開頭都有完整規則）→ `CONTRACTS.md` 對應 §。
 4. 要改 API／畫面 → `CONTRACTS.md` 對應 §（搜尋端點路徑）→ `app.py` 該端點 → `web/src/pages/...`。
@@ -137,7 +139,8 @@ HANDOFF.md          現況、硬規則、待辦清單（§0.1）
 | 詞 | 意思 |
 |---|---|
 | Part / Site / 節點 | 料號、廠區、料號@廠區 |
-| CASDP / JDP / SNP | 三層需求彙總階層（Config → JDP → SNP 為 MRP 執行單位），對照表 `SNPtoJDPtoCASDP` |
+| SCM Planning BOM（SNP） | 規劃用的那一層 BOM。畫面一律寫 SCM Planning BOM；資料表、欄名、舊 API 仍叫 SNP。舊的 JDP／CASDP 兩層只留在資料（對照表 `SNPtoJDPtoCASDP`）與舊 API，**畫面文字不可再出現**（§83） |
+| CASD 點 / 規劃群組 | 規劃群組把 CASD 擺在 SCM Planning BOM 的哪幾段（§83）；落在那幾段的項目就是 CASD 點 |
 | TM32 / BOP | PDM 的 BOM 匯出 / 製程段規則（BopRule / BopSegment），拆細節點 `{料}_{段}` |
 | CASD / 天花板 | 月預測上限，訂單消耗它，剩餘成預測需求（`engine/demand.py`） |
 | what-if / 分支 / delta | 情境、它的 overlay、改過的格 |

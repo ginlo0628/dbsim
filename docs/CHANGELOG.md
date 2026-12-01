@@ -191,3 +191,37 @@
 - `mcp/dbsim_mcp.py`：標準庫 stdio MCP（23 個工具，含一次建好整個小系統的 `apply_app_spec`），接 Claude Code 與 Cowork。
 - `app.py` 小重構：`_fetch` 的篩選排序抽成 `_filter_sort`、crosstab 計算抽成 `_crosstab_compute`（行為不變，v7–v13 測試全綠）。
 - 測試：`tests/test_usertables.py` 36、`tests/test_mcp.py` 7。
+
+### v78／v79 往上算與釘對（2026-11-09，CONTRACTS §78、§79）
+
+- §78：Transfer 來源規則；淨算之後由下往上推每張單的可交日（`engine/available.py`，不改計畫）；依 owner 篩選的全階釘對；`/promise` 頁。
+- §79：改期的在途單、往上算裡的產能、拆段與公平分、準時重分配；母情境的改動帶到子情境。
+- 測試：`tests/test_available.py`。
+
+### v80 CD to JD 工作區（2026-12-01，CONTRACTS §80）
+
+- `/cdjd`：客戶需求換算成 JD（對照、依比例拆、換算片數、審核、分版送出），只用 §77 的自建表 `cdjd_*`，後端沒有新增端點。
+- 換算邏輯在瀏覽器端 `web/src/pages/cdjd/logic.ts`；測試 `tests/test_cdjd.py`。
+
+### v81 前端 Ant Design 風格（2026-12-01，CONTRACTS §81）
+
+- 介面風格可切換：`antd`（預設，左側選單）與 `ledger`（原本的風格）；`web/src/app/ui.ts`，網址 `?ui=antd|ledger`。
+
+### v82 工作表資料來源追溯、深色側欄、品牌名稱（2026-12-01，CONTRACTS §82）
+
+- `GET /api/worksheets/{id}/lineage`、`GET /api/worksheet-lineage`：只讀定義，推出工作表背後的每一層（表、衍生表、SQL 的各段）。
+- 工作簿分頁列的「Data lineage」抽屜（`SheetLineage.tsx`）。
+- 側欄可切換深淺色；產品名稱改為 SCM 2.0 Platform；「BOM × BOP」改名 Planning BOM Explorer；選單分組 Demand to Support。
+
+### v83 只留 SCM Planning BOM、CASD 擺放位置（2026-12-01，CONTRACTS §83）
+
+- 畫面上 SNP 改叫 SCM Planning BOM，JDP／CASDP 兩層拿掉（資料表、欄名、舊 API 不變）。
+- CASD 擺放設定（`data/casd_place.py`，文件 `casd_placement.json`）：每個規劃群組把 CASD 擺在哪幾段，可多段；引擎不讀。
+- `GET/PUT /api/casd/placement`；`balance?level=CASD|PBOM`；`hbalance?kind=pbom`；樹與流程圖的 CASD 標記。
+- 測試：`tests/test_casd_place.py`。
+
+### v84 Planning BOM Explorer 看得出每一顆在哪一段吃 CASD（2026-12-01，CONTRACTS §84）
+
+- 來源料號讀它所屬項目的 CASD；`/bop/tree` 回應多 `casd` 摘要；`/api/bop/endparts` 每筆帶 `casd`／`pgroup`，支援 `casd=with|without`、`stats=true`。
+- 頁面：樹上方的摘要、根節點下拉的 CASD 標示、最下方「每一顆在哪一段吃 CASD」清單。
+- 新手導讀：`docs/ONBOARDING.md`。

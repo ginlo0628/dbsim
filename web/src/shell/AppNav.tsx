@@ -39,7 +39,7 @@ export function useNavItems(): NavItem[] {
     // CD to JD on user tables (pages/cdjd): the AM workspace after the Temporal demo, same roles as Demand
     am && { to: "/cdjd", label: t("nav.cdjd"), icon: <SwapOutlined />, group: "d2s" },
     supply && { to: "/balance", label: t("nav.balance"), icon: <BarChartOutlined />, group: "d2s" },
-    // section 69.14: the same balance numbers down the CASDP → JDP → SNP tree, same roles
+    // sections 69.14 / 83: the same balance numbers down the SCM Planning BOM, same roles
     supply && { to: "/hbalance", label: t("nav.hbalance"), icon: <ClusterOutlined />, group: "d2s" },
     // section 67.6: planners build derived tables too; admins reach the same
     // page through the admin entry, so the extra link is for planners only

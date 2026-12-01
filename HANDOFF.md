@@ -1,5 +1,8 @@
 # HANDOFF — DbSim（DeltaSim 資料庫版）交接
 
+> **2026-12-01：新接手的人請先讀 `docs/ONBOARDING.md`（新手導讀）。** 這份 HANDOFF 是歷史脈絡與待辦清單，寫到 v77；
+> v78–v84 的內容在 `docs/CHANGELOG.md` 與 `CONTRACTS.md` §78–§84。remote 是 <https://github.com/ginlo0628/dbsim>（私有），主線 `main`。
+
 > 2026-10-20 起這個 repo（`C:\Users\ginlo\dbsim`，本地 git，無 remote）是 DeltaSim v19.10.1 的完整複本＋MariaDB 持久層。
 > 先讀這一段，再讀下面 DeltaSim 原本的 HANDOFF（路徑與 port 要換：專案 `C:\Users\ginlo\dbsim`、Python `.venv\Scripts\python.exe`、服務 port **8030**、DB port **3307**）。
 

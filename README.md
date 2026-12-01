@@ -1,5 +1,7 @@
 # DbSim — DeltaSim 的資料庫版（MariaDB）
 
+> 第一次接觸這個專案：先讀 [`docs/ONBOARDING.md`（新手導讀）](docs/ONBOARDING.md)。
+
 **Supply-chain simulation engine with an in-memory incremental planner and MariaDB as the system of record.**
 DbSim is the database edition of DeltaSim: same React UI, same API, same planning engine (columnar in-memory store,
 scenario deltas, incremental replan); the base data, every change event, each scenario's delta, every plan run
