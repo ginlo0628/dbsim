@@ -38,11 +38,11 @@ export function CasdPlacementButton({ sid, onSaved, size = "small" }: ButtonProp
 }
 
 /** The red chip a CASD point is drawn with; `codes` are the stages the group placed CASD on that this node answers to. */
-export function CasdTag({ codes }: { codes: string[] | undefined }) {
+export function CasdTag({ codes, via }: { codes: string[] | undefined; via?: string | null }) {
   const { t } = useTranslation("workbooks");
   if (!codes?.length) return null;
   return (
-    <Tooltip title={t("casdPlace.tagTip", { codes: codes.join(", ") })}>
+    <Tooltip title={via ? t("casdPlace.tagTipVia", { codes: codes.join(", "), item: via }) : t("casdPlace.tagTip", { codes: codes.join(", ") })}>
       <span className="ds-casd-tag">CASD</span>
     </Tooltip>
   );

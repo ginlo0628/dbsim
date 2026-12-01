@@ -8,11 +8,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Alert, Empty, Segmented, Select, Spin } from "antd";
-import { api, errorText, isAbort, type BopEndPart, type BopNode, type BopNodeOut, type BopRootKind, type BopTreeOut } from "../../api";
+import { Alert, Empty, Segmented, Select, Spin, Tag } from "antd";
+import { api, errorText, isAbort, type BopCasdSummary, type BopEndPart, type BopNode, type BopNodeOut, type BopRootKind, type BopTreeOut } from "../../api";
 import { scenarioLabel, useScenario } from "../../app/scenario";
 import { Card, EmptyState, PageHeader } from "../../components";
 import BopFlow from "./BopFlow";
+import CasdByPart from "./CasdByPart";
 import { CasdPlacementButton } from "../workbooks/CasdPlacement";
 import BopNodePanel from "./BopNodePanel";
 import BopTree from "./BopTree";
@@ -45,9 +46,38 @@ function findKey(root: BopNode, id: string): string | null {
 const ROOT_KINDS: BopRootKind[] = ["end", "pbom"];
 const parseKind = (v: string | null): BopRootKind => (ROOT_KINDS.includes(v as BopRootKind) ? (v as BopRootKind) : "end");
 
-/** "part · technology · customer" */
-function endPartLabel(e: BopEndPart): string {
-  return [e.part, e.technology, e.customer].filter(Boolean).join(" · ");
+/** "part · technology · customer · CASD: stages" — §84: every candidate says where it keeps its CASD */
+function endPartLabel(e: BopEndPart, casdText: (stages: string[]) => string): string {
+  return [e.part, e.technology, e.customer, e.casd ? casdText(e.casd) : ""].filter(Boolean).join(" · ");
+}
+
+/** §84 one line above the tree: the root's planning group, its rule and the nodes of this chain that carry CASD. */
+function CasdStrip({ casd, onSelect }: { casd: BopCasdSummary; onSelect: (id: string) => void }) {
+  const { t } = useTranslation("pages");
+  if (!casd.configured) return <div className="ds-bop-casdstrip ds-bop-casdstrip--none">{t("bop.casd.notConfigured")}</div>;
+  const group = casd.group_label || t("bop.casd.noGroup");
+  // upstream first, the order the part is built in (the same order the list below uses)
+  const points = [...casd.points].sort((a, b) => b.level - a.level);
+  const rule = casd.rule.length ? casd.rule.join(", ") : t("bop.casd.ruleNone");
+  return (
+    <div className={`ds-bop-casdstrip${casd.points.length ? "" : " ds-bop-casdstrip--none"}`}>
+      <span className="ds-bop-casdstrip__badge">CASD</span>
+      {casd.points.length ? (
+        <>
+          <span>{t("bop.casd.keptOn")}</span>
+          {points.map((p) => (
+            <button key={p.id} type="button" className="ds-bop-casdstrip__point" onClick={() => onSelect(p.id)} title={p.via ? t("bop.casd.viaTip", { item: p.via }) : undefined}>
+              <Tag color="red">{p.stage}</Tag>
+              <span>{p.part}</span>
+            </button>
+          ))}
+        </>
+      ) : (
+        <span>{t("bop.casd.noStage")}</span>
+      )}
+      <span className="ds-bop-casdstrip__rule">{t("bop.casd.rule", { group, rule })}</span>
+    </div>
+  );
 }
 
 export default function BopPage() {
@@ -121,10 +151,10 @@ export default function BopPage() {
 
   const rootId = part ? `${part}@${site}` : "";
   const selectOptions = useMemo(() => {
-    const list = options.map((e) => ({ value: e.node, label: endPartLabel(e) }));
+    const list = options.map((e) => ({ value: e.node, label: endPartLabel(e, (st) => (st.length ? t("bop.casd.optionAt", { stages: st.join(" + ") }) : t("bop.casd.optionNone"))) }));
     if (rootId && !options.some((e) => e.node === rootId)) list.unshift({ value: rootId, label: part });
     return list;
-  }, [options, rootId, part, kind]);
+  }, [options, rootId, part, kind, t]);
 
   // ------------------------------------------------------------------ tree
   const [tree, setTree] = useState<BopTreeOut | null>(null);
@@ -285,6 +315,7 @@ export default function BopPage() {
           {noEndParts && !part ? <Alert className="ds-bop__alert" type="info" showIcon message={t("bop.search.noEndParts")} /> : null}
           {tree?.truncated ? <Alert className="ds-bop__alert" type="warning" showIcon message={t("bop.tree.truncated", { total: tree.total })} /> : null}
           {treeError ? <Alert className="ds-bop__alert" type="error" showIcon message={t("bop.tree.loadError")} description={treeError} /> : null}
+          {tree?.casd ? <CasdStrip casd={tree.casd} onSelect={selectNode} /> : null}
           <div className="ds-bop__tree">
             {tree ? (
               <Spin spinning={treeLoading}>
@@ -316,6 +347,10 @@ export default function BopPage() {
       {/* §69.10 process flow: full width under the grid, same root and split as the tree */}
       <Card title={t("bop.flow.title")} flush className="ds-bop-flow-card">
         <BopFlow part={part} site={site} split={split} selectedId={selectedId} onSelect={selectNode} />
+      </Card>
+      {/* §84 every part and the stage where it keeps its CASD */}
+      <Card title={t("bop.casd.title")} flush className="ds-bop-flow-card">
+        <CasdByPart sid={sid} kind={kind} loaded={loaded} version={version} currentNode={rootId} onPick={(p, s) => setRoot(p, s)} />
       </Card>
     </div>
   );

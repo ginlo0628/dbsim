@@ -1920,8 +1920,34 @@ export interface BopNode {
   link: BopLink | null;
   /** §83 the stages this node carries CASD for; empty = not a CASD point */
   casd?: string[];
+  /** §84 set when the mark comes from the SCM Planning BOM item this part is a source part of: that item's part name */
+  casd_via?: string | null;
   /** §83 (node endpoint only) the planning group that decides where CASD sits */
   pgroup?: string | null;
+}
+
+/** §84 where the part at the root of a tree keeps its CASD. */
+export interface BopCasdPoint {
+  id: string;
+  part: string;
+  /** the stage the mark is named by (RW/RDL, CoW, AS…) */
+  stage: string;
+  /** the codes the planning group placed CASD on that this node answers to */
+  codes: string[];
+  via: string | null;
+  level: number;
+}
+export interface BopCasdSummary {
+  by: CasdPlacementBy;
+  /** false = no CASD placement is saved for this data set */
+  configured: boolean;
+  group: string;
+  group_label: string;
+  /** the stage codes in force for the root's planning group */
+  rule: string[];
+  /** distinct stages of `points`, downstream first */
+  stages: string[];
+  points: BopCasdPoint[];
 }
 
 export type BopTier = "CASDP" | "JDP" | "SNP" | "TM32" | "Buy" | "other";
@@ -1934,6 +1960,8 @@ export interface BopTreeOut {
   total: number;
   truncated: boolean;
   split: number;
+  /** §84 where the root part keeps its CASD */
+  casd?: BopCasdSummary;
   ms: number;
 }
 
@@ -1982,11 +2010,16 @@ export interface BopEndPart {
   snp: string | null;
   jdp: string | null;
   casdp: string | null;
+  /** §84 the stages of this part's chain that carry CASD (empty = none) and its planning group */
+  casd?: string[];
+  pgroup?: string;
 }
 
 export interface BopEndPartsOut {
   endparts: BopEndPart[];
   total: number;
+  /** §84 (stats=true): how many candidates keep CASD somewhere on their chain, and by which stages */
+  casd_counts?: { with: number; without: number; combos: { stages: string[]; parts: number }[] };
 }
 
 export interface BopPlan {

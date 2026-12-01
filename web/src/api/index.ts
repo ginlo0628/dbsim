@@ -300,8 +300,8 @@ export const api = {
 
   // ------------------------------------------------------- BOM × BOP (§69.5)
   /** root candidates: end parts (Part.EndPart = Y) or, per §69.8 `kind`, SNP / JDP / CASDP parts; `q` matches the part name, case-insensitive */
-  bopEndParts: (sid: string, q = "", limit = 200, kind: BopRootKind = "end", signal?: AbortSignal) =>
-    get<BopEndPartsOut>(`/api/bop/endparts${qs({ sid, q, limit, kind })}`, signal),
+  bopEndParts: (sid: string, q = "", limit = 200, kind: BopRootKind = "end", signal?: AbortSignal, opts: { casd?: "with" | "without"; stats?: boolean } = {}) =>
+    get<BopEndPartsOut>(`/api/bop/endparts${qs({ sid, q, limit, kind, ...opts })}`, signal),
   /** nested TM32 tree under one end part; split > 0 expands rule segments into virtual nodes in the response only */
   bopTree: (sid: string, part: string, site = "", levels = 12, split = 0, signal?: AbortSignal) =>
     get<BopTreeOut>(`/api/scenario/${enc(sid)}/bop/tree${qs({ part, site, levels, split })}`, signal),

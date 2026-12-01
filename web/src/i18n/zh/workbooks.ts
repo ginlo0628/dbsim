@@ -312,6 +312,7 @@ const workbooks = {
     close: "關閉",
     readonly: "只有管理員、planner 或 BUOD 可以更改擺放位置。",
     noStages: "這份資料的 SCM Planning BOM 項目沒有段別代碼，所以沒有可以擺放 CASD 的段。",
+    tagTipVia: "規劃群組把 CASD 擺在這裡（{{codes}}），透過 SCM Planning BOM 項目 {{item}}",
     tagTip: "規劃群組把 CASD 擺在這裡（{{codes}}）",
   },
   balance: {

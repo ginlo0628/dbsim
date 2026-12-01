@@ -2855,3 +2855,40 @@ PlacementOut { dataset, by, by_options: [by…], item_tier, items: int, default:
 ### 83.7 驗收
 `tests/test_casd_place.py::test_casd_placement_per_group_and_multi_stage`：一群擺 RW、另一群擺 RDL＋AS（兩段）；`RW/RDL` 同時回應 RW 與 RDL；
 預設值與空規則；`CASD`／`PBOM` 兩層的列與群組篩選；在 CASD 點發布 CASD；樹／節點／階層的標記；改用 TM6 分群；權限與錯誤碼。
+
+## §84 Planning BOM Explorer：每一顆在哪一段吃 CASD（2026-12-01，分支 ui-antd）
+
+使用者 2026-12-01：「可以設 CASD 了，但我希望在 BOM explorer 下面看得出來每一顆現在在哪一段吃 CASD。」
+§83 只在 SCM Planning BOM 項目自己身上標記；從成品（TM32）進去看整條鏈時看不到，因為鏈上的節點是項目的來源料號。
+
+### 84.1 來源料號讀它所屬項目的 CASD
+- `_CasdPlace.item_of(node)`：節點自己是項目就回自己；否則經 `SrcPartMappingToSNP` 找到它所屬的項目；都不是回 None。
+- `_CasdPlace.mark(node)` → `(codes, via)`：結構檢視上要顯示的 CASD 代碼；代碼來自所屬項目時 `via`＝那個項目的節點。
+  Balance／階層頁仍然只認項目本身（`at()` 不變），所以 CASD 點的數量不變。
+- `/bop/tree`、`/bop/node` 的 Node 多 `casd_via`（項目料號或 null）；`casd` 對來源料號也會有值。`/bop/flow` 的 Block 的 `casd` 同步。
+  `/bop/node` 的 `pgroup` 對來源料號＝它所屬項目的規劃群組。
+- `split > 0` 的虛擬子段沿用 §83.4 的規則，群組取所屬項目的。
+
+### 84.2 這一顆的 CASD 擺在哪
+- `GET /api/scenario/{sid}/bop/tree` 回應多 `casd`：
+  ```
+  { by, configured: bool, group, group_label, rule: [code],     // 根節點的規劃群組與它生效的擺放清單
+    stages: [stage], points: [{id, part, stage, codes, via, level}] }   // 樹上每個有標記的節點各一筆（深度優先，下游在前），最多 60 筆
+  ```
+  `stage`＝該節點所屬項目的段別代碼（虛擬子段取自己的代碼）。
+- `_CasdPlace.chain_stages(node)`：節點底下整條 BOM（含自己）有標記的段別，依顯示順序排序；每個請求每個節點只走一次（memo）。
+- `GET /api/bop/endparts`：每筆多 `casd: [stage]`（空＝鏈上沒有任何一段擺 CASD）與 `pgroup`。
+  新參數 `casd=with|without`（只留有／沒有的）、`stats=true`（回應多
+  `casd_counts: {with, without, combos: [{stages, parts}]}`，範圍是符合 `q` 的全部候選，不受 `casd` 與 `limit` 影響）。
+  沒帶這兩個參數時只對回傳的那幾筆計算。
+
+### 84.3 畫面（Planning BOM Explorer）
+- 樹的上方一條摘要：「這一顆的 CASD 擺在 [段] 料號 …」（上游在前，點了會選到那個節點），右側是規劃群組與規則；鏈上沒有就明講，沒存設定也明講。
+- 樹節點與流程方塊：來源料號也有紅色 CASD 標記，提示文字註明是透過哪個 SCM Planning BOM 項目。節點卡多一行規劃群組與是否擺 CASD。
+- 根節點下拉：每個候選後面帶「CASD: RW/RDL + CoW」或「CASD: none」。
+- 流程圖下方新卡「每一顆在哪一段吃 CASD」（`CasdByPart.tsx`）：依目前的根節點種類列出每一顆（料號、廠區、規劃群組、CASD 擺在哪幾段），
+  上方是全部候選依段別組合的統計與「全部／有 CASD／沒有」篩選（伺服器端），可搜尋；一次最多載 2,000 列；點料號就在上面打開它。
+
+### 84.4 驗收
+`tests/test_casd_place.py::test_structure_views_show_where_each_part_keeps_casd`：項目自己當根、同群但鏈上沒有、把子件設成來源料號後出現 `via` 標記
+（樹、節點、流程圖）、候選清單的 `casd`／`pgroup`、`stats` 與兩種篩選。

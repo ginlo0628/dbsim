@@ -2547,7 +2547,7 @@ class _CasdPlace:
         self.tiers = tiers or _bop_tiers(sc)
         self.cfg = casd_place.get(ST.preset)
         self._segs = None
-        self._codes, self._group, self._at = {}, {}, {}
+        self._codes, self._group, self._at, self._chain = {}, {}, {}, {}
         # one node per part name, the plant row before a transfer row (the balance sheet's pick)
         by_name = {}
         for node, pidx in ix.part.items():
@@ -2676,6 +2676,55 @@ class _CasdPlace:
         self._at[node] = out
         return out
 
+    def item_of(self, node):
+        """The SCM Planning BOM item a node stands for: itself when it is one,
+        else the item its part is a source part of (the section 69.8 mapping),
+        else None. A TM32 part under an end part reads its CASD through this."""
+        if node in self.item_set:
+            return node
+        snp = self.tiers.src_to_snp.get(node.partition("@")[0])
+        it = self.by_name.get(snp) if snp else None
+        return it if it in self.item_set else None
+
+    def mark(self, node):
+        """(codes, via): the CASD codes a node shows in the structure views and,
+        when they come from the item it is a source part of, that item's node."""
+        it = self.item_of(node)
+        codes = self.at(it) if it is not None else []
+        return list(codes), (it if codes and it != node else None)
+
+    def stage(self, node):
+        """The stage a mark on ``node`` is named by: the stage code of its item."""
+        it = self.item_of(node)
+        return self.codes(it if it is not None else node)[0]
+
+    def group_label(self, node):
+        it = self.item_of(node)
+        return self.label(self.group(it)) if it is not None else ""
+
+    def chain_stages(self, node):
+        """Section 84: the stages that carry CASD on the BOM under ``node``
+        (itself included), in display order. One walk per node per request."""
+        order = {c.lower(): i for i, c in enumerate(_CASD_STAGE_ORDER)}
+        memo, sc, ix = self._chain, self.sc, self.ix
+
+        def go(n, path):
+            hit = memo.get(n)
+            if hit is not None:
+                return hit
+            if n in path or n not in ix.part:
+                return frozenset()
+            out = set()
+            if self.mark(n)[0]:
+                out.add(self.stage(n))
+            for b in ix.boms.get(n, ()):
+                out |= go(f'{sc.get("BillOfMaterial", b, "ComponentName")}@'
+                          f'{sc.get("BillOfMaterial", b, "ComponentSiteValue")}', path + (n,))
+            memo[n] = frozenset(out)
+            return memo[n]
+
+        return sorted(go(node, ()) - {""}, key=lambda c: (order.get(c.lower(), 999), c.lower()))
+
     def summary(self):
         """Groups (items, CASD points, the codes in force) and the stage choices of the data."""
         groups, choices = {}, {}
@@ -2750,6 +2799,41 @@ def api_casd_placement_put(body: CasdPlacementIn, request: Request, sid: str = "
     return _casd_placement_out(ST.sc(sid), u)
 
 
+def _bop_casd_fields(place, node):
+    if place is None:
+        return {"casd": [], "casd_via": None}
+    codes, via = place.mark(node)
+    return {"casd": codes, "casd_via": via.partition("@")[0] if via else None}
+
+
+def _bop_casd_summary(place, tree, cap=60):
+    """Section 84: where the part at the root of ``tree`` keeps its CASD --
+    its planning group, the stages in force for that group and every marked
+    node of the tree (once each, upstream last)."""
+    root = tree["id"]
+    it = place.item_of(root)
+    group = place.group(it) if it is not None else ""
+    points, seen = [], set()
+
+    def walk(n):
+        if n.get("casd") and n["id"] not in seen and len(points) < cap:
+            seen.add(n["id"])
+            stage = str(n.get("segment") or "").split("_")[-1] if n.get("virtual") else place.stage(n["id"])
+            points.append({"id": n["id"], "part": n["part"], "stage": stage or (n["casd"][0] if n["casd"] else ""),
+                           "codes": n["casd"], "via": n.get("casd_via"), "level": n.get("level", 0)})
+        for c in n.get("children", ()):
+            walk(c)
+
+    walk(tree)
+    stages = []
+    for pt in points:
+        if pt["stage"] and pt["stage"] not in stages:
+            stages.append(pt["stage"])
+    return {"by": place.by, "configured": bool(place.cfg["default"] or any(place.cfg["rules"].values())),
+            "group": group, "group_label": place.label(group), "rule": list(place.points(group)),
+            "stages": stages, "points": points}
+
+
 def _bop_node_out(sc, ix, res, node, level, today_bucket, qty_per=1.0, cum=1.0, tiers=None, link=None,
                   place=None):
     card = _node_card(sc, ix, res, node, level, today_bucket)
@@ -2766,12 +2850,13 @@ def _bop_node_out(sc, ix, res, node, level, today_bucket, qty_per=1.0, cum=1.0, 
         "level": level, "children_count": 0, "children": [], "virtual": False,
         "late_days": card["late_days"], "onhand": card["onhand"],
         "lead_time": card["lead_time"], "yield": card["yield"],
-        # section 83: the codes this node carries CASD for ([] = not a CASD point)
-        "casd": list(place.at(node)) if place is not None else [],
+        # section 83: the codes this node carries CASD for ([] = not a CASD point);
+        # section 84: a source part shows the CASD of its SCM Planning BOM item (casd_via = that item)
+        **_bop_casd_fields(place, node),
     }
 
 
-def _bop_tree(sc, ip, root, levels=12, split=0, cap=_BOM_CAP):
+def _bop_tree(sc, ip, root, levels=12, split=0, cap=_BOM_CAP, place=None):
     """§69.5: the BOM under ``root`` as a nested tree with the section-69 node
     attributes. ``split > 0`` stacks each `{stage}_{L1}` node into the chain
     its rule gives at that level (virtual nodes; the data is untouched)."""
@@ -2783,7 +2868,7 @@ def _bop_tree(sc, ip, root, levels=12, split=0, cap=_BOM_CAP):
     policy = _bop_policy(sc) if split else {}
     state = {"n": 0, "truncated": False}
     tiers = _bop_tiers(sc)
-    place = _CasdPlace(sc, ix, tiers)
+    place = place or _CasdPlace(sc, ix, tiers)
     by_name = {}
     if tiers.snp_to_src:
         for i in sc.rows("Part"):
@@ -2842,7 +2927,8 @@ def _bop_tree(sc, ip, root, levels=12, split=0, cap=_BOM_CAP):
 
         # section 83: a sub-segment carries the CASD mark when the group placed CASD
         # on its own code; a placement on the L1 code stays on the last sub-segment
-        pts = place.points(place.group(n["id"])) if n["id"] in place.item_set else []
+        item = place.item_of(n["id"])
+        pts = place.points(place.group(item)) if item is not None else []
         marks = [[c for c in pts if s["codes"] and c.lower() == str(s["codes"][-1]).lower()] for s in subs]
         if n["casd"] and not any(marks):
             marks[-1] = list(n["casd"])
@@ -2985,9 +3071,14 @@ _BOP_KINDS = ("end", "snp", "jdp", "casdp", "pbom")
 
 
 @app.get("/api/bop/endparts")
-def api_bop_endparts(sid: str = "s0", q: str = "", limit: int = 200, kind: str = "end"):
+def api_bop_endparts(sid: str = "s0", q: str = "", limit: int = 200, kind: str = "end",
+                     casd: str = "", stats: bool = False):
     """Sections 69.5 / 69.8: candidate roots. ``kind``: end (TM32 end parts),
-    snp, jdp, casdp (one entry per name, the first site)."""
+    snp, jdp, casdp (one entry per name, the first site), pbom (section 83).
+    Section 84: every entry carries ``casd`` (the stages of its chain that keep
+    CASD) and ``pgroup``. ``casd=with|without`` keeps only the parts that do /
+    do not keep CASD anywhere; ``stats=true`` adds ``casd_counts`` over every
+    candidate that matches ``q`` (before ``casd`` and ``limit``)."""
     need_loaded()
     from engine.mrp import get_index
 
@@ -3008,7 +3099,8 @@ def api_bop_endparts(sid: str = "s0", q: str = "", limit: int = 200, kind: str =
     want = {"end": None, "snp": merge_tm32.TIER_SNP, "jdp": merge_tm32.TIER_JDP,
             "casdp": merge_tm32.TIER_CASDP, "pbom": None}[kind]
     # section 83: pbom = the SCM Planning BOM items (the SNP tier, or the TM32 parts of a data set without one)
-    items = {n.partition("@")[0] for n in _CasdPlace(sc, ix, tiers).items} if kind == "pbom" else set()
+    place = _CasdPlace(sc, ix, tiers)
+    items = {n.partition("@")[0] for n in place.items} if kind == "pbom" else set()
     out, seen = [], set()
     for i in sc.rows("Part"):
         part = sc.get("Part", i, "Name") or ""
@@ -3032,7 +3124,34 @@ def api_bop_endparts(sid: str = "s0", q: str = "", limit: int = 200, kind: str =
                     "customer": cust.get(part), "rows": len(ix.boms.get(node, ())),
                     "snp": m.get("snp"), "jdp": m.get("jdp"), "casdp": m.get("casdp")})
     out.sort(key=lambda r: r["part"])
-    return {"endparts": out[:limit], "total": len(out), "kind": kind}
+
+    def stages_of(r):                                 # section 84: where the part keeps its CASD
+        return place.chain_stages(r["node"]) if r["node"] in ix.part else []
+
+    casd = (casd or "").strip().lower()
+    counts = None
+    if stats or casd in ("with", "without"):
+        combos = {}
+        for r in out:
+            r["casd"] = stages_of(r)
+            combos[tuple(r["casd"])] = combos.get(tuple(r["casd"]), 0) + 1
+        n_with = sum(n for k, n in combos.items() if k)
+        counts = {"with": n_with, "without": len(out) - n_with,
+                  "combos": [{"stages": list(k), "parts": n}
+                             for k, n in sorted(combos.items(), key=lambda kv: (-kv[1], kv[0]))]}
+        if casd == "with":
+            out = [r for r in out if r["casd"]]
+        elif casd == "without":
+            out = [r for r in out if not r["casd"]]
+    out, total = out[:limit], len(out)
+    for r in out:
+        if "casd" not in r:
+            r["casd"] = stages_of(r)
+        r["pgroup"] = place.group_label(r["node"])
+    resp = {"endparts": out, "total": total, "kind": kind}
+    if stats and counts is not None:
+        resp["casd_counts"] = counts
+    return resp
 
 
 @app.get("/api/scenario/{sid}/bop/tree")
@@ -3046,9 +3165,11 @@ def api_bop_tree(sid: str, part: str = "", site: str = "", levels: int = 12, spl
     sc, ip = ST.sc(sid), ST.planner(sid)
     ix = get_index(sc)
     root = _resolve_root(sc, ix, part, site)
-    tree, total, truncated = _bop_tree(sc, ip, root, levels, split)
+    place = _CasdPlace(sc, ix)
+    tree, total, truncated = _bop_tree(sc, ip, root, levels, split, place=place)
     return {"root": tree, "total": total, "truncated": truncated, "split": split,
-            "levels": levels, "ms": round((perf_counter() - t0) * 1000, 2)}
+            "levels": levels, "casd": _bop_casd_summary(place, tree),
+            "ms": round((perf_counter() - t0) * 1000, 2)}
 
 
 @app.get("/api/scenario/{sid}/bop/node")
@@ -3068,7 +3189,7 @@ def api_bop_node(sid: str, node: str = ""):
     tiers = _bop_tiers(sc)
     place = _CasdPlace(sc, ix, tiers)
     n = _bop_node_out(sc, ix, res, node, 0, today_bucket, tiers=tiers, place=place)
-    n["pgroup"] = place.label(place.group(node)) if node in place.item_set else None
+    n["pgroup"] = place.group_label(node) if place.item_of(node) is not None else None
     n.pop("children", None)
     card = _node_card(sc, ix, res, node, 0, today_bucket)
     part_row = sc.row_dict("Part", pidx)

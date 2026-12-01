@@ -270,6 +270,17 @@ export default function BopNodePanel({ data, loading, error, nodeId, onSelect, o
             {t("bop.panel.setRoot")}
           </Button>
         </div>
+        {n.pgroup !== undefined && n.pgroup !== null ? (
+          <div className="ds-bop-panel__casd">
+            {t("bop.casd.panelGroup", { group: n.pgroup || t("bop.casd.noGroup") })}
+            {" · "}
+            {n.casd?.length
+              ? n.casd_via
+                ? t("bop.casd.panelHereVia", { codes: n.casd.join(", "), item: n.casd_via })
+                : t("bop.casd.panelHere", { codes: n.casd.join(", ") })
+              : t("bop.casd.panelNot")}
+          </div>
+        ) : null}
 
         <section>
           <h3>{t("bop.panel.attrs")}</h3>

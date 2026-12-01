@@ -70,7 +70,7 @@ export function LinkTag() {
 }
 
 /** The chips one node is drawn with — also reused by the panel header. */
-export function BopNodeTags({ node }: { node: Pick<BopNode, "type" | "service_stage" | "segment"> & Partial<Pick<BopNode, "tier" | "casd">> }) {
+export function BopNodeTags({ node }: { node: Pick<BopNode, "type" | "service_stage" | "segment"> & Partial<Pick<BopNode, "tier" | "casd" | "casd_via">> }) {
   const { t } = useTranslation("pages");
   const stage = stageColor(node.service_stage);
   const tier = tierColor(node.tier ?? null);
@@ -81,7 +81,7 @@ export function BopNodeTags({ node }: { node: Pick<BopNode, "type" | "service_st
       {node.type === "Buy" ? <Tag color="orange">{t("bop.node.buy")}</Tag> : null}
       {node.type === "Inactive" ? <Tag className="ds-bop-tag--inactive">{t("bop.node.inactive")}</Tag> : null}
       {node.segment ? <Tag className="ds-bop-tag--segment">{node.segment}</Tag> : null}
-      <CasdTag codes={node.casd} />
+      <CasdTag codes={node.casd} via={node.casd_via} />
     </>
   );
 }

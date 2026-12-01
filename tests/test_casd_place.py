@@ -23,7 +23,10 @@ from data import casd_place  # noqa: E402
 @pytest.fixture
 def place_tmp(env):
     mp = pytest.MonkeyPatch()
-    mp.setattr(casd_place, "PLACEMENT_FILE", env / "casd_placement.json")
+    path = env / "casd_placement.json"
+    if path.exists():
+        path.unlink()                      # every test starts with no placement saved
+    mp.setattr(casd_place, "PLACEMENT_FILE", path)
     casd_place.reset()
     yield
     mp.undo()
@@ -127,3 +130,69 @@ def test_casd_placement_per_group_and_multi_stage(loaded, admin, planner, anon, 
     b = admin.get("/api/scenario/s0/balance?level=PBOM&months=6&idle=false").json()
     assert isinstance(b["idle_hidden"], int) and len(b["rows"]) + b["idle_hidden"] == 19
     assert admin.get("/api/scenario/s0/balance?level=NOPE").status_code == 400
+
+
+def test_structure_views_show_where_each_part_keeps_casd(loaded, admin, place_tmp, monkeypatch):
+    """Section 84: a source part reads the CASD of its SCM Planning BOM item,
+    the tree says where the root keeps CASD and every listed part carries its stages."""
+    import app as appmod
+
+    rows = admin.get("/api/scenario/s0/balance?level=PBOM&months=6").json()["rows"]
+    g1 = [r["node"] for r in rows if r["pgroup"] == "CASDP-0001"]
+    rw1, cow1 = g1[0], g1[1]
+    _stage(admin, rw1, "RW/RDL")
+    _stage(admin, cow1, "CoW")
+    assert admin.put("/api/casd/placement", json={"rules": {"CASDP-0001": ["RW"]}}).status_code == 200
+
+    def tree_of(node):
+        return admin.get("/api/scenario/s0/bop/tree", params={"part": node.partition("@")[0], "site": node.partition("@")[2]}).json()
+
+    # the root that is a CASD point names itself
+    t = tree_of(rw1)
+    assert (t["root"]["casd"], t["root"]["casd_via"]) == (["RW"], None)
+    c = t["casd"]
+    assert (c["configured"], c["by"], c["group"], c["group_label"], c["rule"]) == (True, "family", "CASDP-0001", "0001", ["RW"])
+    assert c["stages"] == ["RW/RDL"] and c["points"][0] == {
+        "id": rw1, "part": rw1.partition("@")[0], "stage": "RW/RDL", "codes": ["RW"], "via": None, "level": 0}
+
+    # a part of the same group with no CASD stage on its chain says so (the rule is still reported)
+    t = tree_of(cow1)
+    assert t["casd"]["stages"] == [] and t["casd"]["points"] == [] and t["casd"]["rule"] == ["RW"]
+    child = t["root"]["children"][0]
+    assert child["casd"] == [] and child["id"] not in {r["node"] for r in rows}
+
+    # make that child a source part of the RW item: it now shows the item's CASD
+    orig = appmod._bop_tiers
+
+    def tiers(sc):
+        out = orig(sc)
+        out.src_to_snp[child["part"]] = rw1.partition("@")[0]
+        return out
+
+    monkeypatch.setattr(appmod, "_bop_tiers", tiers)
+    t = tree_of(cow1)
+    kid = t["root"]["children"][0]
+    assert (kid["casd"], kid["casd_via"]) == (["RW"], rw1.partition("@")[0])
+    assert t["root"]["casd"] == [] and t["casd"]["stages"] == ["RW/RDL"]
+    assert [(p["id"], p["stage"], p["via"], p["level"]) for p in t["casd"]["points"]] == [
+        (child["id"], "RW/RDL", rw1.partition("@")[0], 1)]
+    node = admin.get("/api/scenario/s0/bop/node", params={"node": child["id"]}).json()["node"]
+    assert (node["casd"], node["casd_via"], node["pgroup"]) == (["RW"], rw1.partition("@")[0], "0001")
+    flow = admin.get("/api/scenario/s0/bop/flow", params={"part": cow1.partition("@")[0], "site": cow1.partition("@")[2]}).json()
+    marked = [b["id"] for ln in flow["lanes"] for b in ln["blocks"] if b["casd"]]
+    assert marked == [child["id"]]
+
+    # the candidate list says where each part keeps its CASD
+    parts = {e["node"]: e for e in admin.get("/api/bop/endparts?kind=pbom&limit=2000").json()["endparts"]}
+    assert parts[rw1]["casd"] == ["RW/RDL"] and parts[cow1]["casd"] == ["RW/RDL"]
+    assert parts[rw1]["pgroup"] == "0001"
+    assert sum(1 for e in parts.values() if e["casd"]) >= 2 and any(e["casd"] == [] for e in parts.values())
+    # counts over every candidate, and the two filters
+    st = admin.get("/api/bop/endparts?kind=pbom&limit=3&stats=true").json()
+    cc = st["casd_counts"]
+    assert cc["with"] + cc["without"] == 19 == st["total"] and len(st["endparts"]) == 3
+    assert sum(c["parts"] for c in cc["combos"]) == 19 and {"stages": ["RW/RDL"], "parts": cc["with"]} in cc["combos"]
+    w = admin.get("/api/bop/endparts?kind=pbom&limit=2000&casd=with").json()
+    assert w["total"] == cc["with"] and all(e["casd"] for e in w["endparts"]) and "casd_counts" not in w
+    wo = admin.get("/api/bop/endparts?kind=pbom&limit=2000&casd=without").json()
+    assert wo["total"] == cc["without"] and not any(e["casd"] for e in wo["endparts"])

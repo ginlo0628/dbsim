@@ -312,6 +312,7 @@ const workbooks = {
     close: "Close",
     readonly: "Only an administrator, a planner or BUOD can change the placement.",
     noStages: "The SCM Planning BOM items of this data set carry no stage code, so there is no stage to place CASD on.",
+    tagTipVia: "The planning group keeps CASD here ({{codes}}), through the SCM Planning BOM item {{item}}",
     tagTip: "The planning group keeps CASD here ({{codes}})",
   },
   balance: {
