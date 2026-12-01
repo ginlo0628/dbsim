@@ -17,6 +17,9 @@ const common = {
     changePassword: "變更密碼",
     admin: "管理後台",
     language: "語言",
+    uiStyle: "介面風格",
+    uiAntd: "Ant Design",
+    uiLedger: "Ledger（原本的風格）",
     logout: "登出",
   },
   password: {

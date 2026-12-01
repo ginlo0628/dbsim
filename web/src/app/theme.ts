@@ -9,11 +9,12 @@
  */
 import type { ThemeConfig } from "antd";
 import { themeQuartz } from "ag-grid-community";
+import { IS_ANTD } from "./ui";
 
 export const FONT =
   '"Segoe UI","Noto Sans TC","Microsoft JhengHei",system-ui,-apple-system,Roboto,sans-serif';
 
-export const slds = {
+const ledger = {
   canvas: "#F2F4F7",
   card: "#FFFFFF",
   tableHead: "#FAFAFA",
@@ -37,7 +38,36 @@ export const slds = {
   errorSoft: "#FFEDEA",
   info: "#0176D3",
   pendingSoft: "#FFF7D6",
-} as const;
+};
+
+/** The stock Ant Design palette (v5 seed colours and neutrals) under the same names. */
+const ant: typeof ledger = {
+  canvas: "#F5F5F5",
+  card: "#FFFFFF",
+  tableHead: "#FAFAFA",
+  active: "#E6F4FF",
+  line: "#F0F0F0",
+  rule: "#F0F0F0",
+  lineStrong: "#D9D9D9",
+  text: "#1F1F1F",
+  text2: "#595959",
+  muted: "#737373",
+  primary: "#1677FF",
+  brand: "#1677FF",
+  brandHover: "#0958D9",
+  brandSoft: "#E6F4FF",
+  link: "#1677FF",
+  success: "#389E0D",
+  successSoft: "#F6FFED",
+  warning: "#D48806",
+  warningSoft: "#FFFBE6",
+  error: "#CF1322",
+  errorSoft: "#FFF1F0",
+  info: "#1677FF",
+  pendingSoft: "#FFFBE6",
+};
+
+export const slds: Readonly<typeof ledger> = IS_ANTD ? ant : ledger;
 
 /** Object kinds a page header can name (the glyph tiles are gone; the kind
  *  still types the header and keeps the old call sites compiling). */
@@ -55,13 +85,13 @@ export const OBJECT_COLOR = {
 /** chart series: the data hue first, then ink and greys (docs/UI-STYLE.md: colour belongs to data and
  * status, never to decoration); status colours stay out of the categorical run so a "third series" never
  * reads as "bad" */
-export const CATEGORICAL = [
-  "#0176D3", "#1D1F20", "#8A8F98", "#6F9FD8", "#4A4E55", "#B8BCC4", "#0B5CAB", "#CFD3D9",
-] as const;
+export const CATEGORICAL: readonly string[] = IS_ANTD
+  ? ["#1677FF", "#5AD8A6", "#5D7092", "#F6BD16", "#6F5EF9", "#6DC8EC", "#945FB9", "#FF9845"]
+  : ["#0176D3", "#1D1F20", "#8A8F98", "#6F9FD8", "#4A4E55", "#B8BCC4", "#0B5CAB", "#CFD3D9"];
 
 export const LAMP = { ok: slds.success, warn: "#D97706", late: slds.error } as const;
 
-export const antdConfig: ThemeConfig = {
+const ledgerConfig: ThemeConfig = {
   token: {
     colorPrimary: slds.primary,
     colorInfo: slds.info,
@@ -124,12 +154,25 @@ export const antdConfig: ThemeConfig = {
   },
 };
 
+/** Stock Ant Design: the default algorithm and seed colours, only the font and the
+ *  layout surfaces are named so the side menu and the header are white sheets. */
+const antConfig: ThemeConfig = {
+  token: { colorPrimary: ant.primary, colorInfo: ant.primary, colorLink: ant.primary, fontFamily: FONT, fontSize: 14, borderRadius: 6, colorBgLayout: ant.canvas },
+  components: {
+    Layout: { headerBg: "#FFFFFF", siderBg: "#FFFFFF", lightSiderBg: "#FFFFFF", lightTriggerBg: "#FFFFFF", lightTriggerColor: ant.text2, headerHeight: 56, headerPadding: "0 24px", bodyBg: ant.canvas },
+    Menu: { itemBorderRadius: 6, activeBarBorderWidth: 0, itemMarginInline: 8 },
+    Table: { headerBg: ant.tableHead, headerBorderRadius: 0 },
+    Card: { headerFontSize: 16 },
+  },
+};
+
+export const antdConfig: ThemeConfig = IS_ANTD ? antConfig : ledgerConfig;
+
 /** AG-Grid Quartz aligned to the same tokens: white, a grey regular header, light rules. */
 export const agTheme = themeQuartz.withParams({
   fontFamily: FONT,
   fontSize: 13,
   headerFontSize: 12,
-  headerFontWeight: 500,
   spacing: 6,
   rowHeight: 32,
   headerHeight: 36,
@@ -141,10 +184,11 @@ export const agTheme = themeQuartz.withParams({
   browserColorScheme: "light",
   backgroundColor: slds.card,
   foregroundColor: slds.text,
-  headerBackgroundColor: slds.card,
+  headerBackgroundColor: IS_ANTD ? slds.tableHead : slds.card,
   headerTextColor: slds.text2,
   borderColor: slds.rule,
   accentColor: slds.primary,
+  headerFontWeight: IS_ANTD ? 600 : 500,
   chromeBackgroundColor: slds.tableHead,
   oddRowBackgroundColor: slds.card,
   rowHoverColor: slds.tableHead,

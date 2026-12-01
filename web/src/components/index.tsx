@@ -4,10 +4,11 @@
  * from the "common" dictionary; numbers follow the UI language.
  */
 import type { CSSProperties, ReactNode } from "react";
-import { Table, type TableProps } from "antd";
+import { Empty, Table, Tag, type TableProps } from "antd";
 import { useTranslation } from "react-i18next";
 import i18n, { localeTag } from "../i18n";
 import type { OBJECT_COLOR } from "../app/theme";
+import { IS_ANTD } from "../app/ui";
 
 // ------------------------------------------------------------ BrandMark
 
@@ -186,8 +187,15 @@ export function badgeLabel(kind: BadgeKind): string {
   return i18n.t(`status.${kind}`, { ns: "common" });
 }
 
+/** Ant Design tag colour per kind (Ant Design style only). */
+const TAG_COLOR: Record<BadgeKind, string | undefined> = {
+  active: "processing", committed: "success", base: undefined, admin: "blue", planner: undefined, pending: "warning",
+  input: undefined, control: "purple", calculated: undefined, derived: "cyan", discarded: undefined, archived: undefined,
+};
+
 export function StatusBadge({ kind, label }: { kind: BadgeKind; label?: string }) {
   const { t } = useTranslation();
+  if (IS_ANTD) return <Tag color={TAG_COLOR[kind]} style={{ marginInlineEnd: 0 }}>{label ?? t(`status.${kind}`)}</Tag>;
   return <span className={`ds-badge ds-badge--${kind}`}>{label ?? t(`status.${kind}`)}</span>;
 }
 
@@ -226,6 +234,23 @@ export function ListView<T extends object>(props: TableProps<T>) {
 // ------------------------------------------------------------ EmptyState
 
 export function EmptyState({ title, text, action, icon }: { title: string; text?: string; action?: ReactNode; icon?: string }) {
+  if (IS_ANTD) {
+    return (
+      <div className="ds-empty">
+        <Empty
+          image={Empty.PRESENTED_IMAGE_SIMPLE}
+          description={
+            <>
+              <div style={{ fontWeight: 600, color: "var(--ds-text)" }}>{title}</div>
+              {text ? <div style={{ color: "var(--ds-text2)" }}>{text}</div> : null}
+            </>
+          }
+        >
+          {action}
+        </Empty>
+      </div>
+    );
+  }
   return (
     <div className="ds-empty">
       {icon ? <div className="ds-empty__icon" aria-hidden="true">{icon}</div> : null}

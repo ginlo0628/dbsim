@@ -5,11 +5,12 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { App as AntApp, Dropdown, Form, Input, Modal, Popover, Select, type MenuProps } from "antd";
-import { BellOutlined, GlobalOutlined, LockOutlined, LogoutOutlined, QuestionCircleOutlined, SearchOutlined, SettingOutlined } from "@ant-design/icons";
+import { BellOutlined, BgColorsOutlined, GlobalOutlined, LockOutlined, LogoutOutlined, QuestionCircleOutlined, SearchOutlined, SettingOutlined } from "@ant-design/icons";
 import { useTranslation } from "react-i18next";
 import { api, errorText } from "../api";
 import { initials, useAuth } from "../app/auth";
 import { scenarioLabel, useScenario } from "../app/scenario";
+import { IS_ANTD, UI, setUi } from "../app/ui";
 import { BrandMark, StatusBadge } from "../components";
 import { currentLang, setLang } from "../i18n";
 
@@ -132,6 +133,15 @@ export function GlobalHeader() {
         { key: "lang-zh", label: <span style={{ fontWeight: lang === "zh" ? 600 : 400 }}>繁體中文</span>, onClick: () => setLang("zh") },
       ],
     },
+    {
+      key: "ui",
+      icon: <BgColorsOutlined />,
+      label: t("header.uiStyle"),
+      children: [
+        { key: "ui-antd", label: <span style={{ fontWeight: UI === "antd" ? 600 : 400 }}>{t("header.uiAntd")}</span>, onClick: () => setUi("antd") },
+        { key: "ui-ledger", label: <span style={{ fontWeight: UI === "ledger" ? 600 : 400 }}>{t("header.uiLedger")}</span>, onClick: () => setUi("ledger") },
+      ],
+    },
     ...(isAdmin ? [{ key: "admin", icon: <SettingOutlined />, label: t("header.admin"), onClick: () => nav("/admin") }] : []),
     { type: "divider" },
     { key: "out", icon: <LogoutOutlined />, label: t("header.logout"), onClick: () => void logout().then(() => nav("/login")) },
@@ -139,11 +149,13 @@ export function GlobalHeader() {
 
   return (
     <header className="ds-header">
-      <Link to="/" className="ds-brand">
-        <BrandMark />
-        {t("app.brand")}
-        <span className="ds-brand__sub">{t("app.product")}</span>
-      </Link>
+      {IS_ANTD ? null : (
+        <Link to="/" className="ds-brand">
+          <BrandMark />
+          {t("app.brand")}
+          <span className="ds-brand__sub">{t("app.product")}</span>
+        </Link>
+      )}
       <div className="ds-header__search">
         <Input
           allowClear

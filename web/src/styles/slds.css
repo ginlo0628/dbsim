@@ -69,25 +69,25 @@ a:hover { text-decoration: underline; }
 code { font-size: 12px; }
 
 /* Ant Design buttons: flat, no shadow or text shadow, 500 weight */
-.ant-btn { box-shadow: none !important; text-shadow: none !important; font-weight: 500; }
-.ant-btn-primary { background: var(--ds-primary) !important; border-color: var(--ds-primary) !important; }
-.ant-btn-primary:not(:disabled):hover { background: var(--ds-primary-hover) !important; border-color: var(--ds-primary-hover) !important; }
+:root[data-ui="ledger"] .ant-btn { box-shadow: none !important; text-shadow: none !important; font-weight: 500; }
+:root[data-ui="ledger"] .ant-btn-primary { background: var(--ds-primary) !important; border-color: var(--ds-primary) !important; }
+:root[data-ui="ledger"] .ant-btn-primary:not(:disabled):hover { background: var(--ds-primary-hover) !important; border-color: var(--ds-primary-hover) !important; }
 /* a disabled primary keeps the near-black ground otherwise, with grey text on it (unreadable) */
-.ant-btn-primary:disabled, .ant-btn-primary.ant-btn-disabled { background: var(--ds-active) !important; border-color: var(--ds-line) !important; color: var(--ds-muted) !important; }
+:root[data-ui="ledger"] .ant-btn-primary:disabled, :root[data-ui="ledger"] .ant-btn-primary.ant-btn-disabled { background: var(--ds-active) !important; border-color: var(--ds-line) !important; color: var(--ds-muted) !important; }
 /* a solid primary always carries white text; a dangerous one keeps the error hue */
-.ant-btn-primary:not(:disabled):not(.ant-btn-disabled) { color: #fff !important; }
-.ant-btn-primary.ant-btn-dangerous:not(:disabled):not(.ant-btn-disabled) { background: var(--ds-error) !important; border-color: var(--ds-error) !important; }
-.ant-btn-default:not(:disabled):hover { background: var(--ds-head); }
-.ant-btn-link, .ant-btn-link:hover { color: var(--ds-link); }
-.ant-tag { border-radius: var(--ds-radius-chip); font-weight: 500; }
+:root[data-ui="ledger"] .ant-btn-primary:not(:disabled):not(.ant-btn-disabled) { color: #fff !important; }
+:root[data-ui="ledger"] .ant-btn-primary.ant-btn-dangerous:not(:disabled):not(.ant-btn-disabled) { background: var(--ds-error) !important; border-color: var(--ds-error) !important; }
+:root[data-ui="ledger"] .ant-btn-default:not(:disabled):hover { background: var(--ds-head); }
+:root[data-ui="ledger"] .ant-btn-link, :root[data-ui="ledger"] .ant-btn-link:hover { color: var(--ds-link); }
+:root[data-ui="ledger"] .ant-tag { border-radius: var(--ds-radius-chip); font-weight: 500; }
 /* status tags: pale tint + the same hue as dark ink (4.5:1), never the hue as text */
-.ant-tag-success { color: var(--ds-success-ink) !important; background: var(--ds-success-soft) !important; border-color: transparent !important; }
-.ant-tag-warning { color: var(--ds-warning-ink) !important; background: var(--ds-warning-soft) !important; border-color: transparent !important; }
-.ant-tag-error { color: var(--ds-error-ink) !important; background: var(--ds-error-soft) !important; border-color: transparent !important; }
+:root[data-ui="ledger"] .ant-tag-success { color: var(--ds-success-ink) !important; background: var(--ds-success-soft) !important; border-color: transparent !important; }
+:root[data-ui="ledger"] .ant-tag-warning { color: var(--ds-warning-ink) !important; background: var(--ds-warning-soft) !important; border-color: transparent !important; }
+:root[data-ui="ledger"] .ant-tag-error { color: var(--ds-error-ink) !important; background: var(--ds-error-soft) !important; border-color: transparent !important; }
 /* figures keep their width in every table */
 .ant-table, .ds-kv { font-variant-numeric: tabular-nums; }
-.ant-tabs .ant-tabs-tab-btn { text-shadow: none !important; }
-.ant-tabs .ant-tabs-tab.ant-tabs-tab-active .ant-tabs-tab-btn { font-weight: 600; }
+:root[data-ui="ledger"] .ant-tabs .ant-tabs-tab-btn { text-shadow: none !important; }
+:root[data-ui="ledger"] .ant-tabs .ant-tabs-tab.ant-tabs-tab-active .ant-tabs-tab-btn { font-weight: 600; }
 
 /* ------------------------------------------------------------- shell */
 /* The shell is exactly the viewport and the main area scrolls inside it, so
@@ -263,14 +263,14 @@ code { font-size: 12px; }
 
 /* ------------------------------------------------------------ list view */
 /* tables are rules and alignment: no header band, a grey regular header, numbers right */
-.ds-listview .ant-table-thead > tr > th { font-size: 13px; font-weight: 500; color: var(--ds-text2); background: transparent; text-transform: none; }
-.ds-listview .ant-table-thead > tr > th::before { display: none; }
+:root[data-ui="ledger"] .ds-listview .ant-table-thead > tr > th { font-size: 13px; font-weight: 500; color: var(--ds-text2); background: transparent; text-transform: none; }
+:root[data-ui="ledger"] .ds-listview .ant-table-thead > tr > th::before { display: none; }
 /* Pinned columns (scroll.x + fixed) keep the card colour so scrolled cells don't show through; the header is otherwise transparent. */
-.ds-listview .ant-table-thead > tr > th.ant-table-cell-fix-left, .ds-listview .ant-table-thead > tr > th.ant-table-cell-fix-right,
-.ds-listview .ant-table-tbody > tr > td.ant-table-cell-fix-left, .ds-listview .ant-table-tbody > tr > td.ant-table-cell-fix-right { background: var(--ds-card); }
-.ds-listview .ant-table-tbody > tr > td { font-size: 14px; }
-.ds-listview .ant-table-cell a { font-weight: 500; }
-.ds-listview .ant-table-tbody > tr:last-child > td { border-bottom: 0; }
+:root[data-ui="ledger"] .ds-listview .ant-table-thead > tr > th.ant-table-cell-fix-left, :root[data-ui="ledger"] .ds-listview .ant-table-thead > tr > th.ant-table-cell-fix-right,
+:root[data-ui="ledger"] .ds-listview .ant-table-tbody > tr > td.ant-table-cell-fix-left, :root[data-ui="ledger"] .ds-listview .ant-table-tbody > tr > td.ant-table-cell-fix-right { background: var(--ds-card); }
+:root[data-ui="ledger"] .ds-listview .ant-table-tbody > tr > td { font-size: 14px; }
+:root[data-ui="ledger"] .ds-listview .ant-table-cell a { font-weight: 500; }
+:root[data-ui="ledger"] .ds-listview .ant-table-tbody > tr:last-child > td { border-bottom: 0; }
 .ds-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .ds-toolbar__spacer { flex: 1; }
 
@@ -326,8 +326,94 @@ code { font-size: 12px; }
 @media (max-width: 900px) { .ds-dash { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ds-dash__tile { grid-column: span 2 !important; } }
 
 /* real overlays may float */
-.ant-dropdown .ant-dropdown-menu, .ant-popover .ant-popover-inner, .ant-select-dropdown, .ant-modal .ant-modal-content, .ant-drawer .ant-drawer-content {
+:root[data-ui="ledger"] .ant-dropdown .ant-dropdown-menu, :root[data-ui="ledger"] .ant-popover .ant-popover-inner, :root[data-ui="ledger"] .ant-select-dropdown, :root[data-ui="ledger"] .ant-modal .ant-modal-content, :root[data-ui="ledger"] .ant-drawer .ant-drawer-content {
   box-shadow: var(--ds-shadow-float);
 }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+/* =====================================================================
+   Ant Design style (app/ui.ts, data-ui="antd"). The same --ds-* names take the
+   stock Ant Design values, so every page follows; the shell becomes a side menu
+   with a white header, cards and KPI tiles take the Ant Design card shape.
+   ===================================================================== */
+:root[data-ui="antd"] {
+  --ds-canvas: #F5F5F5;
+  --ds-card: #FFFFFF;
+  --ds-head: #FAFAFA;
+  --ds-active: #F0F0F0;
+  --ds-line: #F0F0F0;
+  --ds-rule: #F0F0F0;
+  --ds-line-strong: #D9D9D9;
+  --ds-text: #1F1F1F;
+  --ds-text2: #595959;
+  --ds-muted: #737373;
+  --ds-brand: #1677FF;
+  --ds-brand-hover: #0958D9;
+  --ds-brand-soft: #E6F4FF;
+  --ds-link: #1677FF;
+  --ds-primary: #1677FF;
+  --ds-primary-hover: #4096FF;
+  --ds-success: #389E0D;
+  --ds-success-soft: #F6FFED;
+  --ds-success-ink: #237804;
+  --ds-warning: #D48806;
+  --ds-warning-soft: #FFFBE6;
+  --ds-warning-ink: #874D00;
+  --ds-error: #CF1322;
+  --ds-error-soft: #FFF1F0;
+  --ds-error-ink: #A8071A;
+  --ds-pending: #FFFBE6;
+  --ds-radius: 8px;
+  --ds-radius-control: 6px;
+  --ds-radius-chip: 4px;
+  --ds-shadow-float: 0 6px 16px 0 rgba(0, 0, 0, .08), 0 3px 6px -4px rgba(0, 0, 0, .12), 0 9px 28px 8px rgba(0, 0, 0, .05);
+  --ds-header-h: 56px;
+}
+:root[data-ui="antd"] .ant-table, :root[data-ui="antd"] .ds-kv { font-variant-numeric: tabular-nums; }
+
+/* shell: side menu + white header; the content scrolls in .ds-main as before */
+.ads-layout { height: 100vh; overflow: hidden; }
+.ads-layout > .ant-layout { min-width: 0; min-height: 0; }
+.ads-sider { border-right: 1px solid var(--ds-line); }
+.ads-sider .ant-layout-sider-children { height: 100%; }
+.ads-sider .ant-layout-sider-children { display: flex; flex-direction: column; min-height: 0; }
+.ads-sider .ant-layout-sider-trigger { border-top: 1px solid var(--ds-line); border-right: 1px solid var(--ds-line); }
+.ads-logo { height: 56px; flex: none; display: flex; align-items: center; gap: 10px; padding: 0 20px; color: var(--ds-text); font-weight: 600; font-size: 16px; white-space: nowrap; overflow: hidden; }
+.ads-logo:hover { text-decoration: none; color: var(--ds-text); }
+.ads-logo .ds-brand__mark { color: var(--ds-brand); }
+.ads-logo > span:last-child { overflow: hidden; text-overflow: ellipsis; }
+.ads-logo__sub { color: var(--ds-text2); font-weight: 400; font-size: 13px; }
+.ads-sider.ant-layout-sider-collapsed .ads-logo { padding: 0; justify-content: center; }
+.ads-menu { flex: 1; min-height: 0; overflow-y: auto; border-inline-end: 0 !important; padding-bottom: 8px; }
+:root[data-ui="antd"] .ds-header { background: #fff; border-bottom: 1px solid var(--ds-line); position: static; flex: none; }
+:root[data-ui="antd"] .ds-header__search { justify-content: flex-start; }
+:root[data-ui="antd"] .ds-header__search .ant-input-affix-wrapper { max-width: 420px; height: 32px; }
+:root[data-ui="antd"] .ds-avatar { background: var(--ds-brand); color: #fff; }
+:root[data-ui="antd"] .ds-avatar:hover { background: var(--ds-brand-hover); }
+:root[data-ui="antd"] .ds-scenario-chip { height: 32px; }
+:root[data-ui="antd"] .ds-scenario-chip:hover { border-color: var(--ds-primary-hover); }
+
+/* page header, cards and KPI tiles in the Ant Design shape */
+:root[data-ui="antd"] .ds-page { padding: 16px 24px 40px; }
+:root[data-ui="antd"] .ds-page-header { margin-bottom: 16px; }
+:root[data-ui="antd"] .ds-page-header__object { font-size: 14px; font-weight: 400; color: var(--ds-muted); flex-basis: 100%; }
+:root[data-ui="antd"] .ds-page-header__object::after { content: none; }
+:root[data-ui="antd"] .ds-page-header__title { font-size: 20px; line-height: 28px; letter-spacing: 0; }
+:root[data-ui="antd"] .ds-page-header__crumb { gap: 2px 10px; }
+:root[data-ui="antd"] .ds-card__head { padding: 0 24px; min-height: 56px; border-bottom-color: var(--ds-line); }
+:root[data-ui="antd"] .ds-card__title { font-size: 16px; }
+:root[data-ui="antd"] .ds-card__body { padding: 24px; }
+:root[data-ui="antd"] .ds-card__body--flush { padding: 0; }
+:root[data-ui="antd"] .ds-card__foot { padding: 12px 24px; }
+:root[data-ui="antd"] .ds-kpis { background: transparent; border: 0; border-radius: 0; overflow: visible; gap: var(--ds-gap); }
+:root[data-ui="antd"] .ds-kpis > .ds-kpi { background: var(--ds-card); border: 1px solid var(--ds-line); border-radius: var(--ds-radius); }
+:root[data-ui="antd"] .ds-kpi { padding: 20px 24px; }
+:root[data-ui="antd"] .ds-kpi__label { color: var(--ds-muted); }
+:root[data-ui="antd"] .ds-kpi__value { font-size: 24px; line-height: 32px; letter-spacing: 0; color: var(--ds-text); }
+:root[data-ui="antd"] .ds-empty .ant-empty { margin: 0; }
+:root[data-ui="antd"] .ds-login__card { box-shadow: var(--ds-shadow-float); border-color: transparent; }
+:root[data-ui="antd"] .ds-wb-fs { z-index: 1001; }
+@media (max-width: 900px) {
+  :root[data-ui="antd"] .ds-page { padding: 12px 16px 32px; }
+}

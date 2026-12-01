@@ -2717,3 +2717,11 @@ CTP 試算的 ctp 區塊；API：母情境改 Part 與 PartType 後子、孫情�
 - 畫面 `/app/cdjd`（總覽：KPI、五段各有幾批、JD Current 片數×月、最近送出、批次清單）與 `/app/cdjd/:batch`（五段 path、對照決定、
   配量可直接改、計算過程、版本歷史與兩版比較）。導覽「CD to JD」對 admin／planner／am 顯示。頁面文字目前只有英文。
 - 另有通用 workbook「CD to JD Conversion」（主檔維護用）；在 workbook 裡直接把版本改成 Submitted 不會凍結，要跑 `cdjd/dbsim_freeze.py`。
+
+## §81 Interface style: Ant Design (branch ui-antd)
+
+- `web/src/app/ui.ts` holds the interface style: `antd` (default on this branch) or `ledger` (the earlier achromatic style). It is read once at load from `?ui=antd|ledger`, then `localStorage["dbsim.ui"]`; the user menu has "Interface style", which reloads the page.
+- `app/theme.ts` keeps two palettes under the same names (`slds`, `CATEGORICAL`, `antdConfig`, `agTheme`), so Ant Design, AG-Grid and charts follow the style. `styles/slds.css` sets the same `--ds-*` variables under `:root[data-ui="antd"]`; the ledger-only overrides of Ant Design classes are scoped to `:root[data-ui="ledger"]`.
+- Shell: in the Ant Design style `AppShell` is an Ant Design `Layout` with a collapsible side `Menu` (`useNavItems()` in `shell/AppNav.tsx` is the one list of entries for both styles) and a white header. `StatusBadge` renders an Ant Design `Tag`, `EmptyState` an Ant Design `Empty`.
+- `pages/cdjd` is built from Ant Design components in both styles (Card, Statistic, Steps, Table with summary, Segmented, Alert, Tag, List, Form, InputNumber). Logic (`logic.ts`) and the user tables are unchanged.
+- No backend change.

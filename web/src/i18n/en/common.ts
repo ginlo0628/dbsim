@@ -17,6 +17,9 @@ const common = {
     changePassword: "Change password",
     admin: "Admin console",
     language: "Language",
+    uiStyle: "Interface style",
+    uiAntd: "Ant Design",
+    uiLedger: "Ledger (earlier style)",
     logout: "Sign out",
   },
   password: {
