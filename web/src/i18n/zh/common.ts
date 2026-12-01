@@ -1,7 +1,7 @@
 /* Traditional Chinese strings for the shell, shared components, auth and login. */
 const common = {
-  app: { brand: "DeltaSim", product: "供應規劃", title: "DeltaSim 供應規劃" },
-  nav: { home: "首頁", scenarios: "情境", workbooks: "工作簿", bop: "BOM × BOP", dashboards: "儀表板", demand: "需求轉換", cdjd: "CD 轉 JD", balance: "供需平衡", hbalance: "階層供需", promise: "可用日與釘對", derived: "衍生表", admin: "管理後台" },
+  app: { brand: "SCM 2.0", product: "Platform", title: "SCM 2.0 Platform" },
+  nav: { home: "首頁", scenarios: "情境", workbooks: "工作簿", bop: "Planning BOM Explorer", dashboards: "儀表板", demand: "需求轉換", cdjd: "CD 轉 JD", balance: "供需平衡", hbalance: "階層供需", promise: "可用日與釘對", derived: "衍生表", admin: "管理後台" },
   header: {
     searchPlaceholder: "搜尋料號、情境、工作簿…",
     scenario: "情境",
@@ -18,6 +18,8 @@ const common = {
     admin: "管理後台",
     language: "語言",
     uiStyle: "介面風格",
+    navDark: "深色選單",
+    navLight: "淺色選單",
     uiAntd: "Ant Design",
     uiLedger: "Ledger（原本的風格）",
     logout: "登出",

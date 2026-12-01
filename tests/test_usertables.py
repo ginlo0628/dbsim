@@ -464,3 +464,101 @@ def test_api_ref_copy_of_a_dbsim_table(admin, loaded):
     assert r.json()["rows"] == [[n_parts]] and r.json()["refs"][0]["copied"]
     again = admin.post("/api/sql/run", json={"sql": "SELECT COUNT(*) AS n FROM ref_part"}).json()
     assert not again["refs"][0]["copied"]
+
+
+# ------------------------------------------------- worksheet lineage (§82)
+
+@pytest.fixture()
+def derived_tmp(env):
+    """Derived definitions of this test live in the temp dir, never in data/."""
+    import data.derived as dvt
+    mp = pytest.MonkeyPatch()
+    mp.setattr(dvt, "DERIVED_FILE", env / "derived.json")
+    mp.setattr(dvt, "DERIVED_DIR", env / "derived")
+    dvt.reset()
+    yield
+    dvt.reset()
+    mp.undo()
+
+
+def test_worksheet_lineage_walks_every_layer_up_to_stored_tables(loaded, admin, planner, derived_tmp):
+    fresh()
+    am = planner                                    # any signed-in role may read a lineage
+    a = planner.post("/api/derived", json={
+        "name": "WL A", "id": "dv_wl_a",
+        "query": {"source": "Part",
+                  "joins": [{"table": "PartSource", "on": [["Name", "PartName"], ["Site", "Site"]],
+                             "columns": ["FixedLeadTime"]}]}})
+    assert a.status_code == 200, a.text
+    b = planner.post("/api/derived", json={
+        "name": "WL B", "id": "dv_wl_b",
+        "query": {"source": "dv_wl_a", "filter": {"where": [{"col": "Type", "op": "=", "value": "Buy"}]},
+                  "group_by": ["Site"], "aggregates": [{"col": None, "agg": "count", "as": "N"}]}})
+    assert b.status_code == 200, b.text
+
+    # 1. one stored table shown as it is: direct, one layer
+    direct = admin.post("/api/worksheets", json={"kind": "table", "name": "Parts", "source": "Part"}).json()
+    ln = am.get(f"/api/worksheets/{direct['id']}/lineage").json()
+    assert (ln["mode"], ln["depth"], ln["sources"], ln["intermediates"]) == ("direct", 1, ["Part"], [])
+
+    # 2. a table sheet on a derived table of a derived table, joined to a stored table
+    comp = admin.post("/api/worksheets", json={
+        "kind": "table", "name": "Buy parts per site", "source": "dv_wl_b",
+        "joins": [{"table": "Site", "on": [["Site", "Value"]], "columns": ["Region"]}],
+        "filter": {"where": [{"col": "N", "op": ">", "value": 0}]}}).json()
+    ln = am.get(f"/api/worksheets/{comp['id']}/lineage").json()
+    assert (ln["mode"], ln["depth"]) == ("composed", 3)
+    assert ln["sources"] == ["Part", "PartSource", "Site"] and ln["intermediates"] == ["dv_wl_a", "dv_wl_b"]
+    by = {n["id"]: n for n in ln["nodes"]}
+    assert [by[x]["level"] for x in ("Part", "PartSource", "Site", "dv_wl_a", "dv_wl_b", ln["root"])] == [0, 0, 0, 1, 2, 3]
+    assert ln["nodes"][-1]["id"] == ln["root"]                       # upstream first, the sheet last
+    assert [o["op"] for o in by["dv_wl_a"]["ops"]] == ["source", "join"]
+    assert [o["op"] for o in by["dv_wl_b"]["ops"]] == ["source", "filter", "group"]
+    assert by["dv_wl_b"]["ops"][1]["where"] == [{"col": "Type", "op": "=", "value": "Buy"}]
+    assert [o["op"] for o in by[ln["root"]]["ops"]] == ["source", "join", "filter"]
+    edges = {(e["from"], e["to"], e["role"]) for e in ln["edges"]}
+    assert edges == {("Part", "dv_wl_a", "source"), ("PartSource", "dv_wl_a", "join"), ("dv_wl_a", "dv_wl_b", "source"),
+                     ("dv_wl_b", ln["root"], "source"), ("Site", ln["root"], "join")}
+
+    # 3. a SQL pivot over a user table and the ref_ copy of a derived table, writing back
+    sql = admin.post("/api/worksheets", json={
+        "kind": "sql", "name": "Forecast vs sites",
+        "sql": "WITH s AS (SELECT Site, N FROM ref_dv_wl_b) SELECT f.Part, f.Month, f.Qty, s.N "
+               "FROM fc_test f LEFT JOIN s ON s.Site = f.Site -- not ref_Part\n",
+        "crosstab": {"rows": ["Part"], "cols": ["Month"],
+                     "values": [{"col": "Qty", "agg": "sum", "edit": {"table": "fc_test", "column": "Qty"}}]}}).json()
+    ln = am.get(f"/api/worksheets/{sql['id']}/lineage").json()
+    by = {n["id"]: n for n in ln["nodes"]}
+    assert (ln["mode"], ln["depth"]) == ("composed", 3)
+    assert ln["sources"] == ["Part", "PartSource", "ut:fc_test"] and "ref_Part" not in ln["sql"].split("--")[0]
+    assert by["ut:fc_test"]["kind"] == "usertable" and by["ut:fc_test"]["key"] == ["Part", "Month"]
+    assert [o["op"] for o in by[ln["root"]]["ops"]] == ["sql", "pivot"]
+    assert by[ln["root"]]["ops"][0]["tables"] == ["ref_dv_wl_b", "fc_test"]
+    assert by[ln["root"]]["ops"][0]["ctes"] == [{"name": "s", "reads": ["ref_dv_wl_b"]}]
+    assert by[ln["root"]]["ops"][0]["final"] == ["s", "fc_test"]            # in the order the statement mentions them
+    assert ln["writes"] == [{"table": "fc_test", "column": "Qty"}]
+    roles = {(e["from"], e["to"]): e for e in ln["edges"]}
+    assert roles[("dv_wl_b", ln["root"])]["ref"] is True and roles[("ut:fc_test", ln["root"])]["ref"] is False
+    assert roles[(ln["root"], "ut:fc_test")]["role"] == "writeback"
+
+    # 4. a maintenance grid is direct; an engine view names the engine; a calculated table is its own mode
+    grid = admin.post("/api/worksheets", json={"kind": "datagrid", "name": "Maintain", "table": "fc_test"}).json()
+    ln = am.get(f"/api/worksheets/{grid['id']}/lineage").json()
+    assert (ln["mode"], ln["depth"], ln["writes"]) == ("direct", 1, [{"table": "fc_test", "column": None}])
+    piv = admin.post("/api/worksheets", json={"kind": "pivot", "name": "Plan"}).json()
+    ln = am.get(f"/api/worksheets/{piv['id']}/lineage").json()
+    assert ln["mode"] == "engine" and [n["kind"] for n in ln["nodes"]] == ["engine", "worksheet"]
+    calc = admin.post("/api/worksheets", json={"kind": "table", "name": "Planned", "source": "PlannedOrder"}).json()
+    assert am.get(f"/api/worksheets/{calc['id']}/lineage").json()["mode"] == "calculated"
+
+    # the summary has one entry per worksheet, with the same numbers
+    summ = am.get("/api/worksheet-lineage").json()["worksheets"]
+    assert summ[direct["id"]] == {"mode": "direct", "depth": 1, "sources": 1, "intermediates": 0}
+    assert summ[comp["id"]] == {"mode": "composed", "depth": 3, "sources": 3, "intermediates": 2}
+    assert summ[sql["id"]]["intermediates"] == 2
+    assert am.get("/api/worksheets/ws_nope/lineage").status_code == 404
+
+    for w in (direct, comp, sql, grid, piv, calc):
+        assert admin.delete(f"/api/worksheets/{w['id']}").status_code == 200
+    for did in ("dv_wl_b", "dv_wl_a"):
+        assert planner.delete(f"/api/derived/{did}").status_code == 200

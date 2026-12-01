@@ -2578,3 +2578,55 @@ export interface AvailableSupplyOut {
   supplies: { ref: string; kind: string; qty: number; segments: AvailSegment[] }[];
   rows: WhereConsumedRow[];
 }
+
+/** §82 one configured operation of a lineage step */
+export type SheetLineageOp =
+  | { op: "source"; table: string }
+  | { op: "join"; table: string; type: string; mode: string; on: [string, string][]; columns: string[]; aggregates: { col: string | null; agg: string; as?: string | null }[] }
+  | { op: "filter"; q: string; where: { col: string; op: string; value: unknown }[] }
+  | { op: "group"; by: string[]; aggregates: { col: string | null; agg: string | null; as?: string | null }[] }
+  | { op: "select"; columns: { col: string; as?: string | null }[] }
+  | { op: "sql"; tables: string[]; ctes?: { name: string; reads: string[] }[]; final?: string[] }
+  | { op: "pivot"; rows: string[]; cols: string[]; values: { col: string; agg: string }[] }
+  | { op: "chart"; viz: string }
+  | { op: "engine"; view: string };
+
+export interface SheetLineageNode {
+  id: string;
+  kind: "table" | "usertable" | "derived" | "worksheet" | "engine" | "unknown";
+  layer: string | null;
+  /** registry tables send a bilingual label */
+  name: unknown;
+  columns: string[];
+  ops: SheetLineageOp[];
+  /** longest read path from a stored object; 0 = stored */
+  level: number;
+  table?: string;
+  key?: string[];
+  sheet_kind?: string;
+  refresh?: string;
+  visible?: boolean;
+  publish?: string | null;
+}
+
+export type SheetLineageMode = "direct" | "calculated" | "engine" | "composed";
+
+/** GET /api/worksheets/{id}/lineage */
+export interface SheetLineageOut {
+  sheet: { id: string; name: string; kind: string };
+  root: string;
+  mode: SheetLineageMode;
+  depth: number;
+  sources: string[];
+  intermediates: string[];
+  /** upstream first, the worksheet last */
+  nodes: SheetLineageNode[];
+  edges: { from: string; to: string; role: "source" | "join" | "sql" | "engine" | "writeback"; ref?: boolean }[];
+  sql: string | null;
+  writes: { table: string; column: string | null }[];
+}
+
+/** GET /api/worksheet-lineage */
+export interface SheetLineageSummary {
+  worksheets: Record<string, { mode: SheetLineageMode; depth: number; sources: number; intermediates: number }>;
+}

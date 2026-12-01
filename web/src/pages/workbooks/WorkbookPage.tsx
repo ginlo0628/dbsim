@@ -6,9 +6,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Alert, App as AntApp, Badge, Button, Form, Input, Modal, Popconfirm, Spin, Tabs, Tooltip } from "antd";
-import { FullscreenExitOutlined, FullscreenOutlined, PlusOutlined } from "@ant-design/icons";
-import { errorText, type Workbook, type Worksheet } from "../../api";
+import { Alert, App as AntApp, Badge, Button, Form, Input, Modal, Popconfirm, Spin, Tabs, Tag, Tooltip } from "antd";
+import { FullscreenExitOutlined, FullscreenOutlined, NodeIndexOutlined, PlusOutlined } from "@ant-design/icons";
+import { api, errorText, type SheetLineageSummary, type Workbook, type Worksheet } from "../../api";
 import { useAuth } from "../../app/auth";
 import { scenarioLabel, useScenario } from "../../app/scenario";
 import { Card, EmptyState, PageHeader } from "../../components";
@@ -19,6 +19,7 @@ import DataGridSheet from "./DataGridSheet";
 import NetworkSheet from "./NetworkSheet";
 import PivotSheet from "./PivotSheet";
 import SheetEditor from "./SheetEditor";
+import SheetLineage from "./SheetLineage";
 import SqlSheet from "./SqlSheet";
 import SimulateBar, { BranchModal, pendingStoreKey, readPending, writePending, type PendingChange, type PendingMap } from "./SimulateBar";
 import TableSheet from "./TableSheet";
@@ -207,6 +208,9 @@ export default function WorkbookPage() {
   // with the other hooks — the component returns early below when the
   // workbook is missing, and hooks must not come after that.)
   const [fullscreen, setFullscreen] = useState(false);
+  // section 82: where each worksheet's data comes from (direct, or composed through layers)
+  const [lineageOpen, setLineageOpen] = useState(false);
+  const [lineage, setLineage] = useState<SheetLineageSummary["worksheets"]>({});
   useEffect(() => {
     if (!fullscreen) return;
     const h = (e: KeyboardEvent) => {
@@ -270,6 +274,18 @@ export default function WorkbookPage() {
   );
   const wanted = sp.get("sheet");
   const activeId = wanted && sheets.some((s) => s.id === wanted) ? wanted : sheets[0]?.id;
+  const activeWs = sheets.find((s) => s.id === activeId) ?? null;
+  const activeLin = activeId ? lineage[activeId] : undefined;
+  const sheetSig = sheets.map((s) => `${s.id}:${s.updated_at ?? ""}`).join("|");
+  useEffect(() => {
+    if (!sheetSig) return;
+    const ac = new AbortController();
+    api
+      .worksheetLineageSummary(ac.signal)
+      .then((d) => setLineage(d.worksheets))
+      .catch(() => undefined);
+    return () => ac.abort();
+  }, [sheetSig]);
 
   const setActive = useCallback(
     (k: string | null) => {
@@ -412,7 +428,21 @@ export default function WorkbookPage() {
             onChange={setActive}
             tabBarExtraContent={{
               right: (
-                <span style={{ display: "inline-flex", gap: 6 }}>
+                <span style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
+                  {activeLin ? (
+                    <Tag
+                      color={activeLin.mode === "composed" ? "orange" : activeLin.mode === "direct" ? "green" : "purple"}
+                      style={{ marginInlineEnd: 0, cursor: "pointer" }}
+                      onClick={() => setLineageOpen(true)}
+                    >
+                      {activeLin.mode === "composed" ? t("lineage.tagComposed", { n: activeLin.depth }) : t(`lineage.mode.${activeLin.mode}`)}
+                    </Tag>
+                  ) : null}
+                  <Tooltip title={t("lineage.buttonTip")}>
+                    <Button size="small" icon={<NodeIndexOutlined />} onClick={() => setLineageOpen(true)} disabled={!activeWs}>
+                      {t("lineage.button")}
+                    </Button>
+                  </Tooltip>
                   {canManage ? (
                     <Tooltip title={t("page.newSheet")}>
                       <Button size="small" icon={<PlusOutlined />} aria-label={t("page.newSheet")} onClick={openNewSheet} />
@@ -514,6 +544,7 @@ export default function WorkbookPage() {
         onSaved={onSheetSaved}
         onDeleted={onSheetDeleted}
       />
+      <SheetLineage open={lineageOpen} ws={activeWs} onClose={() => setLineageOpen(false)} />
       <BranchModal open={branchOpen} parentSid={sid} onClose={() => setBranchOpen(false)} />
       <ContainerSettingsModal open={settingsOpen} wb={wb} kind="workbook" onClose={() => setSettingsOpen(false)} onSaveAs={saveAs} />
     </div>

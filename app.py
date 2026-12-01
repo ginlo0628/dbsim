@@ -7300,6 +7300,271 @@ def delete_worksheet(wid: str, request: Request):
     return {"ok": True}
 
 
+# ---------------------------------------------- worksheet lineage (section 82)
+
+_ENGINE_KINDS = ("pivot", "network", "bom", "balance")
+_SQL_NOISE = re.compile(r"""'(?:[^'\\]|\\.|'')*'|"(?:[^"\\]|\\.|"")*"|--[^\n]*|\#[^\n]*|/\*.*?\*/""", re.S)
+_SQL_WORD = re.compile(r"`([^`]+)`|([A-Za-z_][A-Za-z0-9_]*)")
+
+
+def _sql_parts(sql):
+    """Section 82: ([(cte name, body)], main statement) of one SELECT, with string
+    literals and comments blanked. A statement without WITH has no parts."""
+    s = _SQL_NOISE.sub(" ", str(sql or "")).strip().rstrip(";")
+    m = re.match(r"(?is)\s*with\s+(recursive\s+)?", s)
+    if not m:
+        return [], s
+    i, parts = m.end(), []
+    while True:
+        m = re.compile(r"\s*`?([A-Za-z_][A-Za-z0-9_]*)`?\s*(\([^()]*\))?\s*as\s*\(", re.I).match(s, i)
+        if not m:
+            return [], s                                # not the shape we know: treat as one statement
+        depth, j = 1, m.end()
+        while j < len(s) and depth:
+            depth += (s[j] == "(") - (s[j] == ")")
+            j += 1
+        parts.append((m.group(1), s[m.end():j - 1]))
+        k = re.compile(r"\s*,").match(s, j)
+        if not k:
+            return parts, s[j:]
+        i = k.end()
+
+
+def _sql_reads(text, known):
+    """Names of ``known`` ({lower name: display name}) that ``text`` mentions, in order."""
+    out = []
+    for m in _SQL_WORD.finditer(text):
+        name = known.get((m.group(1) or m.group(2)).lower())
+        if name and name not in out:
+            out.append(name)
+    return out
+
+
+def _ut_meta_by_name():
+    try:
+        return {m["name"].lower(): m for m in UT.list_tables()}
+    except Exception:                                   # no app database: SQL sheets cannot exist either
+        return {}
+
+
+def _ws_lineage(ws, ut_meta=None):
+    """Section 82: every object behind one worksheet, upstream first, with the
+    configured operation of each step. Definition-level (nothing is run).
+    ``ut_meta`` is the user-table list when the caller already has it."""
+    from data.registry import TABLES
+
+    nodes, edges = {}, []
+    if ut_meta is None:
+        ut_meta = _ut_meta_by_name()
+    lin_cache = {}
+
+    def cols_of(name):
+        if dvt.is_derived(name):
+            return [c["col"] for c in lin_of(name)["columns"]]
+        return _table_columns_hint(name)
+
+    def lin_of(x):
+        if x not in lin_cache:
+            lin_cache[x] = dvt.column_lineage(dvt.get(x)["query"], cols_of)
+        return lin_cache[x]
+
+    def query_ops(src, joins, flt, group_by=(), aggregates=(), columns=()):
+        ops = [{"op": "source", "table": src}] if src else []
+        for j in joins or ():
+            ops.append({"op": "join", "table": j["table"], "type": j.get("type") or "left",
+                        "mode": j.get("mode") or "first", "on": [list(p) for p in j.get("on") or ()],
+                        "columns": list(j.get("columns") or ()),
+                        "aggregates": [dict(a) for a in j.get("aggregates") or ()]})
+        flt = flt or {}
+        if flt.get("q") or flt.get("where"):
+            ops.append({"op": "filter", "q": flt.get("q") or "",
+                        "where": [{"col": w.get("col"), "op": w.get("op"), "value": w.get("value")}
+                                  for w in flt.get("where") or ()]})
+        if group_by:
+            ops.append({"op": "group", "by": list(group_by),
+                        "aggregates": [{"col": a.get("col"), "agg": a.get("agg"), "as": a.get("as")}
+                                       for a in aggregates or ()]})
+        elif columns:
+            ops.append({"op": "select", "columns": [{"col": c["col"], "as": c.get("as")} for c in columns]})
+        return ops
+
+    def add_table(name):
+        """A node for a registry table, a derived table (with its whole
+        upstream), or a user table; returns the node id."""
+        if name in nodes:
+            return name
+        if dvt.is_derived(name):
+            d = dvt.get(name)
+            q = d["query"]
+            nodes[name] = {"id": name, "kind": "derived", "layer": "derived", "name": d.get("name") or name,
+                           "columns": [c["col"] for c in lin_of(name)["columns"]],
+                           "refresh": d.get("refresh"), "visible": bool(d.get("visible", True)),
+                           "publish": (d.get("publish") or {}).get("table"),
+                           "ops": query_ops(q["source"], q["joins"], q["filter"], q["group_by"],
+                                            q["aggregates"], q["columns"])}
+            for t in dvt.tables_of(d):
+                edges.append({"from": add_table(t), "to": name,
+                              "role": "source" if t == q["source"] else "join"})
+            return name
+        meta = TABLES.get(name)
+        if meta is not None:
+            nodes[name] = {"id": name, "kind": "table", "layer": meta.get("layer"),
+                           "name": bilabel(meta.get("en", name), meta.get("zh", name)),
+                           "columns": _table_columns_hint(name), "ops": []}
+            return name
+        um = ut_meta.get(name.lower())
+        if um is not None:
+            nid = "ut:" + um["name"]
+            if nid not in nodes:
+                nodes[nid] = {"id": nid, "kind": "usertable", "layer": "user", "name": um.get("label") or um["name"],
+                              "table": um["name"], "columns": [c["name"] for c in um.get("columns") or ()],
+                              "key": list(um.get("key") or ()), "ops": []}
+            return nid
+        nid = "?:" + name
+        nodes.setdefault(nid, {"id": nid, "kind": "unknown", "layer": None, "name": name, "columns": [], "ops": []})
+        return nid
+
+    kind = ws.get("kind")
+    root = "ws:" + ws["id"]
+    ops, sql, writes = [], None, []
+    if kind in _ENGINE_KINDS:
+        nodes["engine"] = {"id": "engine", "kind": "engine", "layer": "calculated", "name": "", "columns": [], "ops": []}
+        edges.append({"from": "engine", "to": root, "role": "engine"})
+        ops.append({"op": "engine", "view": kind})
+    elif kind == "datagrid":
+        if ws.get("table"):
+            edges.append({"from": add_table(ws["table"]), "to": root, "role": "source"})
+        ops = query_ops(ws.get("table"), (), ws.get("filter"))
+        if not ws.get("readonly") and ws.get("table"):
+            writes.append({"table": ws["table"], "column": None})
+    elif kind == "sql":
+        sql = ws.get("sql") or ""
+        read = []
+        try:
+            _stmt, idents = UT.scan_sql(sql)
+        except UT.UTError:
+            idents = []
+        seen = set()
+        for w in idents:
+            lw = w.lower()
+            if lw in seen:
+                continue
+            seen.add(lw)
+            if lw.startswith("ref_") and len(w) > 4:
+                name = w[4:]
+                real = next((t for t in list(TABLES) + [d["id"] for d in dvt.all_defs()] if t.lower() == name.lower()), name)
+                edges.append({"from": add_table(real), "to": root, "role": "sql", "ref": True})
+                read.append("ref_" + real)
+            elif lw in ut_meta:
+                edges.append({"from": add_table(w), "to": root, "role": "sql", "ref": False})
+                read.append(ut_meta[lw]["name"])
+        # the layers inside the statement: each WITH part and what it reads
+        known = {t.lower(): t for t in read}
+        parts, main = _sql_parts(sql)
+        ctes = []
+        for name, body in parts:
+            ctes.append({"name": name, "reads": _sql_reads(body, known)})
+            known[name.lower()] = name
+        ops.append({"op": "sql", "tables": read, "ctes": ctes,
+                    "final": _sql_reads(main, known) if ctes else []})
+        flt = ws.get("filter") or {}
+        if flt.get("q") or flt.get("where"):
+            ops += query_ops(None, (), flt)
+    else:                                               # table / crosstab
+        src = ws.get("source") or ""
+        if src:
+            edges.append({"from": add_table(src), "to": root, "role": "source"})
+        for j in ws.get("joins") or ():
+            edges.append({"from": add_table(j["table"]), "to": root, "role": "join"})
+        ops = query_ops(src, ws.get("joins"), ws.get("filter"))
+        if ws.get("group_by") and ws.get("viz") not in (None, "table"):
+            ops.append({"op": "group", "by": [ws["group_by"]] if isinstance(ws["group_by"], str) else list(ws["group_by"]),
+                        "aggregates": [{"col": ws.get("measure"), "agg": ws.get("agg") or "sum", "as": None}]})
+    ct = ws.get("crosstab")
+    if ct and ct.get("rows") and ct.get("values"):
+        ops.append({"op": "pivot", "rows": list(ct["rows"]), "cols": list(ct.get("cols") or ()),
+                    "values": [{"col": v["col"], "agg": v.get("agg") or "sum"} for v in ct["values"]]})
+        for v in ct["values"]:
+            e = v.get("edit")
+            if e and not any(x["table"] == e["table"] and x["column"] == e["column"] for x in writes):
+                writes.append({"table": e["table"], "column": e["column"]})
+    elif ws.get("viz") and ws.get("viz") != "table":
+        ops.append({"op": "chart", "viz": ws["viz"]})
+    for wr in writes:
+        nid = add_table(wr["table"])
+        if not any(e["from"] == root and e["to"] == nid for e in edges):
+            edges.append({"from": root, "to": nid, "role": "writeback"})
+    nodes[root] = {"id": root, "kind": "worksheet", "layer": None, "name": ws.get("name") or ws["id"],
+                   "sheet_kind": kind, "columns": [], "ops": ops}
+
+    # level = longest read path from a stored object to this one (write-back edges do not count)
+    ups = {}
+    for e in edges:
+        if e["role"] != "writeback":
+            ups.setdefault(e["to"], []).append(e["from"])
+    level = {}
+
+    def lv(n, trail=()):
+        if n in level:
+            return level[n]
+        if n in trail:
+            return 0
+        level[n] = 1 + max((lv(u, trail + (n,)) for u in ups.get(n, ())), default=-1)
+        return level[n]
+
+    for n in nodes:
+        nodes[n]["level"] = lv(n)
+
+    upstream, stack = [], list(ups.get(root, ()))      # everything the sheet reads, however far up
+    while stack:
+        n = stack.pop()
+        if n not in upstream:
+            upstream.append(n)
+            stack.extend(ups.get(n, ()))
+    direct_up = [nodes[n] for n in dict.fromkeys(ups.get(root, ()))]
+    reshaped = any(o["op"] in ("join", "group", "sql", "pivot") for o in ops)
+    if kind in _ENGINE_KINDS:
+        mode = "engine"
+    elif len(direct_up) == 1 and not reshaped and direct_up[0]["kind"] in ("table", "usertable"):
+        mode = "calculated" if direct_up[0]["layer"] == "calculated" else "direct"
+    else:
+        mode = "composed"
+    order = sorted(nodes.values(), key=lambda n: (n["level"], n["kind"] == "worksheet", n["id"]))
+    return {"sheet": {"id": ws["id"], "name": ws.get("name") or ws["id"], "kind": kind}, "root": root,
+            "mode": mode, "depth": nodes[root]["level"],
+            "sources": sorted(n for n in upstream if not ups.get(n)),
+            "intermediates": sorted(n for n in upstream if nodes[n]["kind"] == "derived"),
+            "nodes": order, "edges": edges, "sql": sql, "writes": writes}
+
+
+@app.get("/api/worksheets/{wid}/lineage")
+def worksheet_lineage(wid: str, request: Request):
+    """Section 82: where a worksheet's data comes from, the whole way up."""
+    user_of(request)
+    _ensure_workbooks()
+    ws = WB["worksheets"].get(wid)
+    if ws is None:
+        raise HTTPException(404, msg("ws.not_found", id=wid))
+    return _ws_lineage(ws)
+
+
+@app.get("/api/worksheet-lineage")
+def worksheet_lineage_summary(request: Request):
+    """Section 82: {worksheet id: {mode, depth, sources, intermediates}} for every worksheet."""
+    user_of(request)
+    _ensure_workbooks()
+    out = {}
+    ut_meta = _ut_meta_by_name()                    # read once, not once per worksheet
+    for wid, ws in list(WB["worksheets"].items()):
+        try:
+            ln = _ws_lineage(ws, ut_meta)
+        except Exception:                               # a broken definition must not hide the others
+            continue
+        out[wid] = {"mode": ln["mode"], "depth": ln["depth"], "sources": len(ln["sources"]),
+                    "intermediates": len(ln["intermediates"])}
+    return {"worksheets": out}
+
+
 @app.post("/api/workbooks/save")
 def save_workbooks():
     """Kept for the PoC page; every upsert/delete already saves."""

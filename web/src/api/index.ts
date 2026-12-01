@@ -3,6 +3,8 @@
  */
 import { ApiError, del, get, patch, post, postRaw, put, qs } from "./client";
 import type {
+  SheetLineageOut,
+  SheetLineageSummary,
   AdminChangesOut,
   AdminEngine,
   AdminPersistence,
@@ -220,6 +222,9 @@ export const api = {
   deleteWorkbook: (id: string) => del<{ ok: boolean }>(`/api/workbooks/${enc(id)}`),
   saveWorksheet: (ws: Partial<Worksheet>) => post<Worksheet>("/api/worksheets", ws),
   deleteWorksheet: (id: string) => del<{ ok: boolean }>(`/api/worksheets/${enc(id)}`),
+  /** §82: every object behind a worksheet, with the configured operation of each layer */
+  worksheetLineage: (id: string, signal?: AbortSignal) => get<SheetLineageOut>(`/api/worksheets/${enc(id)}/lineage`, signal),
+  worksheetLineageSummary: (signal?: AbortSignal) => get<SheetLineageSummary>("/api/worksheet-lineage", signal),
   runWorksheet: (sid: string, worksheet: Worksheet, signal?: AbortSignal, offset = 0) =>
     post<WsRunOut>("/api/worksheet/run", { sid, worksheet, offset }, signal),
   /** §43 pivot analysis over a worksheet's source (+ joins, filter) */

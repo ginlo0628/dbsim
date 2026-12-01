@@ -2725,3 +2725,56 @@ CTP 試算的 ctp 區塊；API：母情境改 Part 與 PartType 後子、孫情�
 - Shell: in the Ant Design style `AppShell` is an Ant Design `Layout` with a collapsible side `Menu` (`useNavItems()` in `shell/AppNav.tsx` is the one list of entries for both styles) and a white header. `StatusBadge` renders an Ant Design `Tag`, `EmptyState` an Ant Design `Empty`.
 - `pages/cdjd` is built from Ant Design components in both styles (Card, Statistic, Steps, Table with summary, Segmented, Alert, Tag, List, Form, InputNumber). Logic (`logic.ts`) and the user tables are unchanged.
 - No backend change.
+
+## §82 工作表的資料來源追溯、側欄深淺色、品牌名稱（2026-12-01，分支 ui-antd）
+
+### 82.1 目的
+工作表不一定是把一張存著的表原樣呈現：可能 join 了別的表、讀衍生表（衍生表又讀衍生表）、或是一句 SQL 讀好幾張自建表與 `ref_` 複本。
+這些都是設定出來的，operation 人員要看得到「這張工作表的數字從哪裡來，整條路」。推導只讀定義，不執行、不物化。
+
+### 82.2 API
+| 方法 | 路徑 | 權限 | 說明 |
+|---|---|---|---|
+| GET | `/api/worksheets/{id}/lineage` | 登入 | 一張工作表的完整路徑（404 `ws.not_found`） |
+| GET | `/api/worksheet-lineage` | 登入 | `{worksheets: {id: {mode, depth, sources, intermediates}}}`，每張工作表一筆摘要（後三者是數字） |
+
+```
+LineageOut { sheet: {id, name, kind}, root: "ws:<id>",
+  mode: "direct" | "calculated" | "engine" | "composed",
+  depth: int,                       // root 的 level
+  sources: [node id],               // 讀得到的最上游（沒有再往上的節點），排序
+  intermediates: [node id],         // 路上的衍生表，排序
+  nodes: [Node],                    // 依 level 由小到大，工作表最後
+  edges: [{from, to, role: "source"|"join"|"sql"|"engine"|"writeback", ref?: bool}],
+  sql: str | null,                  // SQL 工作表的原文
+  writes: [{table, column|null}] }  // 這張工作表會寫回的自建表（datagrid＝整張表；SQL pivot 的 edit 值）
+Node { id, kind: "table"|"usertable"|"derived"|"worksheet"|"engine"|"unknown", layer, name, columns, ops: [Op], level,
+       // usertable: table, key   derived: refresh, visible, publish   worksheet: sheet_kind }
+Op = {op:"source", table} | {op:"join", table, type, mode, on:[[左,右]], columns, aggregates}
+   | {op:"filter", q, where:[{col, op, value}]} | {op:"group", by, aggregates:[{col, agg, as}]}
+   | {op:"select", columns:[{col, as}]} | {op:"sql", tables, ctes:[{name, reads}], final:[名稱]}
+   | {op:"pivot", rows, cols, values:[{col, agg}]} | {op:"chart", viz} | {op:"engine", view}
+```
+- 節點 id：登錄表與衍生表用表名；自建表 `ut:<name>`；找不到的名稱 `?:<name>`（kind unknown）；引擎 `engine`；工作表 `ws:<id>`。
+- `level`＝從最上游走到這個節點最長的讀取路徑長度（寫回的邊不算）；儲存的表是 0。
+- `mode`：pivot／network／bom／balance＝`engine`；只讀一張登錄表或自建表、而且沒有 join／彙總／SQL／樞紐＝`direct`
+  （那張表是計算層時＝`calculated`）；其餘＝`composed`。SQL 工作表一律 composed（邏輯在 SQL 裡）。
+- 衍生表節點的 ops 來自它的 `query`（§67.2），並往上展開到非衍生表為止。
+- SQL 工作表：用 `usertables.scan_sql` 的識別字比對自建表名與 `ref_<表>`（`ref_` 的邊帶 `ref: true`，衍生表的 `ref_` 會繼續往上展開）。
+  `ctes` 是 `WITH` 的每一段和它讀的名稱（表或前面的段），`final` 是最後那句 SELECT 讀的名稱；字串與註解先去掉。
+  認不出 `WITH` 形狀時 `ctes` 為空。CTE 名稱與自建表同名時會被當成自建表（已知限制）。
+- 欄位層級的追溯仍只有衍生表有（§67.8）；本節是表層級＋每層的設定。
+
+### 82.3 畫面
+- `web/src/pages/workbooks/SheetLineage.tsx`：工作簿頁分頁列右側「Data lineage／資料來源」按鈕與模式標籤（Direct／Composed · layers: n…）。
+  抽屜內：摘要（模式、儲存來源數、中間表數、層數、寫回目標）、路徑圖（React Flow＋dagre，左上游右工作表）、儲存來源清單、
+  逐步說明（每一層的 ops 用白話寫出，SQL 可展開原文與內部各段）。文字在 `workbooks` 字典的 `lineage.*`。
+
+### 82.4 側欄與品牌
+- Ant Design 風格的側欄預設深色（偏灰的深藍 `#263347`，選中 `#3A4C68`），側欄底部可切換淺色；記在 `localStorage["dbsim.siderTheme"]`（`dark`｜`light`）。
+- 品牌：`app.brand`＝「SCM 2.0」、`app.product`＝「Platform」、網頁標題「SCM 2.0 Platform」（中英相同）。
+- 選單與頁面標題「BOM × BOP」改為「Planning BOM Explorer」（路徑仍是 `/bop`）。
+
+### 82.5 驗收
+`tests/test_usertables.py::test_worksheet_lineage_walks_every_layer_up_to_stored_tables`：直接呈現、衍生表套衍生表再 join（3 層）、
+SQL（自建表＋衍生表的 ref_ 複本＋WITH＋寫回）、datagrid、引擎檢視、計算表、摘要端點、404。

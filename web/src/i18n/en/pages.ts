@@ -1062,7 +1062,7 @@ const pages = {
   // ---------------------------------------------------- BOM × BOP (§69.6)
   bop: {
     object: "Structure",
-    title: "BOM × BOP structure",
+    title: "Planning BOM Explorer",
     meta: "The TM32 BOM with process segments split by BOP rule; the split is view-only and never changes the data.",
     notLoaded: "No planning data loaded",
     notLoadedText: "Once data is loaded, the BOM and BOP segment structure of each end part appears here.",

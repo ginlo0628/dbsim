@@ -239,3 +239,48 @@
 .ds-sql-edit__keys { padding: 4px 0 0 72px; font-size: 12px; }
 .ds-sql-edit__keys .ds-where-row { margin: 4px 0 0; }
 .ds-sql-edit__dim { min-width: 96px; font-family: Consolas, "Cascadia Mono", monospace; font-size: 12px; color: var(--ds-text); }
+
+/* ---- data lineage of a worksheet (§82, SheetLineage.tsx) ---- */
+.ds-slin { padding: 16px; display: grid; gap: 16px; }
+.ds-slin__summary, .ds-slin__block { background: var(--ds-card); border: 1px solid var(--ds-line); border-radius: var(--ds-radius); padding: 16px 20px; min-width: 0; }
+.ds-slin__mode { display: flex; align-items: flex-start; gap: 10px; font-size: 14px; line-height: 24px; }
+.ds-slin__stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 14px 0 0; }
+.ds-slin__stats > div { border-left: 2px solid var(--ds-line); padding-left: 12px; }
+.ds-slin__stats dt { font-size: 12px; color: var(--ds-muted); }
+.ds-slin__stats dd { margin: 0; font-size: 22px; line-height: 30px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ds-slin__block h3 { margin: 0; font-size: 15px; font-weight: 600; }
+.ds-slin__hint { margin: 2px 0 12px; font-size: 13px; color: var(--ds-text2); }
+.ds-slin__graph { border: 1px solid var(--ds-line); border-radius: var(--ds-radius); }
+.ds-slin-node {
+  width: 232px; height: 84px; box-sizing: border-box; padding: 8px 10px; background: var(--ds-card); border: 1px solid var(--ds-line-strong);
+  border-radius: 6px; font-size: 12px; cursor: pointer; overflow: hidden;
+}
+.ds-slin-node:hover, .ds-slin-node.is-active { border-color: var(--ds-brand); }
+.ds-slin-node.is-active { box-shadow: 0 0 0 2px var(--ds-brand-soft); }
+.ds-slin-node.is-root { border-width: 2px; border-color: var(--ds-brand); padding: 7px 9px; }
+.ds-slin-node--derived { background: var(--ds-pending); }
+.ds-slin-node--unknown { border-color: var(--ds-error); border-style: dashed; }
+.ds-slin-node__top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.ds-slin-node__sub { color: var(--ds-muted); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ds-slin-node__title { margin-top: 6px; font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ds-slin-node__code { font-family: Consolas, "Cascadia Mono", monospace; font-size: 11.5px; color: var(--ds-text2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ds-slin code { font-family: Consolas, "Cascadia Mono", monospace; font-size: 12px; color: var(--ds-text2); background: var(--ds-canvas); padding: 1px 6px; border-radius: 4px; }
+.ds-slin__meta { font-size: 12.5px; color: var(--ds-muted); }
+.ds-slin__stored { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--ds-rule); }
+.ds-slin__stored li { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; padding: 8px 6px; border-bottom: 1px solid var(--ds-rule); cursor: pointer; }
+.ds-slin__stored li.is-active, .ds-slin__steps > li.is-active .ds-slin__step { background: var(--ds-brand-soft); }
+.ds-slin__steps { list-style: none; margin: 12px 0 12px; padding: 0; display: grid; gap: 10px; }
+.ds-slin__steps > li { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 10px; cursor: pointer; }
+.ds-slin__no { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--ds-active); color: var(--ds-text2); font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; margin-top: 8px; }
+.ds-slin__steps > li.is-root .ds-slin__no { background: var(--ds-brand); color: #fff; }
+.ds-slin__step { border: 1px solid var(--ds-line); border-radius: var(--ds-radius); padding: 10px 14px; min-width: 0; }
+.ds-slin__steps > li.is-root .ds-slin__step { border-color: var(--ds-brand); }
+.ds-slin__stephead { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; }
+.ds-slin__ops { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; font-size: 13px; }
+.ds-slin__ops li { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 10px; overflow-wrap: anywhere; }
+.ds-slin__opname { color: var(--ds-muted); font-size: 12px; line-height: 20px; }
+.ds-slin__sql { margin-top: 10px; cursor: default; }
+.ds-slin__sql summary { cursor: pointer; color: var(--ds-link); font-size: 13px; }
+.ds-slin__sql pre { margin: 8px 0 0; padding: 10px 12px; background: var(--ds-canvas); border-radius: 4px; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 320px; overflow: auto; }
+@media (max-width: 700px) { .ds-slin__stats { grid-template-columns: 1fr; } }
+.ds-slin__ctes { margin: 6px 0 0; padding-left: 20px; display: grid; gap: 3px; color: var(--ds-text2); }

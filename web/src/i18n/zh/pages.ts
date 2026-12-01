@@ -1033,7 +1033,7 @@ const pages = {
   // ---------------------------------------------------- BOM × BOP (§69.6)
   bop: {
     object: "結構",
-    title: "BOM × BOP 結構",
+    title: "Planning BOM Explorer",
     meta: "以 TM32 BOM 為底，依 BOP 規則把製程段拆細展開；拆細只在畫面上，不改資料。",
     notLoaded: "尚未載入規劃資料",
     notLoadedText: "資料載入後，這裡會顯示成品的 BOM 與 BOP 製程段結構。",
