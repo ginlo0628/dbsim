@@ -10,7 +10,7 @@
 import { Suspense, useState, type ReactNode } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { Alert, ConfigProvider, Layout, Menu, Spin, Tooltip, type MenuProps } from "antd";
-import { MoonOutlined, SunOutlined } from "@ant-design/icons";
+import { DeploymentUnitOutlined, MoonOutlined, SunOutlined } from "@ant-design/icons";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "../app/auth";
 import { useScenario } from "../app/scenario";
@@ -76,17 +76,20 @@ function SideMenu() {
   const selected = items
     .filter((it) => (it.to === "/" ? pathname === "/" : pathname === it.to || pathname.startsWith(`${it.to}/`)))
     .sort((a, b) => b.to.length - a.to.length)[0]?.to;
-  const menu: MenuProps["items"] = [];
+  // the Demand to Support entries sit in one submenu; the other groups are split by a divider
+  const menu: NonNullable<MenuProps["items"]> = [];
+  const d2s = items.filter((it) => it.group === "d2s");
   items.forEach((it, i) => {
     if (i > 0 && items[i - 1].group !== it.group) menu.push({ type: "divider", key: `d-${it.to}` });
-    menu.push({ key: it.to, icon: it.icon, label: it.label });
+    if (it.group !== "d2s") menu.push({ key: it.to, icon: it.icon, label: it.label });
+    else if (it === d2s[0]) menu.push({ key: "d2s", icon: <DeploymentUnitOutlined />, label: t("nav.d2s"), children: d2s.map((c) => ({ key: c.to, icon: c.icon, label: c.label })) });
   });
   const flipLabel = dark ? t("header.navLight") : t("header.navDark");
   const sider = (
     <Layout.Sider
       className={`ads-sider${dark ? " ads-sider--dark" : ""}`}
       theme={dark ? "dark" : "light"}
-      width={248}
+      width={264}
       collapsedWidth={64}
       collapsible
       collapsed={collapsed}
@@ -101,7 +104,7 @@ function SideMenu() {
           </span>
         )}
       </Link>
-      <Menu className="ads-menu" mode="inline" theme={dark ? "dark" : "light"} items={menu} selectedKeys={selected ? [selected] : []} onClick={(e) => nav(e.key)} />
+      <Menu className="ads-menu" mode="inline" inlineIndent={18} theme={dark ? "dark" : "light"} items={menu} defaultOpenKeys={collapsed ? [] : ["d2s"]} selectedKeys={selected ? [selected] : []} onClick={(e) => nav(e.key)} />
       <Tooltip title={collapsed ? flipLabel : undefined} placement="right">
         <button type="button" className="ads-navtheme" onClick={flip} aria-label={flipLabel} aria-pressed={dark}>
           {dark ? <SunOutlined /> : <MoonOutlined />}

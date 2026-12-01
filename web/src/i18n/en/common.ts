@@ -1,7 +1,7 @@
 /* English strings for the shell, shared components, auth and login. */
 const common = {
   app: { brand: "SCM 2.0", product: "Platform", title: "SCM 2.0 Platform" },
-  nav: { home: "Home", scenarios: "Scenarios", workbooks: "Workbooks", bop: "Planning BOM Explorer", dashboards: "Dashboards", demand: "Demand", cdjd: "CD to JD", balance: "Balance", hbalance: "Hierarchy balance", promise: "Availability & pegging", derived: "Derived tables", admin: "Admin" },
+  nav: { home: "Home", scenarios: "Scenarios", workbooks: "Workbooks", bop: "Planning BOM Explorer", dashboards: "Dashboards", demand: "Demand", cdjd: "CD to JD", d2s: "Demand to Support", balance: "Balance Check", hbalance: "Hierarchy Balance Check", promise: "Availability & pegging", derived: "Derived tables", admin: "Admin" },
   header: {
     searchPlaceholder: "Search parts, scenarios, workbooks…",
     scenario: "Scenario",

@@ -6,8 +6,8 @@
 import type { ReactNode } from "react";
 import { NavLink } from "react-router-dom";
 import {
-  ApartmentOutlined, BarChartOutlined, BranchesOutlined, CheckCircleOutlined, ClusterOutlined, DashboardOutlined, FunctionOutlined,
-  HomeOutlined, LineChartOutlined, SettingOutlined, SwapOutlined, TableOutlined,
+  ApartmentOutlined, BarChartOutlined, BranchesOutlined, ClusterOutlined, DashboardOutlined, FunctionOutlined,
+  HomeOutlined, SettingOutlined, SwapOutlined, TableOutlined,
 } from "@ant-design/icons";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "../app/auth";
@@ -17,8 +17,8 @@ export interface NavItem {
   label: string;
   icon: ReactNode;
   end?: boolean;
-  /** side menu only: planning objects, demand, supply, build, admin */
-  group: "plan" | "demand" | "supply" | "build" | "admin";
+  /** side menu only: planning objects, the Demand to Support submenu, build, admin */
+  group: "plan" | "d2s" | "build" | "admin";
 }
 
 export function useNavItems(): NavItem[] {
@@ -35,14 +35,12 @@ export function useNavItems(): NavItem[] {
     // section 69.6: BOM × BOP structure, every role
     { to: "/bop", label: t("nav.bop"), icon: <ApartmentOutlined />, group: "plan" },
     { to: "/dashboards", label: t("nav.dashboards"), icon: <DashboardOutlined />, group: "plan" },
-    am && { to: "/demand", label: t("nav.demand"), icon: <LineChartOutlined />, group: "demand" },
+    // Demand (/demand) and Availability & pegging (/promise) are off the menu for now; their routes still work
     // CD to JD on user tables (pages/cdjd): the AM workspace after the Temporal demo, same roles as Demand
-    am && { to: "/cdjd", label: t("nav.cdjd"), icon: <SwapOutlined />, group: "demand" },
-    supply && { to: "/balance", label: t("nav.balance"), icon: <BarChartOutlined />, group: "supply" },
+    am && { to: "/cdjd", label: t("nav.cdjd"), icon: <SwapOutlined />, group: "d2s" },
+    supply && { to: "/balance", label: t("nav.balance"), icon: <BarChartOutlined />, group: "d2s" },
     // section 69.14: the same balance numbers down the CASDP → JDP → SNP tree, same roles
-    supply && { to: "/hbalance", label: t("nav.hbalance"), icon: <ClusterOutlined />, group: "supply" },
-    // section 78: availability (bottom-up after netting) and owner-filtered pegging
-    supply && { to: "/promise", label: t("nav.promise"), icon: <CheckCircleOutlined />, group: "supply" },
+    supply && { to: "/hbalance", label: t("nav.hbalance"), icon: <ClusterOutlined />, group: "d2s" },
     // section 67.6: planners build derived tables too; admins reach the same
     // page through the admin entry, so the extra link is for planners only
     role === "planner" && { to: "/derived", label: t("nav.derived"), icon: <FunctionOutlined />, group: "build" },

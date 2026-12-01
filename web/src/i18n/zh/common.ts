@@ -1,7 +1,7 @@
 /* Traditional Chinese strings for the shell, shared components, auth and login. */
 const common = {
   app: { brand: "SCM 2.0", product: "Platform", title: "SCM 2.0 Platform" },
-  nav: { home: "首頁", scenarios: "情境", workbooks: "工作簿", bop: "Planning BOM Explorer", dashboards: "儀表板", demand: "需求轉換", cdjd: "CD 轉 JD", balance: "供需平衡", hbalance: "階層供需", promise: "可用日與釘對", derived: "衍生表", admin: "管理後台" },
+  nav: { home: "首頁", scenarios: "情境", workbooks: "工作簿", bop: "Planning BOM Explorer", dashboards: "儀表板", demand: "需求轉換", cdjd: "CD 轉 JD", d2s: "Demand to Support", balance: "Balance Check", hbalance: "Hierarchy Balance Check", promise: "可用日與釘對", derived: "衍生表", admin: "管理後台" },
   header: {
     searchPlaceholder: "搜尋料號、情境、工作簿…",
     scenario: "情境",
