@@ -40,7 +40,7 @@ from data import import_plain, import_tm32, import_xlsx
 from engine import bop
 from data.datasets import (DATASETS, labels as dataset_labels, today_for as dataset_today, tm32_folders,
                            demand_rule as dataset_demand_rule)
-from data import merge_tm32, scenario_seeds
+from data import casd_place, merge_tm32, scenario_seeds
 from data.schema import SCHEMA, create_tables
 from data.synth import PRESETS, generate
 from engine import charts
@@ -2527,7 +2527,231 @@ def _bop_tiers(sc):
     return merge_tm32.Tiers(sc)
 
 
-def _bop_node_out(sc, ix, res, node, level, today_bucket, qty_per=1.0, cum=1.0, tiers=None, link=None):
+# ------------------------------------------------- CASD placement (section 83)
+
+_CASD_FAMILY_PREFIX = "CASDP-"
+# display order of the stage choices only; a code the list does not know comes after, by name
+_CASD_STAGE_ORDER = ("WF", "WF Bank", "BP", "BP Bank", "uBump", "uBP", "C4Bump", "TSV", "RW", "RDL", "RW/RDL",
+                     "RWAT", "BSM", "CoW", "Molding", "DummyC", "CP", "AS", "oS", "FT")
+_CASD_EDIT_ROLES = ("admin", "planner", "buod")
+_CASD_WALK = 8
+
+
+class _CasdPlace:
+    """Section 83, built per request: the SCM Planning BOM items of a scenario,
+    the stage code of each, the planning group it belongs to and whether that
+    group keeps CASD on it. Definition-level: nothing here changes the plan."""
+
+    def __init__(self, sc, ix, tiers=None, by=None):
+        self.sc, self.ix = sc, ix
+        self.tiers = tiers or _bop_tiers(sc)
+        self.cfg = casd_place.get(ST.preset)
+        self._segs = None
+        self._codes, self._group, self._at = {}, {}, {}
+        # one node per part name, the plant row before a transfer row (the balance sheet's pick)
+        by_name = {}
+        for node, pidx in ix.part.items():
+            name = sc.get("Part", pidx, "Name")
+            cur = by_name.get(name)
+            if cur is None or (sc.get("Part", pidx, "Type") != "Transfer"
+                               and sc.get("Part", ix.part[cur], "Type") == "Transfer"):
+                by_name[name] = node
+        self.by_name = by_name
+        t = self.tiers
+        if t.snp_names:
+            self.item_tier = merge_tm32.TIER_SNP
+            names = [n for n in by_name if n in t.snp_names]
+        else:
+            self.item_tier = merge_tm32.TIER_TM32
+            names = [n for n in by_name if t.tier(n) == merge_tm32.TIER_TM32]
+            if not names:                               # a plain data set: every part that is made
+                self.item_tier = "Make"
+                names = list(by_name)
+        self.items = sorted(by_name[n] for n in names
+                            if sc.get("Part", ix.part[by_name[n]], "Type") not in ("Buy", "Inactive"))
+        self.item_set = set(self.items)
+        self.by_options = ["product_group"]
+        if any(sc.get("Part", ix.part[n], "TM6") for n in self.items):
+            self.by_options.insert(0, "tm6")
+        if any(sc.get("Part", ix.part[n], "Technology") for n in self.items):
+            self.by_options.insert(0, "technology")
+        if ix.casdp_of_jdp:
+            self.by_options.insert(0, "family")
+        saved = self.cfg["by"] if self.cfg["by"] in self.by_options else self.by_options[0]
+        self.by = by if by in self.by_options else saved
+        if self.by != saved:                             # a preview of another grouping: the saved group rules are not its rules
+            self.cfg = {**self.cfg, "rules": {}}
+
+    def codes(self, node):
+        """(the node's stage code, the other codes it also answers to). A BOP
+        segment node answers to its L1 code and to the L2 / L3 codes its rule
+        puts inside that segment; ``RW/RDL`` also answers to RW and to RDL."""
+        hit = self._codes.get(node)
+        if hit is not None:
+            return hit
+        sc, pidx = self.sc, self.ix.part.get(node)
+        if pidx is None:
+            hit = ("", ())
+        else:
+            seg = str(sc.get("Part", pidx, "BopSegment") or "").strip()
+            primary = seg or str(sc.get("Part", pidx, "StageSegmentL1")
+                                 or sc.get("Part", pidx, "ServiceStage") or "").strip()
+            also = [p.strip() for p in primary.split("/")] if "/" in primary else []
+            rule = sc.get("Part", pidx, "BopRule")
+            if seg and rule:
+                if self._segs is None:
+                    self._segs = _bop_segments(sc)
+                l1 = {seg.lower()} | {a.lower() for a in also}
+                for r in self._segs.get(rule, ()):
+                    if str(r.get("Code1") or "").strip().lower() in l1:
+                        also += [str(r.get(k) or "").strip() for k in ("Code2", "Code3")]
+            seen, out = {primary.lower(), ""}, []
+            for c in also:
+                if c.lower() not in seen:
+                    seen.add(c.lower())
+                    out.append(c)
+            hit = (primary, tuple(out))
+        self._codes[node] = hit
+        return hit
+
+    def _own_group(self, node):
+        sc, pidx = self.sc, self.ix.part[node]
+        if self.by == "family":
+            for jdp in self.ix.jdp_of_snp.get(sc.get("Part", pidx, "Name")) or ():
+                for casdp in self.ix.casdp_of_jdp.get(jdp) or ():
+                    return casdp
+            return ""
+        if self.by == "tm6":
+            return str(sc.get("Part", pidx, "TM6") or "").strip()
+        if self.by == "technology":
+            return str(sc.get("Part", pidx, "Technology") or "").strip()
+        return self.ix.group_of(node)
+
+    def group(self, node):
+        """The planning group of a node: its own, else the nearest where-used
+        ancestor's (an upstream item belongs to the product it goes into)."""
+        if node in self._group:
+            return self._group[node]
+        g = ""
+        if node in self.ix.part:
+            seen, frontier = {node}, [node]
+            for _ in range(_CASD_WALK + 1):
+                for n in frontier:
+                    g = self._own_group(n)
+                    if g:
+                        break
+                if g or not frontier:
+                    break
+                nxt = []
+                for n in frontier:
+                    for p in self.ix.where_used.get(n, ()):
+                        if p not in seen and p in self.ix.part:
+                            seen.add(p)
+                            nxt.append(p)
+                frontier = nxt
+        self._group[node] = g
+        return g
+
+    def label(self, group):
+        if self.by == "family" and group.startswith(_CASD_FAMILY_PREFIX):
+            return group[len(_CASD_FAMILY_PREFIX):] or group
+        return group
+
+    def points(self, group):
+        """The stage codes a group keeps CASD on: its own rule, else the default."""
+        own = self.cfg["rules"].get(group)
+        return self.cfg["default"] if own is None else own
+
+    def at(self, node):
+        """The configured codes this node carries CASD for; [] = not a CASD point."""
+        if node in self._at:
+            return self._at[node]
+        out = []
+        if node in self.item_set:
+            pts = self.points(self.group(node))
+            if pts:
+                primary, also = self.codes(node)
+                mine = ({primary.lower()} | {c.lower() for c in also}) - {""}
+                out = [p for p in pts if p.lower() in mine]
+        self._at[node] = out
+        return out
+
+    def summary(self):
+        """Groups (items, CASD points, the codes in force) and the stage choices of the data."""
+        groups, choices = {}, {}
+
+        def choice(code, inside=None):
+            c = choices.setdefault(code.lower(), {"code": code, "nodes": 0, "within": []})
+            c["nodes"] += 1
+            if inside and inside not in c["within"]:
+                c["within"].append(inside)
+
+        for n in self.items:
+            g = self.group(n)
+            cur = groups.setdefault(g, {"id": g, "label": self.label(g), "items": 0, "matched": 0})
+            cur["items"] += 1
+            cur["matched"] += 1 if self.at(n) else 0
+            primary, also = self.codes(n)
+            if primary:
+                choice(primary)
+            for a in also:
+                choice(a, primary)
+        for g in self.cfg["rules"]:                      # a saved rule whose group the data no longer has
+            groups.setdefault(g, {"id": g, "label": self.label(g), "items": 0, "matched": 0})
+        for g, cur in groups.items():
+            cur["own"] = g in self.cfg["rules"]
+            cur["points"] = list(self.points(g))
+        order = {c.lower(): i for i, c in enumerate(_CASD_STAGE_ORDER)}
+        return {"groups": sorted(groups.values(), key=lambda r: (r["id"] == "", r["label"].lower())),
+                "choices": sorted(choices.values(), key=lambda c: (order.get(c["code"].lower(), 999), c["code"].lower())),
+                "points": sum(g["matched"] for g in groups.values())}
+
+
+def _casd_placement_out(sc, user, by=None):
+    from engine.mrp import get_index
+
+    place = _CasdPlace(sc, get_index(sc), by=by)
+    s = place.summary()
+    return {"dataset": ST.preset, "by": place.by, "by_options": place.by_options,
+            "item_tier": place.item_tier, "items": len(place.items),
+            "default": list(place.cfg["default"]), "groups": s["groups"], "choices": s["choices"],
+            "points": s["points"], "can_edit": (user or {}).get("role") in _CASD_EDIT_ROLES}
+
+
+class CasdPlacementIn(BaseModel):
+    by: Optional[str] = None
+    default: list = []
+    rules: dict = {}
+
+
+@app.get("/api/casd/placement")
+def api_casd_placement(request: Request, sid: str = "s0", by: str = ""):
+    """Section 83: where each planning group keeps its CASD, with the groups
+    and the stage codes the loaded data offers. ``by`` previews another
+    grouping without saving it (the group rules then start empty)."""
+    need_loaded()
+    return _casd_placement_out(ST.sc(sid), user_of(request), by or None)
+
+
+@app.put("/api/casd/placement")
+def api_casd_placement_put(body: CasdPlacementIn, request: Request, sid: str = "s0"):
+    """Section 83: replace the placement of the loaded data set. Not scenario
+    data: nothing is replanned, every scenario reads the same placement."""
+    need_loaded()
+    u = user_of(request)
+    if u.get("role") not in _CASD_EDIT_ROLES:
+        raise HTTPException(403, msg("casd.place_role"))
+    if body.by is not None and body.by not in casd_place.GROUP_BYS:
+        raise HTTPException(400, msg("casd.place_by", bys=", ".join(casd_place.GROUP_BYS)))
+    cfg = casd_place.put(ST.preset, {"by": body.by, "default": body.default, "rules": body.rules})
+    _audit(u["username"], "control",
+           "CASD placement: by %s, default [%s], %d group rule(s)"
+           % (cfg["by"] or "auto", ", ".join(cfg["default"]), len(cfg["rules"])))
+    return _casd_placement_out(ST.sc(sid), u)
+
+
+def _bop_node_out(sc, ix, res, node, level, today_bucket, qty_per=1.0, cum=1.0, tiers=None, link=None,
+                  place=None):
     card = _node_card(sc, ix, res, node, level, today_bucket)
     pidx = ix.part.get(node)
     attr = {k: (sc.get("Part", pidx, k) if pidx is not None else None) for k in _BOP_NODE_KEYS}
@@ -2542,6 +2766,8 @@ def _bop_node_out(sc, ix, res, node, level, today_bucket, qty_per=1.0, cum=1.0, 
         "level": level, "children_count": 0, "children": [], "virtual": False,
         "late_days": card["late_days"], "onhand": card["onhand"],
         "lead_time": card["lead_time"], "yield": card["yield"],
+        # section 83: the codes this node carries CASD for ([] = not a CASD point)
+        "casd": list(place.at(node)) if place is not None else [],
     }
 
 
@@ -2557,6 +2783,7 @@ def _bop_tree(sc, ip, root, levels=12, split=0, cap=_BOM_CAP):
     policy = _bop_policy(sc) if split else {}
     state = {"n": 0, "truncated": False}
     tiers = _bop_tiers(sc)
+    place = _CasdPlace(sc, ix, tiers)
     by_name = {}
     if tiers.snp_to_src:
         for i in sc.rows("Part"):
@@ -2578,7 +2805,7 @@ def _bop_tree(sc, ip, root, levels=12, split=0, cap=_BOM_CAP):
                 f'{sc.get("BillOfMaterial", b, "ComponentSiteValue")}')
 
     def make(node, level, qty_per, cum, path, link=None):
-        out = _bop_node_out(sc, ix, res, node, level, today_bucket, qty_per, cum, tiers, link)
+        out = _bop_node_out(sc, ix, res, node, level, today_bucket, qty_per, cum, tiers, link, place)
         children = list(kids(node))
         links = link_kids(node) if out["tier"] == merge_tm32.TIER_SNP else []
         out["children_count"] = len(children) + len(links)
@@ -2613,11 +2840,19 @@ def _bop_tree(sc, ip, root, levels=12, split=0, cap=_BOM_CAP):
             return n
         base, site = bop.split_name(n["part"])[0], n["site"]
 
+        # section 83: a sub-segment carries the CASD mark when the group placed CASD
+        # on its own code; a placement on the L1 code stays on the last sub-segment
+        pts = place.points(place.group(n["id"])) if n["id"] in place.item_set else []
+        marks = [[c for c in pts if s["codes"] and c.lower() == str(s["codes"][-1]).lower()] for s in subs]
+        if n["casd"] and not any(marks):
+            marks[-1] = list(n["casd"])
+
         def as_sub(s, q, children, cnt, lvl):
             name = base + s["suffix"]
             return {**n, "id": f"{name}@{site}", "part": name, "segment": "_".join(s["codes"]),
                     "virtual": name != n["part"], "qty_per": q, "cum_qty": round(cum, 6),
-                    "children": children, "children_count": cnt, "level": lvl}
+                    "children": children, "children_count": cnt, "level": lvl,
+                    "casd": marks[subs.index(s)]}
 
         # subs are upstream first: the last one faces the consumer (keeps the
         # edge quantity), the first one keeps the data node's children
@@ -2685,7 +2920,8 @@ def _bop_flow(sc, ip, root, levels=14, split=0):
         while cur is not None:
             block = {"id": cur["id"], "part": cur["part"], "stage": cur["service_stage"],
                      "segment": cur["segment"], "site": cur["site"], "uom": cur["uom"], "type": cur["type"],
-                     "tier": cur["tier"], "virtual": cur["virtual"], "col": 0, "buys": [], "link": cur["link"]}
+                     "tier": cur["tier"], "virtual": cur["virtual"], "col": 0, "buys": [], "link": cur["link"],
+                     "casd": cur.get("casd") or []}
             lane["blocks"].insert(0, block)
             chain_next, others = None, []
             for c in cur.get("children", []):
@@ -2745,7 +2981,7 @@ def api_bop_flow(sid: str, part: str = "", site: str = "", levels: int = 14, spl
     return out
 
 
-_BOP_KINDS = ("end", "snp", "jdp", "casdp")
+_BOP_KINDS = ("end", "snp", "jdp", "casdp", "pbom")
 
 
 @app.get("/api/bop/endparts")
@@ -2770,13 +3006,19 @@ def api_bop_endparts(sid: str = "s0", q: str = "", limit: int = 200, kind: str =
             if name not in cust:
                 cust[name] = sc.get("TM32Bom", i, "cust_code")
     want = {"end": None, "snp": merge_tm32.TIER_SNP, "jdp": merge_tm32.TIER_JDP,
-            "casdp": merge_tm32.TIER_CASDP}[kind]
+            "casdp": merge_tm32.TIER_CASDP, "pbom": None}[kind]
+    # section 83: pbom = the SCM Planning BOM items (the SNP tier, or the TM32 parts of a data set without one)
+    items = {n.partition("@")[0] for n in _CasdPlace(sc, ix, tiers).items} if kind == "pbom" else set()
     out, seen = [], set()
     for i in sc.rows("Part"):
         part = sc.get("Part", i, "Name") or ""
         if kind == "end":
             if sc.get("Part", i, "EndPart") != "Y":
                 continue
+        elif kind == "pbom":
+            if part in seen or part not in items:
+                continue
+            seen.add(part)
         else:
             if part in seen or tiers.tier(part) != want:
                 continue
@@ -2824,7 +3066,9 @@ def api_bop_node(sid: str, node: str = ""):
     part, _, site = node.partition("@")
     today_bucket = _bucket_start(TODAY, "week")
     tiers = _bop_tiers(sc)
-    n = _bop_node_out(sc, ix, res, node, 0, today_bucket, tiers=tiers)
+    place = _CasdPlace(sc, ix, tiers)
+    n = _bop_node_out(sc, ix, res, node, 0, today_bucket, tiers=tiers, place=place)
+    n["pgroup"] = place.label(place.group(node)) if node in place.item_set else None
     n.pop("children", None)
     card = _node_card(sc, ix, res, node, 0, today_bucket)
     part_row = sc.row_dict("Part", pidx)
@@ -3164,7 +3408,7 @@ def demand_publish(sid: str, body: PublishIn, request: Request):
 _BAL_EPS = 1e-9
 
 
-def _balance(sc, ip, level, months, q="", only_short=False, group=""):
+def _balance(sc, ip, level, months, q="", only_short=False, group="", pgroup="", idle=True, extra=None):
     """§57.1 rows: one per CASDP / JDP / SNP node, cells per month.
 
     §60.4: every row carries the product group of its node; ``group`` keeps only
@@ -3182,6 +3426,11 @@ def _balance(sc, ip, level, months, q="", only_short=False, group=""):
     the group's wip_types -> wip, else sr; intransit is reported under sr.
     The row shape is pinned (§62.5: the balance payload is unchanged); the
     node's PTF date and exception counts come with /api/scenario/{sid}/node.
+    Section 83: level PBOM = one row per SCM Planning BOM item, level CASD =
+    only the items their planning group keeps CASD on. Those rows also carry
+    ``casd_at`` / ``pgroup`` / ``pgroup_label`` and ``stage`` is the item's
+    stage code; ``pgroup`` keeps one planning group; ``idle=False`` leaves out
+    PBOM rows with nothing in the window (counted in ``extra["idle_hidden"]``).
     Returns (rows, totals, groups, profiles)."""
     from engine.mrp import get_index, receipt_counts
     from engine.passes.shape import receipt_ignored
@@ -3207,7 +3456,11 @@ def _balance(sc, ip, level, months, q="", only_short=False, group=""):
                            and sc.get("Part", ix.part[cur], "Type") == "Transfer"):
             by_name[name] = node
 
-    if level == "SNP":
+    place = None
+    if level in ("PBOM", "CASD"):
+        place = _CasdPlace(sc, ix)
+        targets = [(n, [n]) for n in place.items if level == "PBOM" or place.at(n)]
+    elif level == "SNP":
         names = sorted({s for v in snps_of_jdp.values() for s in v})
         targets = [(by_name[s], [by_name[s]]) for s in names if s in by_name]
     elif level == "JDP":
@@ -3278,6 +3531,10 @@ def _balance(sc, ip, level, months, q="", only_short=False, group=""):
     mset = set(months)
     ql = (q or "").strip().lower()
     gq = (group or "").strip()
+    pq = (pgroup or "").strip()
+    pstats = {}                                       # planning group -> {"id", "label", "nodes"}
+    if extra is not None:
+        extra["idle_hidden"] = 0
     rows = []
     gstats = {}                                       # group -> {"id", "nodes", "short_nodes"}
     totals = {m: {"demand": 0.0, "supply": 0.0, "balance": 0.0, "short_nodes": 0} for m in months}
@@ -3313,6 +3570,18 @@ def _balance(sc, ip, level, months, q="", only_short=False, group=""):
         any_short = any(c["short"] for c in cells.values())
         if only_short and not any_short:
             continue
+        casd_at = place.at(node) if place is not None else []
+        if place is not None and level == "PBOM" and not idle and not ql and not casd_at and not onhand \
+                and not any(c[k] for c in cells.values() for k in ("demand", "orders", "forecast", "supply", "planned", "casd")):
+            if extra is not None:
+                extra["idle_hidden"] += 1
+            continue
+        if place is not None:
+            pg = place.group(node)
+            ps = pstats.setdefault(pg, {"id": pg, "label": place.label(pg), "nodes": 0})
+            ps["nodes"] += 1
+            if pq and pg != pq:
+                continue
         # §60.4: the aggregated row's group is the CASDP / JDP / SNP node's own;
         # the group summary covers the query scope before the group filter so a
         # Group dropdown keeps every option while one group is selected
@@ -3328,10 +3597,14 @@ def _balance(sc, ip, level, months, q="", only_short=False, group=""):
             t["balance"] += cell["balance"]
             t["short_nodes"] += 1 if cell["short"] else 0
         stage = sc.get("Part", pidx, "StageSegmentL1")
+        if place is not None:
+            stage = place.codes(node)[0] or stage
         rows.append({"node": node, "part": sc.get("Part", pidx, "Name"),
                      "site": sc.get("Part", pidx, "Site"), "type": sc.get("Part", pidx, "Type"),
                      "tm6": tm6, "stage": stage, "fe": stage == "WF", "group": gid, "cells": cells,
                      "shortage_total": round(worst, 6), "late_days": late})
+        if place is not None:
+            rows[-1].update({"casd_at": list(casd_at), "pgroup": pg, "pgroup_label": place.label(pg)})
     for t in totals.values():
         for k in ("demand", "supply", "balance"):
             t[k] = round(t[k], 6)
@@ -3340,31 +3613,126 @@ def _balance(sc, ip, level, months, q="", only_short=False, group=""):
     profiles = {g["id"]: ctl_rows[g["id"]] for g in groups if g["id"] in ctl_rows}
     if "default" in ctl_rows:
         profiles.setdefault("default", ctl_rows["default"])
+    if extra is not None and place is not None:
+        extra["pgroups"] = sorted(pstats.values(), key=lambda g: (g["id"] == "", g["label"].lower()))
+        extra["placement"] = {"by": place.by, "item_tier": place.item_tier,
+                              "configured": bool(place.cfg["default"] or any(place.cfg["rules"].values()))}
     return rows, totals, groups, profiles
 
 
 @app.get("/api/scenario/{sid}/balance")
 def api_balance(sid: str, level: str = "CASDP", months: int = 12,
                 from_month: str = Query("", alias="from"), q: str = "", only_short: bool = False,
-                group: str = ""):
+                group: str = "", pgroup: str = "", idle: bool = True):
     need_loaded()
     t0 = perf_counter()
-    if level not in _BALANCE_LEVELS:
+    if level not in _BALANCE_API_LEVELS:
         raise HTTPException(400, msg("balance.level"))
     start = (from_month or "").strip() or TODAY[:7]
     if not _month_ok(start):
         raise HTTPException(400, msg("balance.from"))
     mlist = _months_from(start, max(1, min(int(months), 36)))
     sc, ip = ST.sc(sid), ST.planner(sid)
-    rows, totals, groups, profiles = _balance(sc, ip, level, mlist, q, only_short, group)
-    return {"level": level, "months": mlist, "from": start, "rows": rows, "totals": totals,
-            "groups": groups, "profiles": profiles,
-            "ms": round((perf_counter() - t0) * 1000, 2)}
+    extra = {}
+    rows, totals, groups, profiles = _balance(sc, ip, level, mlist, q, only_short, group, pgroup, idle, extra)
+    out = {"level": level, "months": mlist, "from": start, "rows": rows, "totals": totals,
+           "groups": groups, "profiles": profiles}
+    if "placement" in extra:                          # section 83: the PBOM / CASD levels
+        out.update({"pgroups": extra["pgroups"], "placement": extra["placement"],
+                    "idle_hidden": extra["idle_hidden"]})
+    out["ms"] = round((perf_counter() - t0) * 1000, 2)
+    return out
 
 
 # ------------------------------------------------- hierarchical balance (§69.14)
 
-_HB_KINDS = ("casdp", "jdp", "snp")
+_HB_KINDS = ("casdp", "jdp", "snp", "pbom")
+_HB_PBOM_CAP = 4000
+
+
+def _hbalance_pbom(sc, ip, months, root="", q=""):
+    """Section 83: the balance rows of the SCM Planning BOM items, nested by
+    their own BOM (an item under the item it goes into). Roots are the items
+    no other item consumes. Without ``q`` a branch with nothing in the window
+    and no CASD point is left out. An item several parents share is opened
+    under the first one only; later it comes back with ``repeat: true`` and
+    no children, so the tree stays in the order of items + BOM rows.
+    Returns (tree, truncated)."""
+    from engine.mrp import get_index
+
+    ix = get_index(sc)
+    rows, _t, _g, _p = _balance(sc, ip, "PBOM", months)
+    by_name = {r["part"]: r for r in rows}
+    kids, has_parent = {}, set()
+    for node, pidx in ix.part.items():
+        name = sc.get("Part", pidx, "Name")
+        if name not in by_name:
+            continue
+        for b in ix.boms.get(node, ()):
+            comp = sc.get("BillOfMaterial", b, "ComponentName")
+            if comp in by_name and comp != name:
+                kids.setdefault(name, set()).add(comp)
+                has_parent.add(comp)
+    ql = (q or "").strip().lower()
+
+    def busy(r):
+        return bool(r["casd_at"]) or any(
+            c[k] for c in r["cells"].values() for k in ("demand", "orders", "forecast", "supply", "onhand", "planned", "casd"))
+
+    alive = {}
+
+    def is_alive(name, path=()):
+        if name in alive:
+            return alive[name]
+        if name in path:
+            return False
+        r = by_name[name]
+        ok = (ql in f'{r["node"]} {r.get("tm6") or ""}'.lower()) if ql else busy(r)
+        for c in kids.get(name, ()):
+            ok = is_alive(c, path + (name,)) or ok
+        alive[name] = ok
+        return ok
+
+    state = {"n": 0, "truncated": False}
+    opened = set()
+
+    def build(name, path):
+        r = by_name[name]
+        state["n"] += 1
+        pidx = ix.part.get(r["node"])
+        out = {"node": r["node"], "part": r["part"], "site": r["site"], "tier": "PBOM",
+               "uom": sc.get("Part", pidx, "UnitOfMeasure") if pidx is not None else None,
+               "group": r.get("group"), "tm6": r.get("tm6"), "cells": r["cells"],
+               "shortage_total": r.get("shortage_total"), "late_days": r.get("late_days"),
+               "stage": r.get("stage"), "casd_at": r.get("casd_at") or [],
+               "pgroup": r.get("pgroup"), "pgroup_label": r.get("pgroup_label"), "children": []}
+        if name in path:
+            return out
+        if name in opened:
+            out["repeat"] = any(is_alive(c) for c in kids.get(name, ()))
+            return out
+        opened.add(name)
+        for c in sorted(kids.get(name, ())):
+            if not is_alive(c):
+                continue
+            if state["n"] >= _HB_PBOM_CAP:
+                state["truncated"] = True
+                break
+            out["children"].append(build(c, path + (name,)))
+        return out
+
+    rp = (root or "").strip().partition("@")[0]
+    if rp:
+        names = [rp] if rp in by_name else []
+    else:
+        names = sorted(n for n in by_name if n not in has_parent and is_alive(n))
+    tree = []
+    for n in names:
+        if state["n"] >= _HB_PBOM_CAP:
+            state["truncated"] = True
+            break
+        tree.append(build(n, ()))
+    return tree, state["truncated"]
 
 
 def _hbalance(sc, ip, months, root="", kind="casdp", q=""):
@@ -3457,13 +3825,18 @@ def api_hbalance(sid: str, root: str = "", kind: str = "casdp", months: int = 12
         raise HTTPException(400, msg("balance.from"))
     mlist = _months_from(start, max(1, min(int(months), 36)))
     sc, ip = ST.sc(sid), ST.planner(sid)
-    tree = _hbalance(sc, ip, mlist, root, kind, q)
+    truncated = False
+    if kind == "pbom":
+        tree, truncated = _hbalance_pbom(sc, ip, mlist, root, q)
+    else:
+        tree = _hbalance(sc, ip, mlist, root, kind, q)
 
     def count(n):
         return 1 + sum(count(c) for c in n["children"])
 
     return {"months": mlist, "from": start, "kind": kind, "root": root or None, "tree": tree,
-            "total": sum(count(n) for n in tree), "ms": round((perf_counter() - t0) * 1000, 2)}
+            "total": sum(count(n) for n in tree), "truncated": truncated,
+            "ms": round((perf_counter() - t0) * 1000, 2)}
 
 
 class CasdIn(BaseModel):
@@ -5339,6 +5712,7 @@ def _norm_wb(w, now=None):
 _WS_TABLE_FIELDS = ("source", "viz", "group_by", "measure", "agg", "chart")
 _WS_KINDS = ("table", "pivot", "crosstab", "network", "bom", "balance", "datagrid", "sql")
 _BALANCE_LEVELS = ("CASDP", "JDP", "SNP")
+_BALANCE_API_LEVELS = _BALANCE_LEVELS + ("PBOM", "CASD")     # section 83
 _BALANCE_MEASURES = ("demand", "supply", "balance", "casd", "shortage")
 _AGG_NAMES = ("sum", "count", "avg", "max", "min", "distinct")
 _JOIN_TYPES = ("left", "inner")
@@ -5398,7 +5772,7 @@ def _norm_bom(raw):
 def _norm_balance(raw):
     """§57.2 block of a `balance` worksheet."""
     b = raw if isinstance(raw, dict) else {}
-    out = {"level": b.get("level") if b.get("level") in _BALANCE_LEVELS else "CASDP",
+    out = {"level": b.get("level") if b.get("level") in _BALANCE_API_LEVELS else "CASDP",
            "months": _clamp_int(b.get("months"), 1, 36, 12),
            "measure": b.get("measure") if b.get("measure") in _BALANCE_MEASURES else "balance",
            "only_short": bool(b.get("only_short", False))}

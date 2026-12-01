@@ -10,6 +10,7 @@ import { Tag, Tooltip, Tree, type TreeDataNode } from "antd";
 import { StarFilled } from "@ant-design/icons";
 import type { BopNode } from "../../api";
 import { localeTag } from "../../i18n";
+import { CasdTag } from "../workbooks/CasdPlacement";
 
 /** Expand everything under this many nodes; above it only the first two levels. */
 export const EXPAND_ALL_UNDER = 300;
@@ -53,18 +54,9 @@ export function stageColor(stage: string): string | undefined {
 
 // ------------------------------------------------------------ node title
 
-/** antd Tag colour per planning tier (§69.8); TM32 / other / null draw no tag, Buy is covered by the type tag. */
+/** antd Tag colour of an SCM Planning BOM item (§83: the only planning tier the pages show); every other tier draws no tag. */
 export function tierColor(tier: BopNode["tier"]): string | undefined {
-  switch (tier) {
-    case "CASDP":
-      return "red";
-    case "JDP":
-      return "magenta";
-    case "SNP":
-      return "geekblue";
-    default:
-      return undefined;
-  }
+  return tier === "SNP" ? "geekblue" : undefined;
 }
 
 /** The "mapped" chip for a node or parent reached through SrcPartMappingToSNP (§69.8). */
@@ -78,17 +70,18 @@ export function LinkTag() {
 }
 
 /** The chips one node is drawn with — also reused by the panel header. */
-export function BopNodeTags({ node }: { node: Pick<BopNode, "type" | "service_stage" | "segment"> & Partial<Pick<BopNode, "tier">> }) {
+export function BopNodeTags({ node }: { node: Pick<BopNode, "type" | "service_stage" | "segment"> & Partial<Pick<BopNode, "tier" | "casd">> }) {
   const { t } = useTranslation("pages");
   const stage = stageColor(node.service_stage);
   const tier = tierColor(node.tier ?? null);
   return (
     <>
-      {tier ? <Tag color={tier}>{node.tier}</Tag> : null}
+      {tier ? <Tag color={tier}>{t("bop.tier.pbom")}</Tag> : null}
       {stage ? <Tag color={stage}>{node.service_stage}</Tag> : null}
       {node.type === "Buy" ? <Tag color="orange">{t("bop.node.buy")}</Tag> : null}
       {node.type === "Inactive" ? <Tag className="ds-bop-tag--inactive">{t("bop.node.inactive")}</Tag> : null}
       {node.segment ? <Tag className="ds-bop-tag--segment">{node.segment}</Tag> : null}
+      <CasdTag codes={node.casd} />
     </>
   );
 }

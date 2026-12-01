@@ -1,5 +1,5 @@
 /* Balance check worksheet (CONTRACTS.md §57): rows are nodes at the chosen
- * level (CASDP / JDP / SNP), columns are months, cells show one measure
+ * view (§83: the CASD points, or every SCM Planning BOM item), columns are months, cells show one measure
  * (demand / supply / balance / CASD / shortage). With Measure = CASD the
  * cells are editable: edits collect locally (yellow) and "Publish CASD"
  * writes them as ceilings in one call. A month cell opens a detail drawer.
@@ -20,7 +20,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AgGridReact, type CustomCellRendererProps, type CustomNoRowsOverlayProps } from "ag-grid-react";
-import type { CellClassParams, CellClickedEvent, ColDef, ColGroupDef, ICellRendererParams, ValueFormatterParams, ValueGetterParams, ValueSetterParams } from "ag-grid-community";
+import type { CellClassParams, CellClickedEvent, ColDef, ColGroupDef, EditableCallbackParams, ICellRendererParams, ValueFormatterParams, ValueGetterParams, ValueSetterParams } from "ag-grid-community";
 import { Alert, App as AntApp, Button, DatePicker, Drawer, Input, InputNumber, Segmented, Select, Switch, Tooltip } from "antd";
 import dayjs from "dayjs";
 import { SearchOutlined, SettingOutlined } from "@ant-design/icons";
@@ -47,11 +47,13 @@ import { useScenario } from "../../app/scenario";
 import { agTheme } from "../../app/theme";
 import { fmt, fmtNum, Lamp } from "../../components";
 import { tw } from "./useWorkbooks";
+import { CasdPlacementButton, CasdTag } from "./CasdPlacement";
 import "./workbooks.css";
 
 // ------------------------------------------------------------- config
 
-export const BALANCE_LEVELS: BalanceLevel[] = ["CASDP", "JDP", "SNP"];
+/** §83: the CASD points first, then every SCM Planning BOM item (CASDP / JDP are no longer levels) */
+export const BALANCE_LEVELS: BalanceLevel[] = ["CASD", "PBOM"];
 export const BALANCE_MEASURES: BalanceMeasure[] = ["both", "demand", "supply", "balance", "casd", "shortage"];
 /** §57.3: Measure = both shows every node as these lines, in this order */
 export const BALANCE_LINES: BalanceLine[] = ["demand", "supply", "planned", "balance"];
@@ -64,13 +66,16 @@ export const balanceMeasureLabel = (m: BalanceMeasure): string => tw(`balance.me
 export function normalizeBalance(b?: BalanceConfig): Required<BalanceConfig> {
   const months = typeof b?.months === "number" && Number.isFinite(b.months) ? Math.round(b.months) : BALANCE_MONTHS.def;
   return {
-    level: b?.level && BALANCE_LEVELS.includes(b.level) ? b.level : "CASDP",
+    // a sheet saved with one of the old levels (CASDP / JDP / SNP) opens on the item list
+    level: b?.level && BALANCE_LEVELS.includes(b.level) ? b.level : "PBOM",
     months: Math.max(BALANCE_MONTHS.min, Math.min(BALANCE_MONTHS.max, months)),
     measure: b?.measure && BALANCE_MEASURES.includes(b.measure) ? b.measure : "both",
     only_short: !!b?.only_short,
     from: (b?.from ?? "").trim(),
     q: (b?.q ?? "").trim(),
     group: (b?.group ?? "").trim(),
+    pgroup: (b?.pgroup ?? "").trim(),
+    idle: !!b?.idle,
   };
 }
 
@@ -232,6 +237,7 @@ function StageCell(p: CustomCellRendererProps<Rec, string>) {
   return (
     <span>
       {r.stage || "—"}
+      <CasdTag codes={r.casd_at} />
       {r.fe ? (
         <Tooltip title={t("balance.feTip")}>
           <span className="ds-net-type" style={{ marginLeft: 6 }}>
@@ -801,12 +807,14 @@ export default function BalanceSheet({ ws, sid, version, refreshKey, compact = f
   }, [qInput, cfg.q]);
 
   // the measure is a view choice; everything else is a query
-  const { level, months, from, q, only_short, measure, group } = cfg;
+  const { level, months, from, q, only_short, measure, group, pgroup, idle } = cfg;
+  /** bumped when the CASD placement is saved: the rows are read again */
+  const [placeKey, setPlaceKey] = useState(0);
   useEffect(() => {
     const ac = new AbortController();
     setLoading(true);
     api
-      .balance(sid, { level, months, from: from || undefined, q: q || undefined, only_short, group: group || undefined }, ac.signal)
+      .balance(sid, { level, months, from: from || undefined, q: q || undefined, only_short, group: group || undefined, pgroup: pgroup || undefined, idle: level === "PBOM" ? idle : undefined }, ac.signal)
       .then((o) => {
         setData(o);
         setStatus(o.rows.length ? { kind: "ok" } : { kind: "empty" });
@@ -833,7 +841,7 @@ export default function BalanceSheet({ ws, sid, version, refreshKey, compact = f
         if (!ac.signal.aborted) setLoading(false);
       });
     return () => ac.abort();
-  }, [sid, level, months, from, q, only_short, group, version, refreshKey, retry]);
+  }, [sid, level, months, from, q, only_short, group, pgroup, idle, placeKey, version, refreshKey, retry]);
 
   // pending CASD edits belong to one scenario and one level
   useEffect(() => {
@@ -881,6 +889,14 @@ export default function BalanceSheet({ ws, sid, version, refreshKey, compact = f
   }, [stats, onStats]);
 
   const canEdit = measure === "casd" && !compact && !isBase && !lockedBy;
+  // §83: the planning groups of the rows on screen (the group that decides where CASD sits)
+  const pgroupOptions = useMemo(
+    () => [
+      { value: "", label: t("balance.pgroupAll") },
+      ...(data?.pgroups ?? []).filter((g) => g.id).map((g) => ({ value: g.id, label: t("balance.groupOption", { id: g.label, count: g.nodes }) })),
+    ],
+    [data, t],
+  );
   const pendingCount = Object.keys(pending).length;
 
   useEffect(() => {
@@ -909,7 +925,8 @@ export default function BalanceSheet({ ws, sid, version, refreshKey, compact = f
     for (const m of monthKeys) {
       let sum = 0;
       for (const r of nodeRows) {
-        const v = measureValue(r.cells[m], measure, pending[pkey(r.node, m)]);
+        // §83: only a CASD point has a CASD to suggest; another item shows the ceiling it already carries, if any
+        const v = measure === "casd" && !r.casd_at?.length ? r.cells[m]?.casd ?? null : measureValue(r.cells[m], measure, pending[pkey(r.node, m)]);
         if (v !== null) sum += v;
       }
       // the totals row reuses the cell shape: the chosen measure's sum lands in every field we might read
@@ -948,10 +965,11 @@ export default function BalanceSheet({ ws, sid, version, refreshKey, compact = f
           ]
         : []),
       {
-        field: "group",
+        colId: "group",
         headerName: t("balance.cols.group"),
         width: compact ? 96 : 110,
-        tooltipField: "group",
+        // §83: the planning group (the one CASD placement is decided for)
+        valueGetter: (p: ValueGetterParams<Rec>) => p.data?.pgroup_label ?? p.data?.group ?? "",
         valueFormatter: once((p) => (p.node?.rowPinned ? "" : p.value ? String(p.value) : "—")),
         ...pinned,
       },
@@ -985,13 +1003,15 @@ export default function BalanceSheet({ ws, sid, version, refreshKey, compact = f
       type: "numericColumn",
       cellDataType: false,
       sortable: false,
-      editable: canEdit && !!rows.length,
+      // §83: CASD is typed where the group placed it, nowhere else
+      editable: (p: EditableCallbackParams<Rec>) => canEdit && !!rows.length && !p.node?.rowPinned && !!p.data?.casd_at?.length,
       cellEditor: "agNumberCellEditor",
       cellEditorParams: { min: 0, precision: 0 },
       valueGetter: (p: ValueGetterParams<Rec>) => {
         if (!p.data) return null;
         if (p.data.__line) return lineValue(p.data.cells[m], p.data.__line);
         if (p.node?.rowPinned) return p.data.cells[m]?.balance ?? null;
+        if (measure === "casd" && !p.data.casd_at?.length) return p.data.cells[m]?.casd ?? null;
         return measureValue(p.data.cells[m], measure, pendingRef.current[pkey(p.data.node, m)]);
       },
       valueSetter: (p: ValueSetterParams<Rec>) => {
@@ -1018,7 +1038,7 @@ export default function BalanceSheet({ ws, sid, version, refreshKey, compact = f
         "ds-bal-line--planned": (p: CellClassParams<Rec>) => p.data?.__line === "planned",
         "ds-cell-pending": (p: CellClassParams<Rec>) => measure === "casd" && !!p.data && pkey(p.data.node, m) in pendingRef.current,
         "ds-cell-suggest": (p: CellClassParams<Rec>) =>
-          measure === "casd" && !p.node?.rowPinned && !!p.data && casdValue(p.data.cells[m], pendingRef.current[pkey(p.data.node, m)]).suggested,
+          measure === "casd" && !p.node?.rowPinned && !!p.data && !!p.data.casd_at?.length && casdValue(p.data.cells[m], pendingRef.current[pkey(p.data.node, m)]).suggested,
       },
     }));
 
@@ -1084,6 +1104,22 @@ export default function BalanceSheet({ ws, sid, version, refreshKey, compact = f
           <span className="ds-sheet__sep">|</span>
           <span className="muted">{t("balance.level")}</span>
           <Segmented size="small" value={level} onChange={(v) => patch({ level: v as BalanceLevel })} options={BALANCE_LEVELS.map((l) => ({ value: l, label: levelLabel(l) }))} />
+          <CasdPlacementButton sid={sid} onSaved={() => setPlaceKey((n) => n + 1)} />
+          {pgroupOptions.length > 1 ? (
+            <>
+              <span className="muted">{t("balance.pgroup")}</span>
+              <Select
+                size="small"
+                value={pgroup}
+                options={pgroupOptions}
+                onChange={(v) => patch({ pgroup: v ?? "" })}
+                showSearch
+                optionFilterProp="label"
+                popupMatchSelectWidth={false}
+                style={{ minWidth: 130 }}
+              />
+            </>
+          ) : null}
           <span className="muted">{t("balance.group")}</span>
           <Select
             size="small"
@@ -1145,6 +1181,20 @@ export default function BalanceSheet({ ws, sid, version, refreshKey, compact = f
 
       {!compact && group ? <ProfileLine group={group} profile={profile} /> : null}
 
+      {!compact && level === "CASD" && data?.placement && !data.placement.configured ? (
+        <Alert
+          className="ds-sheet__alert"
+          type="warning"
+          showIcon
+          message={t("balance.noPlacement")}
+          action={
+            <Button size="small" onClick={() => patch({ level: "PBOM" })}>
+              {t("balance.showAll")}
+            </Button>
+          }
+        />
+      ) : null}
+
       {!compact && measure === "casd" ? (
         isBase || lockedBy ? (
           <Alert
@@ -1193,6 +1243,11 @@ export default function BalanceSheet({ ws, sid, version, refreshKey, compact = f
       {compact ? null : (
         <div className="ds-sheet__foot">
           <span className="muted">{t("balance.nodes", { count: fmt(stats?.nodes ?? 0) })}</span>
+          {level === "PBOM" && (idle || (data?.idle_hidden ?? 0) > 0) ? (
+            <Button type="link" size="small" onClick={() => patch({ idle: !idle })}>
+              {idle ? t("balance.idleHide") : t("balance.idleShow", { count: fmt(data?.idle_hidden ?? 0) })}
+            </Button>
+          ) : null}
           <span className="ds-toolbar__spacer" />
           {stats ? (
             <span className="ds-bal-chips">

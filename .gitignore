@@ -72,6 +72,7 @@ data/deltasim.db-shm
 
 # derived-table definitions and manual snapshots (§67): runtime state, not source
 data/derived.json
+data/casd_placement.json
 data/derived/
 
 # React build output

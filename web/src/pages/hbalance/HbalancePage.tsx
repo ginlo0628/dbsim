@@ -1,5 +1,5 @@
 /* /hbalance — hierarchy balance (CONTRACTS.md §69.14): the Balance page's
- * monthly cells laid down the CASDP → JDP → SNP tree, one row per node, one
+ * monthly cells laid down the SCM Planning BOM (§83: an item under the item it goes into), one row per node, one
  * column per month. The measure selector picks demand / supply / balance;
  * "element rows" inserts the §57.1 elements under each node. Every control
  * lives in the URL so a view can be shared. Read-only.
@@ -14,18 +14,18 @@ import { api, errorText, isAbort, type BalanceCell, type BopEndPart, type HbNode
 import { scenarioLabel, useScenario } from "../../app/scenario";
 import { Card, EmptyState, PageHeader } from "../../components";
 import { localeTag } from "../../i18n";
-import { tierColor } from "../bop/BopTree";
+import { stageColor } from "../bop/BopTree";
+import { CasdPlacementButton, CasdTag } from "../workbooks/CasdPlacement";
 import "../workbooks/workbooks.css";
 import "./hbalance.css";
 
 // ------------------------------------------------------------- constants
 
-type Kind = "casdp" | "jdp" | "snp";
+type Kind = "pbom";
 type Measure = "demand" | "supply" | "balance";
 /** the §57.1 elements shown as pseudo-rows, in display order */
 type Elem = "orders" | "forecast" | "onhand" | "sr" | "fe_supply" | "wip" | "planned" | "supply" | "demand" | "balance" | "casd";
 
-const KINDS: Kind[] = ["casdp", "jdp", "snp"];
 const MEASURES: Measure[] = ["demand", "supply", "balance"];
 const ELEMENTS: Elem[] = ["orders", "forecast", "onhand", "sr", "fe_supply", "wip", "planned", "supply", "demand", "balance", "casd"];
 const MONTHS = { min: 1, max: 36, def: 12 };
@@ -34,7 +34,8 @@ const EXPAND_ALL_UNTIL = 60;
 const SEARCH_DEBOUNCE_MS = 300;
 const COL_W = { title: 360, shortage: 110, month: 110 };
 
-const parseKind = (v: string | null): Kind => (KINDS.includes(v as Kind) ? (v as Kind) : "casdp");
+/** §83: one structure only — the SCM Planning BOM (the CASDP / JDP tiers are gone from the page) */
+const parseKind = (_v: string | null): Kind => "pbom";
 const parseMeasure = (v: string | null): Measure => (MEASURES.includes(v as Measure) ? (v as Measure) : "balance");
 const parseMonths = (v: string | null): number => {
   const n = Math.round(Number(v));
@@ -65,6 +66,10 @@ interface Row {
   part: string;
   tier: HbTier | null;
   uom: string | null;
+  /** §83: the item's stage and the stages it carries CASD for */
+  stage?: string | null;
+  casd_at?: string[];
+  repeat?: boolean;
   tm6: string;
   cells: Record<string, BalanceCell>;
   shortage_total: number | null;
@@ -84,12 +89,15 @@ function buildRows(tree: HbNode[], elements: boolean): { rows: Row[]; branchKeys
       part: n.part,
       tier: n.tier,
       uom: n.uom,
+      stage: n.stage,
+      casd_at: n.casd_at,
+      repeat: n.repeat,
       tm6: n.tm6,
       cells: n.cells ?? {},
       shortage_total: n.shortage_total,
     };
     const elemRows: Row[] = elements
-      ? ELEMENTS.map((e) => ({ ...base, key: `${key}#${e}`, tier: null, uom: null, element: e }))
+      ? ELEMENTS.map((e) => ({ ...base, key: `${key}#${e}`, tier: null, uom: null, stage: null, casd_at: undefined, repeat: false, element: e }))
       : [];
     const childRows = (n.children ?? []).map((c) => walk(c, key, depth + 1));
     const children = [...elemRows, ...childRows];
@@ -119,7 +127,6 @@ export default function HbalancePage() {
     (patch: Partial<{ kind: Kind; root: string; months: number; from: string; measure: Measure; elements: boolean }>) => {
       const next = { kind, root, months, from, measure, elements, ...patch };
       const sp = new URLSearchParams();
-      if (next.kind !== "casdp") sp.set("kind", next.kind);
       if (next.root) sp.set("root", next.root);
       if (next.months !== MONTHS.def) sp.set("months", String(next.months));
       if (next.from) sp.set("from", next.from);
@@ -229,7 +236,13 @@ export default function HbalancePage() {
               <Tooltip title={`${r.node}${r.tm6 ? ` · ${r.tm6}` : ""}`}>
                 <span className="ds-hb__part">{r.part}</span>
               </Tooltip>
-              {r.tier ? <Tag color={tierColor(r.tier)}>{r.tier}</Tag> : null}
+              {r.stage ? <Tag color={stageColor(r.stage)}>{r.stage}</Tag> : null}
+              <CasdTag codes={r.casd_at} />
+              {r.repeat ? (
+                <Tooltip title={t("hbalance.repeatTip")}>
+                  <span className="ds-hb__repeat">{t("hbalance.repeat")}</span>
+                </Tooltip>
+              ) : null}
               {r.uom ? <Tag>{r.uom}</Tag> : null}
             </span>
           ),
@@ -297,19 +310,14 @@ export default function HbalancePage() {
         foot={
           <div className="ds-hb__foot">
             <span>{t("hbalance.foot.note")}</span>
+            {data?.truncated ? <span className="ds-hb__warn">{t("hbalance.truncated")}</span> : null}
             {data ? <span>{t("hbalance.foot.meta", { total: data.total, ms: data.ms })}</span> : null}
           </div>
         }
       >
         <div className="ds-hb__tools">
           <span className="ds-hb__tool">
-            {t("hbalance.kind.label")}
-            <Segmented
-              size="small"
-              value={kind}
-              options={KINDS.map((k) => ({ value: k, label: t(`hbalance.kind.${k}`) }))}
-              onChange={(v) => update({ kind: v as Kind, root: "" })}
-            />
+            <CasdPlacementButton sid={sid} />
           </span>
           <span className="ds-hb__tool">
             {t("hbalance.root.label")}

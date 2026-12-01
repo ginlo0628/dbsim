@@ -20,7 +20,7 @@ import PivotSheet from "../workbooks/PivotSheet";
 import SheetEditor from "../workbooks/SheetEditor";
 import SqlSheet from "../workbooks/SqlSheet";
 import { ContainerSettingsModal, SharedNote, useCanManage, worksheetCopy } from "../workbooks/WorkbookPage";
-import { kindLabel, sheetKind, sheetSummary, tableLabel, useTables, useWorkbooks, vizLabel } from "../workbooks/useWorkbooks";
+import { balanceLevelText, kindLabel, sheetKind, sheetSummary, tableLabel, useTables, useWorkbooks, vizLabel } from "../workbooks/useWorkbooks";
 import { AddTileModal, TILE_H, TILE_W, TileToolbar } from "./DashboardEditor";
 import ChartWidget from "./widgets/ChartWidget";
 import KpiWidget from "./widgets/KpiWidget";
@@ -195,7 +195,7 @@ export default function DashboardPage() {
       case "bom":
         return `${kindLabel("bom")}${ws.bom?.part ? ` · ${ws.bom.part}` : ""}`;
       case "balance":
-        return `${kindLabel("balance")} · ${ws.balance?.level ?? "CASDP"}`;
+        return `${kindLabel("balance")} · ${balanceLevelText(ws.balance?.level)}`;
       case "crosstab":
         return `${kindLabel("crosstab")}${src ? ` · ${src}` : ""}`;
       case "datagrid":

@@ -2778,3 +2778,80 @@ Op = {op:"source", table} | {op:"join", table, type, mode, on:[[左,右]], colum
 ### 82.5 驗收
 `tests/test_usertables.py::test_worksheet_lineage_walks_every_layer_up_to_stored_tables`：直接呈現、衍生表套衍生表再 join（3 層）、
 SQL（自建表＋衍生表的 ref_ 複本＋WITH＋寫回）、datagrid、引擎檢視、計算表、摘要端點、404。
+
+## §83 只留 SCM Planning BOM 一層、CASD 擺放位置由使用者決定（2026-12-01，分支 ui-antd）
+
+### 83.1 目的
+使用者 2026-12-01：畫面上還是 SNP → JDP → CASDP 三層；未來只剩 SNP，而且改叫 **SCM Planning BOM**。
+JDP、CASDP 兩層從畫面拿掉。原本「CASD 掛在 CASDP 料上」改成：**每個規劃群組自己決定 CASD 擺在 SCM Planning BOM 的哪一段**
+（這一群擺 RW、那一群擺 RDL），而且同一群可以同時擺好幾段。
+
+範圍：只改畫面呈現與 CASD 擺放；資料表、欄名、引擎與舊 API 都不動（`SNPtoJDPtoCASDP`、`level=CASDP|JDP|SNP`、`kind=casdp|jdp|snp` 照舊可用，既有測試不變）。
+
+### 83.2 名詞
+- **SCM Planning BOM 項目**（item）：資料有 SNP 層時＝SNP 層的料（`SNPtoJDPtoCASDP.SNP` ∪ `SrcPartMappingToSNP.SNPName`）；
+  沒有 SNP 層的資料集（例如只有 TM32 樣本）＝TM32 層的料；兩者都沒有＝所有料。一律排除 `Type` 為 Buy／Inactive 的料，每個料號取一個節點
+  （工廠列優先於 Transfer 列，和 §57 的挑法相同）。回應裡的 `item_tier` ＝ `SNP`｜`TM32`｜`Make`。
+- **段別代碼**（stage code）：`Part.BopSegment`，沒有就用 `Part.StageSegmentL1`，再沒有用 `Part.ServiceStage`。
+  一個節點除了自己的代碼，也回應：(1) 代碼含 `/` 時拆開的每一段（`RW/RDL` 也算 RW、也算 RDL）；
+  (2) 有 `BopSegment` 與 `BopRule` 時，該規則裡 `Code1` 等於它的那些列的 `Code2`／`Code3`（RW 段裡面的 RDL）。比對不分大小寫。
+- **規劃群組**（planning group）：決定 CASD 擺放的分群，分群依據 `by` 四選一：
+  `family`（`SNPtoJDPtoCASDP` 的 CASDP 值，顯示時去掉 `CASDP-` 前綴）、`tm6`（`Part.TM6`）、`technology`（`Part.Technology`）、
+  `product_group`（§60 的 `group_of`）。節點自己沒有值時，沿 where-used 往上最多 8 層取第一個有值的（上游項目跟著它流向的產品）。
+  沒存 `by` 時自動取資料有的第一個：family → technology → tm6 → product_group。
+- **CASD 點**：項目的段別代碼（含上面兩種別名）落在它所屬群組的擺放清單裡。
+
+### 83.3 設定檔 `data/casd_placement.json`（`data/casd_place.py`；DB 版存在 dbfs；git 忽略）
+```
+{"saved_at", "sets": {<資料集名稱>: {"by": "family"|"tm6"|"technology"|"product_group"|null,
+                                      "default": [code…], "rules": {<群組 id>: [code…]}}}}
+```
+- 一個資料集一份（段別代碼與群組都來自載入的資料）。群組有自己的 `rules` 就用它（**空清單＝這一群不擺 CASD**），沒有就用 `default`。
+- 每個清單最多 12 個代碼、每個代碼最多 40 字；重複（不分大小寫）去掉、順序保留。
+- **不是情境資料**：所有情境讀同一份；儲存不觸發重算、不寫引擎表。引擎完全不讀這份設定。
+
+### 83.4 API
+| 方法 | 路徑 | 權限 | 說明 |
+|---|---|---|---|
+| GET | `/api/casd/placement?sid=s0&by=` | 登入 | 目前設定＋資料提供的群組與段別。`by` 給值＝預覽另一種分群（不存檔，群組規則從空開始） |
+| PUT | `/api/casd/placement?sid=s0` | admin／planner／buod（其餘 403 `casd.place_role`） | `{by, default, rules}` 整份取代目前資料集的設定；`by` 不合法 400 `casd.place_by`；寫 audit（kind=control） |
+
+```
+PlacementOut { dataset, by, by_options: [by…], item_tier, items: int, default: [code],
+  groups: [{id, label, items, matched, own: bool, points: [code]}],   // matched＝該群的 CASD 點數；points＝生效的清單
+  choices: [{code, nodes, within: [code]}],                            // within 非空＝這個代碼是別的段裡面的子段／別名
+  points: int, can_edit: bool }
+```
+- `GET /api/scenario/{sid}/balance`：`level` 多兩個值 —— `PBOM`（每個 SCM Planning BOM 項目一列）、`CASD`（只有 CASD 點）。
+  這兩層的列多 `casd_at: [code]`、`pgroup`、`pgroup_label`，`stage` 改為項目的段別代碼；回應多
+  `pgroups: [{id, label, nodes}]`、`placement: {by, item_tier, configured}`、`idle_hidden`。
+  新參數 `pgroup=`（只留一個規劃群組）、`idle=false`（`PBOM` 而且沒有 `q` 時，把視窗內需求／供給／在手／CASD 全為 0 且不是 CASD 點的列拿掉，數量記在 `idle_hidden`）。
+  其餘欄位與數字和 §57.1 相同（同一個 `_balance`）。`balance` 工作表的 `level` 也可存這兩個值。
+- `GET /api/scenario/{sid}/hbalance?kind=pbom`：SCM Planning BOM 項目依自己的 BOM 巢狀（項目掛在它流向的項目底下，以料號比對，Transfer 列視為同一項目）。
+  根＝沒有被其他項目消耗的項目；沒有 `q` 時，整支都沒有動靜也沒有 CASD 點的分支不列。節點多 `stage`／`casd_at`／`pgroup`／`pgroup_label`，`tier` 一律 `PBOM`。
+  上限 4,000 個節點，超過回 `truncated: true`。
+- `/bop/tree`、`/bop/node` 的 Node 與 `/bop/flow` 的 Block 多 `casd: [code]`；`/bop/node` 另有 `pgroup`。
+  `split > 0` 的虛擬子段：群組擺放的代碼等於某個子段自己的代碼就標在那個子段，否則留在最後一個子段（面向消費端的那一段）。
+- `/api/bop/endparts?kind=pbom`：SCM Planning BOM 項目（每個料號一筆）。
+- CASD 數量仍然用 §57.1 的 `POST /balance/casd` 寫成該節點的 role=ceiling ForecastDetail，後端不檢查節點是不是 CASD 點（畫面只讓 CASD 點可編輯）。
+
+### 83.5 畫面
+- 用詞：SNP 一律顯示為「SCM Planning BOM」（密集的標籤用「Planning BOM」）；JDP、CASDP 不再出現在選單、層級切換、樹、對應卡與父件清單。
+- **Balance Check**（`BalanceSheet.tsx`）：層級切換改成「CASD points｜All items」（預設 CASD points；舊工作表存的 CASDP／JDP／SNP 開啟時當成 All items）。
+  工具列多「CASD placement」按鈕與「Planning group」篩選；原本的 Group 改名「Balance profile」（§60 的口徑群組）。
+  段別欄有紅色 CASD 標記的列才是 CASD 點，**只有這些列的 CASD 格子可以改**，建議值（灰字）也只出現在這些列。沒存任何擺放時顯示提示與「Show all items」。
+  All items 預設不列沒有動靜的項目，頁尾可切換。
+- **CASD placement 視窗**（`CasdPlacement.tsx`）：分群依據、預設擺放、每個群組一列（項目數、是否自訂、擺在哪幾段（多選）、CASD 點數）。存檔後所有開著的頁面重讀。
+- **Hierarchy Balance Check**：只有一種結構（SCM Planning BOM），每個節點顯示段別籤、單位與 CASD 標記。
+- **Planning BOM Explorer**：根節點種類只剩「End part｜SCM Planning BOM」；樹的節點與流程圖的方塊標出 CASD；節點卡的對應只列 TM6 與 SCM Planning BOM；父件清單不列 CASDP／JDP 料。
+- **CD to JD**：JDP 欄改叫 Product、SNP 改叫 SCM Planning BOM（自建表的欄名不變）。Demand 頁（已不在選單）只改字典。
+
+### 83.6 還沒做／要決定的規則
+- 引擎對擺在中間段的 CASD 沒有新語意：它就是那個節點上的天花板（那個節點自己的實單才會沖銷它，下游成品的實單不會），
+  而且和下游展開下來的相依需求相加。下游實單要不要沖銷上游的 CASD、多段同時擺時量怎麼對，都還沒有規則。
+- 既有資料裡掛在 CASDP 料上的 CASD（ForecastDetail）不搬移；新畫面看不到那些列。
+- 同一個項目被兩個群組的產品共用時，群組取 where-used 排序後的第一個。
+
+### 83.7 驗收
+`tests/test_casd_place.py::test_casd_placement_per_group_and_multi_stage`：一群擺 RW、另一群擺 RDL＋AS（兩段）；`RW/RDL` 同時回應 RW 與 RDL；
+預設值與空規則；`CASD`／`PBOM` 兩層的列與群組篩選；在 CASD 點發布 CASD；樹／節點／階層的標記；改用 TM6 分群；權限與錯誤碼。

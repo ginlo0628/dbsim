@@ -13,6 +13,7 @@ import { api, errorText, isAbort, type BopEndPart, type BopNode, type BopNodeOut
 import { scenarioLabel, useScenario } from "../../app/scenario";
 import { Card, EmptyState, PageHeader } from "../../components";
 import BopFlow from "./BopFlow";
+import { CasdPlacementButton } from "../workbooks/CasdPlacement";
 import BopNodePanel from "./BopNodePanel";
 import BopTree from "./BopTree";
 import "../workbooks/workbooks.css";
@@ -41,14 +42,12 @@ function findKey(root: BopNode, id: string): string | null {
   return walk(root, "");
 }
 
-const ROOT_KINDS: BopRootKind[] = ["end", "snp", "jdp", "casdp"];
+const ROOT_KINDS: BopRootKind[] = ["end", "pbom"];
 const parseKind = (v: string | null): BopRootKind => (ROOT_KINDS.includes(v as BopRootKind) ? (v as BopRootKind) : "end");
 
-/** "part · technology · customer"; for the trunk kinds (§69.8) also the CASDP (or JDP) it rolls up to. */
-function endPartLabel(e: BopEndPart, kind: BopRootKind): string {
-  const bits = [e.part, e.technology, e.customer];
-  if (kind !== "end") bits.push(e.casdp || e.jdp || "");
-  return bits.filter(Boolean).join(" · ");
+/** "part · technology · customer" */
+function endPartLabel(e: BopEndPart): string {
+  return [e.part, e.technology, e.customer].filter(Boolean).join(" · ");
 }
 
 export default function BopPage() {
@@ -122,7 +121,7 @@ export default function BopPage() {
 
   const rootId = part ? `${part}@${site}` : "";
   const selectOptions = useMemo(() => {
-    const list = options.map((e) => ({ value: e.node, label: endPartLabel(e, kind) }));
+    const list = options.map((e) => ({ value: e.node, label: endPartLabel(e) }));
     if (rootId && !options.some((e) => e.node === rootId)) list.unshift({ value: rootId, label: part });
     return list;
   }, [options, rootId, part, kind]);
@@ -251,6 +250,7 @@ export default function BopPage() {
             <div className="ds-bop__tools-row">
               <span className="ds-bop__label">{t("bop.kind.label")}</span>
               <Segmented size="small" options={kindOptions} value={kind} onChange={(v) => changeKind(v as BopRootKind)} />
+              <CasdPlacementButton sid={sid} />
             </div>
             <div className="ds-bop__tools-row">
               <span className="ds-bop__label">{t("bop.search.label")}</span>

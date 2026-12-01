@@ -29,3 +29,6 @@
 .ds-hb__table td.ds-hb__cell--shortage.ds-hb__cell--bad { color: var(--ds-error); font-weight: 600; }
 
 .ds-hb__foot { display: flex; flex-wrap: wrap; gap: 6px 16px; justify-content: space-between; font-size: 12px; color: var(--ds-muted); }
+/* §83 */
+.ds-hb__repeat { font-size: 11px; color: var(--ds-muted); border: 1px dashed var(--ds-line-strong); border-radius: 3px; padding: 0 5px; line-height: 16px; }
+.ds-hb__warn { color: var(--ds-warning); font-weight: 600; }

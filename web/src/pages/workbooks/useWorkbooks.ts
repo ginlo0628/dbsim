@@ -15,6 +15,8 @@ import i18n, { currentLang, localeTag, pickLabel } from "../../i18n";
 /** Translate a key of the "workbooks" namespace outside a component (render-time helpers). */
 export const tw = (key: string, opts?: Record<string, unknown>): string => String(i18n.t(`workbooks:${key}`, opts ?? {}));
 
+/** §83: a sheet saved with an old level (CASDP / JDP / SNP) shows the item list */
+export const balanceLevelText = (level?: string): string => tw(`balance.levels.${level === "CASD" ? "CASD" : "PBOM"}`);
 export const kindLabel = (k: SheetKind): string => tw(`editor.kinds.${k}`);
 export const vizLabel = (v: string | undefined): string => tw(`editor.viz.${v ?? "table"}`, { defaultValue: v ?? "table" });
 export const aggLabel = (a: string | undefined): string => tw(`editor.aggs.${a ?? "sum"}`, { defaultValue: a ?? "sum" });
@@ -111,7 +113,7 @@ export function sheetSummary(ws: Worksheet): string {
     case "bom":
       return `${kindLabel("bom")}${ws.bom?.part ? ` · ${ws.bom.part}` : ""}`;
     case "balance":
-      return `${kindLabel("balance")} · ${ws.balance?.level ?? "CASDP"}`;
+      return `${kindLabel("balance")} · ${balanceLevelText(ws.balance?.level)}`;
     case "datagrid":
       return `${kindLabel("datagrid")}${ws.table ? ` · ${ws.table}` : ""}${ws.readonly ? ` · ${tw("editor.datagrid.readonlyShort")}` : ""}`;
     case "sql":

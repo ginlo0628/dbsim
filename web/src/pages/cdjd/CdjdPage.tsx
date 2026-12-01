@@ -187,7 +187,7 @@ function Overview({ model, reload }: { model: Model; reload: () => Promise<void>
         kind="workbook"
         object="Demand"
         title="CD to JD"
-        meta="Customer demand becomes JD: CPN to JDP, split to SNP by Planning BOM ratio, die to wafers, AM review, versioned submit."
+        meta="Customer demand becomes JD: CPN to product, split across the SCM Planning BOM by ratio, die to wafers, AM review, versioned submit."
         actions={
           <>
             <Button icon={<ReloadOutlined />} onClick={() => void reload()}>Refresh</Button>
@@ -224,7 +224,7 @@ function Overview({ model, reload }: { model: Model; reload: () => Promise<void>
         </Card>
 
         <div className="ds-grid-2-1">
-          <Card title="JD Current, wafers by month" extra={<Text type="secondary">stacked by SNP</Text>}>
+          <Card title="JD Current, wafers by month" extra={<Text type="secondary">stacked by SCM Planning BOM item</Text>}>
             {chart.length ? (
               <div style={{ height: 280 }} data-ui="chart">
                 <ResponsiveContainer width="100%" height="100%">
@@ -355,7 +355,7 @@ function Path({ b }: { b: Batch }) {
   const sums = [
     b.lines.length ? `${nfmt(b.lines.length)} lines, ${nfmt(b.cdDie)} die` : "No demand lines yet",
     !b.lines.length ? "–" : b.unmapped.length ? `${mapped}/${b.lines.length} mapped; ${b.unmapped.length} unmapped ${{ Wait: "waiting", Skip: "skipped", Reject: "rejected" }[b.unmappedAction]}` : `All ${b.lines.length} lines mapped`,
-    v.alloc.length ? `${nfmt(v.alloc.length)} SNP rows, ${nfmt(v.alloc.reduce((s, a) => s + a.wafers0, 0))} wafers` : "–",
+    v.alloc.length ? `${nfmt(v.alloc.length)} Planning BOM rows, ${nfmt(v.alloc.reduce((s, a) => s + a.wafers0, 0))} wafers` : "–",
     v.status === "Draft" ? `v${v.ver} draft, ${v.alloc.filter((a) => a.edited).length} rows edited` : v.status === "Rejected" ? `v${v.ver} rejected` : `v${v.ver} submitted${v.by ? ` by ${v.by}` : ""}`,
     b.current ? `v${b.current.ver} current: ${nfmt(b.current.die)} die, ${nfmt(b.current.wafers)} wafers` : "Not submitted",
   ];
@@ -436,7 +436,7 @@ function Allocation({ b, v, editable, reload }: { b: Batch; v: Version; editable
       setBusy(false);
     }
   };
-  if (!v.alloc.length) return <EmptyState title="No allocation yet" text="Allocation rows appear once at least one CD line maps to a JDP." />;
+  if (!v.alloc.length) return <EmptyState title="No allocation yet" text="Allocation rows appear once at least one CD line maps to a product." />;
 
   const dieDirty = (r: ViewRow) => r.d?.die !== undefined && r.d.die !== null && r.die !== r.a.die;
   const monDirty = (r: ViewRow) => !!r.d?.month && r.d.month !== r.a.month;
@@ -444,8 +444,8 @@ function Allocation({ b, v, editable, reload }: { b: Batch; v: Version; editable
   const columns: ColumnsType<ViewRow> = [
     { title: "Line", key: "line", align: "right", width: 64, render: (_, r) => (r.first ? r.a.line : "") },
     { title: "CPN", key: "cpn", render: (_, r) => (r.first ? <Id>{r.a.cpn}</Id> : "") },
-    { title: "JDP", key: "jdp", render: (_, r) => (r.first ? <Id>{r.a.jdp}</Id> : "") },
-    { title: "SNP", key: "snp", render: (_, r) => <Id>{r.a.snp}</Id> },
+    { title: "Product", key: "jdp", render: (_, r) => (r.first ? <Id>{r.a.jdp}</Id> : "") },
+    { title: "SCM Planning BOM", key: "snp", render: (_, r) => <Id>{r.a.snp}</Id> },
     { title: "Ratio", key: "pct", align: "right", render: (_, r) => `${nfmt(r.a.pct)}%` },
     { title: "CD month", key: "cdMonth", render: (_, r) => r.a.cdMonth },
     { title: "Converted die", key: "die0", align: "right", render: (_, r) => nfmt(r.a.die0) },
@@ -525,9 +525,9 @@ function Calculation({ b, v }: { b: Batch; v: Version }) {
   const split: ColumnsType<R> = [
     { title: "Line", key: "line", align: "right", width: 64, render: (_, r) => (r.first ? r.a.line : "") },
     { title: "CPN", key: "cpn", render: (_, r) => (r.first ? <Id>{r.a.cpn}</Id> : "") },
-    { title: "JDP", key: "jdp", render: (_, r) => (r.first ? <Id>{r.a.jdp}</Id> : "") },
+    { title: "Product", key: "jdp", render: (_, r) => (r.first ? <Id>{r.a.jdp}</Id> : "") },
     { title: "CD die", key: "cd", align: "right", render: (_, r) => (r.first ? nfmt(b.lines.find((l) => l.line === r.a.line)?.qty ?? 0) : "") },
-    { title: "SNP", key: "snp", render: (_, r) => <Id>{r.a.snp}</Id> },
+    { title: "SCM Planning BOM", key: "snp", render: (_, r) => <Id>{r.a.snp}</Id> },
     { title: "Ratio", key: "pct", align: "right", render: (_, r) => `${nfmt(r.a.pct)}%` },
     { title: "Ratio × die", key: "raw", align: "right", render: (_, r) => nfmt(r.a.raw, 2) },
     { title: "Rounded down", key: "floor", align: "right", render: (_, r) => nfmt(r.a.floor) },
@@ -537,7 +537,7 @@ function Calculation({ b, v }: { b: Batch; v: Version }) {
   ];
   const wafer: ColumnsType<R> = [
     { title: "Line", key: "line", align: "right", width: 64, render: (_, r) => r.a.line },
-    { title: "SNP", key: "snp", render: (_, r) => <Id>{r.a.snp}</Id> },
+    { title: "SCM Planning BOM", key: "snp", render: (_, r) => <Id>{r.a.snp}</Id> },
     { title: "TM6", key: "tm6", render: (_, r) => <Id>{r.a.tm6}</Id> },
     { title: "GDPW", key: "gdpw", align: "right", render: (_, r) => nfmt(r.a.gdpw) },
     { title: "AS_Test", key: "as", align: "right", render: (_, r) => nfmt(r.a.asTest, 2) },
@@ -551,11 +551,11 @@ function Calculation({ b, v }: { b: Batch; v: Version }) {
   return (
     <div className="cdjd-calc">
       <div>
-        <div className="cdjd-formula"><Text strong>1. Split to SNP.</Text> Die of a CD line is split to SNPs by the Planning BOM ratio. Each share is rounded down, then the die left over go one by one to the largest remainders, so the total never changes.</div>
+        <div className="cdjd-formula"><Text strong>1. Split across the SCM Planning BOM.</Text> Die of a CD line is split across its SCM Planning BOM items by ratio. Each share is rounded down, then the die left over go one by one to the largest remainders, so the total never changes.</div>
         <Table<R> {...common} columns={split} dataSource={rows} />
       </div>
       <div>
-        <div className="cdjd-formula"><Text strong>2. Die to wafers.</Text> Wafers = die ÷ (GDPW × AS_Test × SortM), always rounded up. The parameters come from the TM6 of the SNP.</div>
+        <div className="cdjd-formula"><Text strong>2. Die to wafers.</Text> Wafers = die ÷ (GDPW × AS_Test × SortM), always rounded up. The parameters come from the TM6 of the SCM Planning BOM item.</div>
         <Table<R> {...common} columns={wafer} dataSource={rows} />
       </div>
     </div>
@@ -607,7 +607,7 @@ function Versions({ b }: { b: Batch }) {
   const dcols: ColumnsType<DiffRow> = [
     { title: "Line", key: "line", align: "right", width: 64, render: (_, d) => d.line },
     { title: "CPN", key: "cpn", render: (_, d) => <Id>{d.cpn}</Id> },
-    { title: "SNP", key: "snp", render: (_, d) => <Id>{d.snp}</Id> },
+    { title: "SCM Planning BOM", key: "snp", render: (_, d) => <Id>{d.snp}</Id> },
     { title: `Month v${va.ver}`, key: "mx", render: (_, d) => d.x?.month ?? "–" },
     { title: `Month v${vb.ver}`, key: "my", onCell: (d) => ({ className: d.moved ? "cdjd-cell--edited" : "" }), render: (_, d) => d.y?.month ?? "–" },
     { title: `Die v${va.ver}`, key: "dx", align: "right", render: (_, d) => nfmt(d.x?.die ?? 0) },
@@ -664,7 +664,7 @@ function MappingBanner({ b, model, reload }: { b: Batch; model: Model; reload: (
       type="warning"
       showIcon
       style={{ marginBottom: 16 }}
-      message={<Text strong>{b.unmapped.length} of {b.lines.length} lines have no JDP</Text>}
+      message={<Text strong>{b.unmapped.length} of {b.lines.length} lines have no product</Text>}
       description={
         <>
           <div style={{ marginBottom: 10 }}>Map the CPN, skip those lines, or reject the batch. The other lines are already converted below.</div>
@@ -677,7 +677,7 @@ function MappingBanner({ b, model, reload }: { b: Batch; model: Model; reload: (
                   <Text type="secondary">{ls.length} line{ls.length > 1 ? "s" : ""}, {nfmt(ls.reduce((s, l) => s + l.qty, 0))} die</Text>
                   {model.canEdit ? (
                     <>
-                      <Select size="small" placeholder="Map to JDP" value={pick[c]} onChange={(x) => setPick({ ...pick, [c]: x })} options={model.jdps.map((j) => ({ value: j, label: j }))} style={{ width: 150 }} />
+                      <Select size="small" placeholder="Map to product" value={pick[c]} onChange={(x) => setPick({ ...pick, [c]: x })} options={model.jdps.map((j) => ({ value: j, label: j }))} style={{ width: 150 }} />
                       <Button size="small" disabled={!pick[c]} loading={busy === c} onClick={() => void run(c, () => addMapping(c, pick[c]), `${c} mapped to ${pick[c]}`)}>Save mapping</Button>
                     </>
                   ) : null}
@@ -753,7 +753,7 @@ function BatchView({ model, id, reload }: { model: Model; id: string; reload: ()
     { title: "CPN", key: "cpn", render: (_, l) => <Id>{l.cpn}</Id> },
     { title: "Month", dataIndex: "month" },
     { title: "Die", key: "qty", align: "right", render: (_, l) => nfmt(l.qty) },
-    { title: "JDP", key: "jdp", render: (_, l) => (l.jdp ? <Id>{l.jdp}</Id> : <Dash />) },
+    { title: "Product", key: "jdp", render: (_, l) => (l.jdp ? <Id>{l.jdp}</Id> : <Dash />) },
     {
       title: "Mapping", key: "map",
       render: (_, l) => (l.jdp ? <Tag color="success" style={NO_GAP}>Mapped</Tag> : <Tag color={b.unmappedAction === "Wait" ? "warning" : "error"} style={NO_GAP}>{{ Wait: "Unmapped, waiting", Skip: "Unmapped, skipped", Reject: "Unmapped, rejected" }[b.unmappedAction]}</Tag>),
@@ -791,7 +791,7 @@ function BatchView({ model, id, reload }: { model: Model; id: string; reload: ()
           items={[
             { label: "CD die", value: nfmt(b.cdDie), sub: `${b.lines.length} lines${b.unmapped.length ? `, ${b.unmapped.length} unmapped` : ""}` },
             { label: `JD die, v${v.ver}`, value: nfmt(v.die), sub: v.alloc.length ? <><Delta v={v.die - v.alloc.reduce((s, a) => s + a.die0, 0)} /> vs converted</> : "–" },
-            { label: `Wafers, v${v.ver}`, value: nfmt(v.wafers), sub: prevSubmitted ? <><Delta v={v.wafers - prevSubmitted.wafers} /> vs v{prevSubmitted.ver} current</> : `${nfmt(v.jd.length)} SNP rows` },
+            { label: `Wafers, v${v.ver}`, value: nfmt(v.wafers), sub: prevSubmitted ? <><Delta v={v.wafers - prevSubmitted.wafers} /> vs v{prevSubmitted.ver} current</> : `${nfmt(v.jd.length)} Planning BOM rows` },
             { label: "AM edits", value: nfmt(v.editedRows), sub: "rows changed by hand" },
             { label: "JD Current", value: b.current ? `v${b.current.ver}` : "–", sub: b.current ? `${nfmt(b.current.wafers)} wafers${b.current.by ? `, by ${b.current.by}` : ""}` : "not submitted yet" },
           ]}

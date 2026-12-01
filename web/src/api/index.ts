@@ -21,6 +21,8 @@ import type {
   BalanceCasdRow,
   BalanceLevel,
   BalanceOut,
+  CasdPlacementBy,
+  CasdPlacementOut,
   ChangesQuery,
   LoadScope,
   MemoryOut,
@@ -239,7 +241,7 @@ export const api = {
   /** §57 balance check: rows = nodes at a level, columns = months, cells = demand/supply/balance/casd; §60 `group` filters to one product group */
   balance: (
     sid: string,
-    p: { level: BalanceLevel; months?: number; from?: string; q?: string; only_short?: boolean; group?: string },
+    p: { level: BalanceLevel; months?: number; from?: string; q?: string; only_short?: boolean; group?: string; pgroup?: string; idle?: boolean },
     signal?: AbortSignal,
   ) => get<BalanceOut>(`/api/scenario/${enc(sid)}/balance${qs(p)}`, signal),
   /** one node's plan; §62.5: carries the PTF date and exception counts the balance drawer shows */
@@ -248,10 +250,15 @@ export const api = {
   /** §57 publish CASD ceilings (written as ceiling ForecastDetail rows, then recompute) */
   balanceCasd: (sid: string, rows: BalanceCasdRow[], category = "BASECASD_Current") =>
     post<BalanceCasdOut>(`/api/scenario/${enc(sid)}/balance/casd`, { rows, category }),
+  /** §83 where each planning group keeps its CASD; `by` previews another grouping without saving */
+  casdPlacement: (sid: string, by?: CasdPlacementBy, signal?: AbortSignal) =>
+    get<CasdPlacementOut>(`/api/casd/placement${qs({ sid, by })}`, signal),
+  casdPlacementSave: (sid: string, body: { by: CasdPlacementBy | null; default: string[]; rules: Record<string, string[]> }) =>
+    put<CasdPlacementOut>(`/api/casd/placement${qs({ sid })}`, body),
   /** §69.14 hierarchical balance: CASDP → JDP → SNP tree with the §57.1 month cells of each node; `root` empty = every root of `kind` */
   hbalance: (
     sid: string,
-    p: { root?: string; kind?: "casdp" | "jdp" | "snp"; months?: number; from?: string; q?: string },
+    p: { root?: string; kind?: "casdp" | "jdp" | "snp" | "pbom"; months?: number; from?: string; q?: string },
     signal?: AbortSignal,
   ) => get<HbalanceOut>(`/api/scenario/${enc(sid)}/hbalance${qs(p)}`, signal),
   /** §78.2 per independent demand: available date from the bottom-up pass, on-time quantity, gating part */

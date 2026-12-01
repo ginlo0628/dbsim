@@ -42,7 +42,7 @@ const PRESET_HEX: Record<string, string> = {
   default: "#8c8c8c",
 };
 
-/** Border colour of a block: planning tier first (SNP / JDP / CASDP), then Buy, then the service stage. */
+/** Border colour of a block: an SCM Planning BOM item first, then Buy, then the service stage. */
 function blockColor(b: BopBlock): string {
   const tier = tierColor(b.tier);
   if (tier) return PRESET_HEX[tier];
@@ -106,7 +106,10 @@ function layout(data: BopFlowOut): Layout {
 // ------------------------------------------------------------------- pieces
 
 function LaneLabel({ lane, index }: { lane: BopLane; index: number }) {
+  const { t } = useTranslation("pages");
   const tier = tierColor(lane.tier);
+  // §83: the export's own category value "SNP" reads as the layer's new name
+  const cats = (lane.categories ?? []).filter(Boolean).map((c) => (c === "SNP" ? t("bop.tier.pbom") : String(c)));
   return (
     <div className="ds-bop-flow__lane" style={{ top: PAD_TOP + index * ROW_H, height: ROW_H }}>
       <Tooltip title={lane.label}>
@@ -115,15 +118,15 @@ function LaneLabel({ lane, index }: { lane: BopLane; index: number }) {
       <span className="ds-bop-flow__lane-sub">
         {tier ? (
           <span className="ds-bop-flow__tier" style={{ color: PRESET_HEX[tier], borderColor: PRESET_HEX[tier] }}>
-            {lane.tier}
+            {t("bop.tier.pbom")}
           </span>
         ) : null}
         {lane.uom ? <span>{lane.uom}</span> : null}
       </span>
       {lane.categories?.some(Boolean) ? (
-        <Tooltip title={lane.categories.filter(Boolean).join(" / ")}>
+        <Tooltip title={cats.join(" / ")}>
           <span className="ds-bop-flow__lane-cat">
-            {lane.categories.filter(Boolean).map((c, i) => (
+            {cats.map((c, i) => (
               <span key={i} className="ds-bop-flow__lane-cat-item">{c}</span>
             ))}
           </span>
@@ -180,6 +183,7 @@ function Block({ p, selected, onClick }: BlockProps) {
         </div>
         <div className="ds-bop-flow__block-part">{truncate(b.part, PART_CHARS)}</div>
         <div className="ds-bop-flow__block-site">{b.site}</div>
+        {b.casd?.length ? <span className="ds-bop-flow__casd">CASD</span> : null}
         {b.buys.length ? (
           <Tooltip
             title={

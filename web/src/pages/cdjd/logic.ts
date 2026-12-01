@@ -118,7 +118,7 @@ export interface Model {
   missing: string[];
 }
 
-export const STEPS = ["Receive CD", "CPN to JDP", "SNP split + wafers", "AM review", "JD submitted"] as const;
+export const STEPS = ["Receive CD", "CPN to product", "Planning BOM split + wafers", "AM review", "JD submitted"] as const;
 
 export const STAGE_LABEL: Record<StageKey, string> = {
   receive: "Waiting for CD",

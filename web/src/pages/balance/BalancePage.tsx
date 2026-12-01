@@ -1,5 +1,5 @@
 /* The BUOD workspace (CONTRACTS.md §57.2): headline KPIs over the balance
- * check plus the full BalanceSheet with a page-level default view (CASDP,
+ * check plus the full BalanceSheet with a page-level default view (CASD points,
  * 12 months, balance). CASD editing needs a branch; Enterprise Data shows the
  * branch hint and the shared branch modal. §64.1: a "Quote" action (admins,
  * BUOD planners and planners) opens the ATP / CTP modal; the detail drawer can
@@ -35,7 +35,7 @@ export default function BalancePage() {
       id: "__balance_page",
       name: t("balance.pageTitle"),
       kind: "balance",
-      balance: { level: "CASDP", months: 12, measure: "both", only_short: false },
+      balance: { level: "CASD", months: 12, measure: "both", only_short: false },
     }),
     [t],
   );

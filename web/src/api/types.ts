@@ -494,7 +494,9 @@ export type SheetKind = "table" | "pivot" | "crosstab" | "network" | "bom" | "ba
 
 // ------------------------------------------------------- balance check (§57)
 
-export type BalanceLevel = "CASDP" | "JDP" | "SNP";
+/** §83: CASD = the items their planning group keeps CASD on, PBOM = every SCM Planning BOM item.
+ *  The server still answers the three old levels; the pages no longer ask for them. */
+export type BalanceLevel = "CASD" | "PBOM";
 export type BalanceMeasure = "both" | "demand" | "supply" | "balance" | "casd" | "shortage";
 /** §57.3: the four lines a node expands into with Measure = both */
 export type BalanceLine = "demand" | "supply" | "planned" | "balance";
@@ -510,6 +512,10 @@ export interface BalanceConfig {
   q?: string;
   /** §60: product group filter; empty = all groups */
   group?: string;
+  /** §83: planning group filter (a view choice, not saved with the sheet); empty = all */
+  pgroup?: string;
+  /** §83: also list the items with nothing in the window (a view choice) */
+  idle?: boolean;
 }
 
 export interface BalanceCell {
@@ -558,6 +564,11 @@ export interface BalanceRow {
   fe: boolean;
   /** §60: the node's product group ("default" when none applies); absent on pre-v13 backends */
   group?: string;
+  /** §83: the stages this item carries CASD for; empty = not a CASD point */
+  casd_at?: string[];
+  /** §83: the planning group that decides where CASD sits (id and the name shown) */
+  pgroup?: string;
+  pgroup_label?: string;
   cells: Record<string, BalanceCell>;
   shortage_total: number;
   late_days: number;
@@ -744,7 +755,48 @@ export interface BalanceOut {
   groups?: BalanceGroup[];
   /** §60.4: the balance profile of every group in `groups` */
   profiles?: Record<string, ProductGroupRow>;
+  /** §83: planning groups in this query's range */
+  pgroups?: { id: string; label: string; nodes: number }[];
+  /** §83: how the data set groups its items and whether any CASD placement is saved */
+  placement?: { by: CasdPlacementBy; item_tier: string; configured: boolean };
+  /** §83: items left out because nothing happens in the window (level PBOM with idle=false) */
+  idle_hidden?: number;
   ms: number;
+}
+
+// ------------------------------------------------- CASD placement (§83)
+
+export type CasdPlacementBy = "family" | "tm6" | "technology" | "product_group";
+export interface CasdPlacementGroup {
+  id: string;
+  label: string;
+  /** SCM Planning BOM items in the group */
+  items: number;
+  /** items the group keeps CASD on (as saved) */
+  matched: number;
+  /** the group has a rule of its own; otherwise it follows the default */
+  own: boolean;
+  /** the stage codes in force for the group */
+  points: string[];
+}
+export interface CasdPlacementChoice {
+  code: string;
+  nodes: number;
+  /** set when the code is a sub-segment: the stage codes it sits inside */
+  within: string[];
+}
+export interface CasdPlacementOut {
+  dataset: string;
+  by: CasdPlacementBy;
+  by_options: CasdPlacementBy[];
+  item_tier: string;
+  items: number;
+  default: string[];
+  groups: CasdPlacementGroup[];
+  choices: CasdPlacementChoice[];
+  /** CASD points over all groups */
+  points: number;
+  can_edit: boolean;
 }
 
 // ------------------------------------------------- product groups (§60)
@@ -1866,12 +1918,16 @@ export interface BopNode {
   tier: BopTier | null;
   /** §69.8 set when the node hangs under its parent through the SrcPartMappingToSNP mapping (not a BOM row); qty_per is null then */
   link: BopLink | null;
+  /** §83 the stages this node carries CASD for; empty = not a CASD point */
+  casd?: string[];
+  /** §83 (node endpoint only) the planning group that decides where CASD sits */
+  pgroup?: string | null;
 }
 
 export type BopTier = "CASDP" | "JDP" | "SNP" | "TM32" | "Buy" | "other";
 export type BopLink = "SrcPartMappingToSNP";
 /** which parts /api/bop/endparts lists (§69.8); default end */
-export type BopRootKind = "end" | "snp" | "jdp" | "casdp";
+export type BopRootKind = "end" | "snp" | "jdp" | "casdp" | "pbom";
 
 export interface BopTreeOut {
   root: BopNode;
@@ -2011,6 +2067,8 @@ export interface BopBlock {
   col: number;
   buys: BopFlowBuy[];
   link: BopLink | null;
+  /** §83 the stages this block carries CASD for; empty = not a CASD point */
+  casd?: string[];
 }
 
 /** One material = one swim lane; `blocks` run upstream → downstream. */
@@ -2054,7 +2112,7 @@ export interface BopFlowOut {
 
 // ------------------------------------------- hierarchical balance (§69.14)
 
-export type HbTier = "CASDP" | "JDP" | "SNP";
+export type HbTier = "CASDP" | "JDP" | "SNP" | "PBOM";
 
 /** One node of the CASDP → JDP → SNP tree; `cells` are the same §57.1 cells /balance returns for that node. */
 export interface HbNode {
@@ -2070,6 +2128,13 @@ export interface HbNode {
   shortage_total: number | null;
   late_days: number | null;
   children: HbNode[];
+  /** §83 (kind pbom): the item's stage code, the stages it carries CASD for and its planning group */
+  stage?: string | null;
+  casd_at?: string[];
+  pgroup?: string | null;
+  pgroup_label?: string | null;
+  /** §83: this item is opened under an earlier parent; its children are listed there */
+  repeat?: boolean;
 }
 
 export interface HbalanceOut {
@@ -2081,6 +2146,8 @@ export interface HbalanceOut {
   tree: HbNode[];
   total: number;
   ms: number;
+  /** §83: the tree stopped at the node cap */
+  truncated?: boolean;
 }
 
 // ------------------------------------------------------- §73 master refresh

@@ -247,7 +247,10 @@ MSG = {
     "audit.publish": {"en": "Published {published} allocations as {rows} forecast rows ({category})",
                       "zh": "發布 {published} 筆配置為 {rows} 筆預測（{category}）"},
     # ---- §57 balance / CASD
-    "balance.level": {"en": "level must be CASDP, JDP or SNP", "zh": "level 只能是 CASDP／JDP／SNP"},
+    "balance.level": {"en": "level must be PBOM, CASD, SNP, JDP or CASDP", "zh": "level 只能是 PBOM／CASD／SNP／JDP／CASDP"},
+    "casd.place_role": {"en": "Only an administrator, planner or BUOD can change where CASD is placed",
+                        "zh": "只有管理員、planner 或 BUOD 可以更改 CASD 擺放位置"},
+    "casd.place_by": {"en": "by must be one of {bys}", "zh": "by 只能是 {bys} 其中之一"},
     "balance.from": {"en": "from must be a month in YYYY-MM format", "zh": "from 必須是 YYYY-MM"},
     "casd.rows_required": {"en": "rows must not be empty", "zh": "rows 不可為空"},
     "casd.bad_row": {"en": "row {i}: node (part@site), month (YYYY-MM) and a non-negative qty are required",

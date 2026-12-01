@@ -106,3 +106,5 @@
 
 .ds-bop-flow__lane-cat { display: flex; flex-direction: column; gap: 1px; font-size: 10.5px; color: var(--ds-muted); line-height: 1.2; overflow: hidden; }
 .ds-bop-flow__lane-cat-item { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* §83 the group keeps CASD on this block */
+.ds-bop-flow__casd { position: absolute; top: -9px; left: -6px; font-size: 10px; font-weight: 700; line-height: 16px; padding: 0 5px; border-radius: 8px; background: #C8102E; color: #fff; }

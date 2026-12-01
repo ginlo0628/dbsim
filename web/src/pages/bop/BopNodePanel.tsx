@@ -143,11 +143,9 @@ function RuleChain({ rule, policy }: { rule: BopRule | null; policy: BopPolicy |
 
 // ------------------------------------------------------------ trunk mapping (§69.8)
 
-const MAPPING_KEYS: { key: keyof Pick<BopMapping, "tm6" | "snp" | "jdp" | "casdp">; label: string }[] = [
+const MAPPING_KEYS: { key: keyof Pick<BopMapping, "tm6" | "snp">; label: string }[] = [
   { key: "tm6", label: "TM6" },
-  { key: "snp", label: "SNP" },
-  { key: "jdp", label: "JDP" },
-  { key: "casdp", label: "CASDP" },
+  { key: "snp", label: "SCM Planning BOM" },
 ];
 
 function MappingBlock({ mapping, onSelect, onSetRoot }: { mapping: BopMapping | null; onSelect: (name: string) => void; onSetRoot: (name: string) => void }) {
@@ -236,6 +234,8 @@ export default function BopNodePanel({ data, loading, error, nodeId, onSelect, o
   }
 
   const n = data.node;
+  // §83: the CASDP / JDP parts are no longer a tier of the pages, so they are not listed as parents
+  const shownParents = (data.parents ?? []).filter((x: BopParentRef) => !/^(CASDP|JDP)-/.test(x.node));
   const yesNo = (b: boolean) => (b ? t("bop.panel.yes") : t("bop.panel.no"));
   const attrs = [
     { key: "type", label: t("bop.panel.type"), value: n.type },
@@ -333,9 +333,9 @@ export default function BopNodePanel({ data, loading, error, nodeId, onSelect, o
 
         <section>
           <h3>{t("bop.panel.parents")}</h3>
-          {data.parents?.length ? (
+          {shownParents.length ? (
             <div className="ds-bop-panel__parents">
-              {data.parents.map((p: BopParentRef) => (
+              {shownParents.map((p: BopParentRef) => (
                 <Button key={p.node} size="small" type="link" className="ds-bop-panel__parent" onClick={() => onSelect(p.node)} style={{ padding: 0, height: "auto" }}>
                   {p.node}
                   {p.link ? <LinkTag /> : fmtQty(p.qty_per) ? <span className="ds-bop-title__qty">×{fmtQty(p.qty_per)}</span> : null}
