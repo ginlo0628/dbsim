@@ -123,7 +123,12 @@ CALCULATED = ["PlannedOrder", "NodePlan", "CASD", "Shortage", "DependentDemand",
               # section 64 (v17): promising, allocation and full-level pegging output
               "ATP", "Allocation", "WhereUsedDemand", "WhereUsedSupply",
               # section 74 / 75: attribute allotment and the MLS activity log
-              "AttributeAllotment", "MLSActivity"]
+              "AttributeAllotment", "MLSActivity",
+              # section 78: the bottom-up availability pass and owner-filtered pegging
+              "CTPDemand", "CTPPlannedOrder", "SupplyDemand", "WhereConsumedForDemand", "LateSupply",
+              "WhereConsumed",
+              # section 79: rescheduled receipts, constraint capacity inside the availability pass
+              "RescheduleRecommendation", "CTPCapacity"]
 
 LAYERS = {
     "input": {
@@ -513,6 +518,56 @@ TABLES = {
                          "Per searched top-level demand and round: every candidate tried, its trial lateness "
                          "and which one was chosen (only with LoggingRule = UnsatisfiedDemand)",
                          key="demand_ref"),
+    # ---- calculated, section 78 ----
+    "CTPDemand": _calc("需求可用日（往上算）",
+                       "每筆獨立需求由最底層的料一層層往上算出的可用日、準時量、遲交量與卡關料（GatingPart）",
+                       "Demand Availability (CTP)",
+                       "Per independent demand, computed bottom-up from the purchased parts: available date, "
+                       "on-time and late quantity, and the gating part",
+                       key="demand", spec="Mfg::IndependentDemand.AvailableDate"),
+    "CTPPlannedOrder": _calc("計畫單可用日",
+                             "每張計畫單依子件到料算出的可用日與準時量（往上算的每一層）",
+                             "CTP Planned Order",
+                             "Per planned order: the available date and on-time quantity its components allow",
+                             key="ref", spec="Mfg::CTPPlannedOrder"),
+    "SupplyDemand": _calc("單階供需分配",
+                          "每個節點哪批供給分給哪筆需求多少（依 Maestro 的分配規則：晚到的料給最低優先、最晚的需求）",
+                          "Supply Demand",
+                          "Per node, which supply went to which demand and how much (Maestro's allotment: late "
+                          "supply goes to the lowest-priority, latest demand)",
+                          spec="Mfg::SupplyDemand"),
+    "WhereConsumedForDemand": _calc("需求用到哪些料（全階）",
+                                    "指定需求（owner）往下每一層用到哪些供給多少、需要日與可用日；要先指定需求才會算",
+                                    "Where Consumed For Demand",
+                                    "For the given demands (owner), every supply consumed at every level with need "
+                                    "and available dates; computed only for an owner",
+                                    key="demand", spec="Mfg::WhereConsumedForDemand"),
+    "LateSupply": _calc("遲到的供給",
+                        "指定需求（owner）鏈上可用日晚於需要日的供給",
+                        "Late Supply",
+                        "Supplies on the given demands' chains (owner) available after their need date",
+                        key="demand", spec="Mfg::LateSupply"),
+    "WhereConsumed": _calc("料用到哪些需求（全階）",
+                           "指定料號＠廠區（owner）的每批供給最後服務哪些頂層需求多少；要先指定料號才會算",
+                           "Where Consumed",
+                           "For the given part @ site (owner), which top-level demands each supply ends up "
+                           "serving; computed only for an owner",
+                           key="supply_ref", spec="Mfg::WhereConsumed"),
+    # ---- calculated, section 79 ----
+    "RescheduleRecommendation": _calc("在途單改期建議",
+                                      "狀態為 Reschedulable／RecommendOnly 的在途單：計畫在哪天需要它（建議日）、"
+                                      "往上算用哪天當可用日；沒有需要的在途單建議日留空",
+                                      "Reschedule Recommendation",
+                                      "Receipts whose status is Reschedulable / RecommendOnly: the date the plan "
+                                      "needs them (recommended) and the date the availability pass uses; empty "
+                                      "when nothing needs the receipt",
+                                      key="ref", spec="Mfg::ScheduledReceipt.RecommendedDate"),
+    "CTPCapacity": _calc("往上算的產能使用",
+                         "受限（Constrained）產能在往上算裡每桶給出去多少、還剩多少",
+                         "CTP Constraint Usage",
+                         "Per Constrained constraint and bucket: the capacity the availability pass handed "
+                         "out and what is left",
+                         key="constraint", spec="Mfg::ConstraintAvailable"),
 }
 
 

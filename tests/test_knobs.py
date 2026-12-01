@@ -297,7 +297,8 @@ def plan_net(H):
     ED1 --qp 2, scrap .05--> SUB@F1 (Make lt 3, own demand 50) <--qp 1-- ED2
     SUB --qp 3--> RAW@F1 (Buy; sources PS-RAW1 prio 1 lt 10 min 100 mult 50,
                           PS-RAW2 prio 2 lt 30; receipt 100 @11-01)
-    SUB --qp 1--> MOV@F1 (Transfer lt 2 from F2) -> MOV@F2 (Buy lt 7)
+    SUB --qp 1--> MOV@F1 (Transfer lt 2 from F2) -> MOV@F2 (Buy lt 7); a second
+         Transfer row (priority 2) from MOV@F3 (Buy lt 4) -- section 78.1
     SNPtoJDPtoCASDP maps ED1 / ED2 under CFG so the Balance view has rows.
     """
     store, base = H.build_scn(
@@ -310,6 +311,9 @@ def plan_net(H):
             H.mk_part("RAW", "F1", type="Buy", lead_time=10, min_qty=100.0, multiple_qty=50.0),
             H.mk_part("MOV", "F1", type="Transfer", lead_time=2),
             H.mk_part("MOV", "F2", type="Buy", lead_time=7),
+            # section 78.1: a second, lower-priority Transfer source, so the
+            # Transfer source rule has something to choose between
+            H.mk_part("MOV", "F3", type="Buy", lead_time=4),
         ],
         boms=[
             H.mk_bom("CB1", "CFG", "ED1", bom_type="Planning", option_ratio=60.0),
@@ -336,6 +340,7 @@ def plan_net(H):
             H.mk_source("PS-RAW1", "RAW", "Buy", lead_time=10, priority=1),
             H.mk_source("PS-RAW2", "RAW", "Buy", lead_time=30, priority=2),
             H.mk_source("PS-MOV", "MOV", "Transfer", site="F1", source_site="F2", lead_time=2),
+            H.mk_source("PS-MOV3", "MOV", "Transfer", site="F1", source_site="F3", lead_time=2, priority=2),
         ],
         forecast=[
             _fd("FC1", "CASD", "ED1", 1200.0, "2026-11-30"),
@@ -1397,6 +1402,10 @@ def test_wave_3_knobs_are_implemented_and_the_rest_of_the_wave_stays_planned():
         "PartType.ATPCTPRule", "Part.IncrementalRule", "SupplyStatus.AvailableDateLimit",
         "OrderPriority.TwoDatePlanningRule", "IndependentDemand.RequestDate",
         "GlobalSetting.PeggingDepth",
+        # section 78.1: which Transfer rows an order feeds (wave-3 sourcing record)
+        "GlobalSetting.TransferSourceRule",
+        # section 79.3: on-time reallocation inside the availability pass
+        "PartType.OnTimeAllocationRule", "Part.UnsatisfiedDemandTolerance", "GlobalSetting.ForecastCalendar",
         "OrderPriority.AllocationType", "GlobalSetting.AllocationBucket", "PartType.SupplyShareRule",
         "Part.SupplyShareFence", "PartType.AllotmentRule",
         "PartType.PoolRule", "PartType.PoolFlowToCommon", "Part.Pool", "IndependentDemand.Pool",
@@ -1422,7 +1431,8 @@ def test_wave_3_knobs_are_implemented_and_the_rest_of_the_wave_stays_planned():
     assert {"KanbanBinQty", "KanbanBins"} <= set(SCHEMA["PartSource"])
     for t in ("IndependentDemand", "OnHand", "ScheduledReceipt"):
         assert "Pool" in SCHEMA[t], t
-    assert registry.CALCULATED[-6:-2] == ["ATP", "Allocation", "WhereUsedDemand", "WhereUsedSupply"]
+    i = registry.CALCULATED.index("ATP")      # sections 74 / 75 / 78 tables follow them
+    assert registry.CALCULATED[i:i + 4] == ["ATP", "Allocation", "WhereUsedDemand", "WhereUsedSupply"]
 
 
 # =============================================================================
@@ -1579,9 +1589,111 @@ def test_sections_74_75_knobs_are_wave_4_or_flipped_wave_3():
     assert knobs.KNOBS["DemandType.PlanningRule"].status == "implemented"
     assert knobs.KNOBS["GlobalSetting.MultiLevelSearchRule"].allowed() == ["PerPart", "Use", "Ignore"]
     assert registry.GOVERNS["AttributeMapType"] == [("AttributeMap", "Type")]
-    assert registry.CALCULATED[-2:] == ["AttributeAllotment", "MLSActivity"]
+    i = registry.CALCULATED.index("AttributeAllotment")    # section 78 tables follow them
+    assert registry.CALCULATED[i:i + 2] == ["AttributeAllotment", "MLSActivity"]
     for t in ("IndependentDemand", "ForecastDetail", "OnHand", "ScheduledReceipt", "PartSource"):
         assert {"Attribute1", "Attribute2"} <= set(SCHEMA[t]), t
     left = {k.name for k in knobs.KNOBS.values() if k.family == "mls" and k.status == "planned"}
     assert left == {"MultiLevelSearchRule.ShortTermExcess", "MultiLevelSearchRule.ScheduledSupplyRule",
                     "GlobalSetting.MLSSynchronizationRule", "OrderPriority.MLSAllocationRule"}
+
+
+# =============================================================================
+# 13. section 79 (Maestro parity of the availability pass): the plan
+#     observable grows the availability pass's answer (CTPDemand rows and the
+#     planned orders' segments) and the probe network an on-time-allocation
+#     part: OTA (PartType Ota = ImproveWithTolerance, no orders) with D-OTA1
+#     due 11-02 and D-OTA2 due 11-16 of one priority, receipts on 11-10 and
+#     11-30. Plain allotment gives D-OTA1 the 11-10 receipt and D-OTA2 the
+#     11-30 one (both late); ImproveWithTolerance (tolerance 0 weeks) moves
+#     11-10 to D-OTA2 (on time) and 11-30 to D-OTA1; a tolerance of 2 weeks
+#     or a Month calendar keeps the plain allotment.
+# =============================================================================
+_plan_net_v78 = plan_net
+_plan_digest_v78 = plan_digest
+
+
+def _wave79_grow(store):
+    t_part, t_src = store.table("Part"), store.table("PartSource")
+    t_id, t_sr = store.table("IndependentDemand"), store.table("ScheduledReceipt")
+    pt, op = store.table("PartType"), store.table("OrderPolicy")
+    if pt.idx_of("Ota") is None:
+        pt.append({"id": "Ota", "value": "Ota", **knobs.seed_defaults("PartType"),
+                   "processing_rule": "MRP", "explode_rule": "Always", "safety_stock_rule": "Always",
+                   "description": "On-time allocation probe"})
+    pt.set(pt.idx_of("Ota"), "on_time_allocation_rule", "ImproveWithTolerance")
+    if op.idx_of("OtaNo") is None:
+        op.append(registry.policy_row("OrderPolicy", "OtaNo"))
+    op.set(op.idx_of("OtaNo"), "order_generation_rule", "NoOrders")
+    t_part.append({"id": "OTA@F1", "Name": "OTA", "Site": "F1", "Description": "OTA", "Type": "Ota",
+                   "UnitOfMeasure": "EA", "ProductFamily": "GEN", "SafetyStock": 0.0,
+                   "SafetyStockPolicy": "Default", "MultiLevelSearchRule": "Default",
+                   "ExcessFence": 0, "MinimumShelfLife": 0, "SupplyShareFence": 0,
+                   "UnsatisfiedDemandTolerance": 0})
+    t_src.append({"id": "AUTO-OTA@F1", "PartName": "OTA", "Site": "F1", "SupplierId": "INTERNAL",
+                  "SourceId": "AUTO-OTA@F1", "Type": "Buy", "Priority": 1, "FixedLeadTime": 0,
+                  "DockToStockLeadTime": 0, "MinimumQty": 0.0, "MultipleQty": 0.0, "Yield": 1.0,
+                  "OrderPolicy": "OtaNo", "MaximumQty": 0, "PlanningTimeFence": 0,
+                  "KanbanBinQty": 0, "KanbanBins": 0})
+    for did, due in (("D-OTA1", "2026-11-02"), ("D-OTA2", "2026-11-16")):
+        t_id.append({"id": did, "Id": did, "Line": "1", "Site": "F1", "PartName": "OTA", "Customer": "C1",
+                     "OrderType": "Forecast", "OrderPriority": 1, "DueDate": due, "RequestDate": due,
+                     "Quantity": 100.0, "Status": "Open", "Pool": None})
+    for rid, due in (("R-OTA1", "2026-11-10"), ("R-OTA2", "2026-11-30")):
+        t_sr.append({"id": rid, "Id": rid, "Line": "1", "Site": "F1", "Type": "PO", "PartName": "OTA",
+                     "Status": "Open", "Supplier": "INTERNAL", "StartDate": due, "DueDate": due,
+                     "Quantity": 100.0, "ExpiryDate": None, "Pool": None})
+    return store
+
+
+def plan_net(H):  # noqa: F811 -- the section 79 network wraps the section 74 / 75 one
+    store, base = _plan_net_v78(H)
+    _wave79_grow(store)
+    return store, base
+
+
+def availability_rows(sc, res):
+    from engine import available
+
+    av = available.compute(sc, res, TODAY)
+    tops = sorted(tuple(sorted((k, str(v)) for k, v in r.items())) for r in av.summary_rows())
+    segs = sorted((n, ref, tuple((g.avail, g.qty) for g in s.segs))
+                  for (n, ref), s in av.supplies.items() if s.kind == "planned")
+    return [tops, segs]
+
+
+def plan_digest(sc):  # noqa: F811 -- the section 74 / 75 observable plus the availability pass
+    res = plan(sc, today=TODAY)
+    return sha([_plan_digest_v78(sc), availability_rows(sc, res)])
+
+
+for _p in NODE_PASSES + ("global", "promise"):
+    OBSERVABLE[_p] = plan_digest
+
+INPUT_PROBES["Part.UnsatisfiedDemandTolerance"] = ("Part", "OTA@F1", 2)
+
+
+def test_section_79_knobs_are_implemented():
+    for n in ("SupplyStatus.RescheduleRule", "PartType.OnTimeAllocationRule", "Part.UnsatisfiedDemandTolerance",
+              "GlobalSetting.ForecastCalendar"):
+        assert knobs.KNOBS[n].status == "implemented", n
+    assert knobs.KNOBS["GlobalSetting.ForecastCalendar"].allowed() == ["Everyday", "Week", "Month"]
+    assert knobs.KNOBS["PartType.OnTimeAllocationRule"].allowed() == ["Normal", "ImproveWithTolerance"]
+
+
+def test_improve_with_tolerance_moves_the_early_receipt_to_the_demand_it_can_make_on_time(H):
+    from engine import available
+
+    store, base = plan_net(H)
+    res = plan(base, today=TODAY)
+    av = available.compute(base, res, TODAY)
+    d1, d2 = av.tops["D-OTA1"], av.tops["D-OTA2"]
+    assert (d2["available_date"], d2["on_time_qty"]) == ("2026-11-10", 100.0)
+    assert (d1["available_date"], d1["on_time_qty"]) == ("2026-11-30", 0.0)
+    br = base.branch("normal")
+    pt = br.idx_of("PartType", "Ota")
+    br.set("PartType", pt, "on_time_allocation_rule", "Normal")
+    av = available.compute(br, plan(br, today=TODAY), TODAY)
+    assert av.tops["D-OTA1"]["available_date"] == "2026-11-10"
+    assert av.tops["D-OTA2"]["available_date"] == "2026-11-30"
+    br.discard()

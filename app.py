@@ -791,10 +791,13 @@ def _replay_event(ev, meta, skip):
         SCEN_META[sid] = _meta_from_row(row) if row else             _meta_new(created_by=p.get("owner"), description=p.get("description"))
         return "scenario"
     if kind == "change":
-        _replay_change(ST.sc(sid), ST.planner(sid), p["table"], p["key"], p["col"], p["after"])
+        ip = ST.planner(sid)
+        _replay_change(ST.sc(sid), ip, p["table"], p["key"], p["col"], p["after"])
+        _propagate_down(ST.sc(sid), ip.last_recomputed)          # section 79.5
     elif kind == "rows":
-        sc = ST.sc(sid)
-        _insert_rows(sc, ST.planner(sid), [(x["table"], dict(x["row"])) for x in p.get("rows") or []])
+        sc, ip = ST.sc(sid), ST.planner(sid)
+        _insert_rows(sc, ip, [(x["table"], dict(x["row"])) for x in p.get("rows") or []])
+        _propagate_down(sc, ip.last_recomputed)
     elif kind == "demand":
         sc = ST.sc(sid)
         _add_demand(sc, ST.planner(sid), sid, p.get("customer") or "", p.get("product"),
@@ -1933,6 +1936,31 @@ def _apply_one(sc, ip, table, key, col, value):
     return before, sc.get(table, idx, col), stats
 
 
+def _propagate_down(sc, nodes):
+    """Section 79.5: a cell or row written into ``sc`` is read by every
+    scenario below it (the overlay chain: the child sees the parent's value
+    unless it overrode the cell itself), so each of them replans the same
+    nodes. Without this a child kept the plan of the old value until
+    something else dirtied those nodes. Returns [{sid, recomputed, ms}]."""
+    out = []
+    nodes = {n for n in (nodes or ()) if n}
+    if not nodes:
+        return out
+    for target in sc.descendants():
+        tip = ST.planners.get(target.sid)
+        if tip is None or tip.res is None:
+            continue
+        try:
+            tip.invalidate(nodes)
+            tip.recompute()
+        except Exception as e:                      # noqa: BLE001 - fall back to a cold plan
+            _log.warning("propagate to %s: incremental replan failed (%s), replanning in full", target.sid, e)
+            tip.full()
+        out.append({"sid": target.sid, "recomputed": tip.last.get("recomputed", 0),
+                    "ms": tip.last.get("ms", 0.0)})
+    return out
+
+
 def _writable(request, sc):
     """Who may edit a scenario's cells: s0 only an admin (the PoC pages), any
     other scenario its owner or an admin."""
@@ -1957,6 +1985,7 @@ def change(sid: str, body: ChangeIn, request: Request):
         raise
     except Exception as e:                      # noqa: BLE001 - the cell was rolled back
         raise HTTPException(400, msg("change.rolled_back", error=e))
+    propagated = _propagate_down(sc, ip.last_recomputed)
     _log_change(sid, u["username"], body.table, body.key, body.col, before, after,
                 stats.get("recomputed", 0))
     _audit(u["username"], "change", f"{body.table}.{body.col} @ {body.key}", sid=sid)
@@ -1968,6 +1997,7 @@ def change(sid: str, body: ChangeIn, request: Request):
         "total_nodes": stats.get("total_nodes", 0),
         "ms": stats.get("ms", 0.0),
         "summary": summary(sid),
+        "propagated": propagated,
     }
 
 
@@ -1995,7 +2025,7 @@ def simulate(sid: str, body: ChangesIn, request: Request):
     sc, ip = ST.sc(sid), ST.planner(sid)
     u = require_owner(request, sc)
     t0 = perf_counter()
-    applied, failed = 0, []
+    applied, failed, touched = 0, [], set()
     for i, item in enumerate(body.changes or []):
         item = item if isinstance(item, dict) else {}
         table = str(item.get("table") or "")
@@ -2013,12 +2043,14 @@ def simulate(sid: str, body: ChangesIn, request: Request):
             continue
         _log_change(sid, u["username"], table, key, col, before, after,
                     stats.get("recomputed", 0))
+        touched.update(ip.last_recomputed)
         applied += 1
+    propagated = _propagate_down(sc, touched) if applied else []
     if applied or failed:
         _audit(u["username"], "change", msg("audit.simulate", _lang="en", applied=applied,
                                             failed=len(failed)), sid=sid)
     return {"applied": applied, "failed": failed, "kpis": _kpis(sid),
-            "ms": round((perf_counter() - t0) * 1000, 2)}
+            "ms": round((perf_counter() - t0) * 1000, 2), "propagated": propagated}
 
 
 # ------------------------------------------------------------------ §76 row inserts
@@ -2104,6 +2136,7 @@ def insert_rows(sid: str, body: RowsIn, request: Request):
         raise
     except Exception as e:                      # noqa: BLE001 - rolled back
         raise HTTPException(400, msg("change.rolled_back", error=e))
+    propagated = _propagate_down(sc, ip.last_recomputed)
     rows = [{"table": t, "row": r} for t, r in prepared]
     _log_change(sid, u["username"], "*", "", "rows", None, len(rows), stats.get("recomputed", 0),
                 kind="rows", extra={"rows": rows})
@@ -2113,7 +2146,7 @@ def insert_rows(sid: str, body: RowsIn, request: Request):
         counts[t] = counts.get(t, 0) + 1
     return {"inserted": counts, "recomputed": stats.get("recomputed", 0),
             "total_nodes": stats.get("total_nodes", 0), "ms": stats.get("ms", 0.0),
-            "summary": summary(sid)}
+            "summary": summary(sid), "propagated": propagated}
 
 
 # ------------------------------------------------------------------ KPIs (§37)
@@ -3702,6 +3735,7 @@ class PromiseIn(BaseModel):
     date: Optional[str] = None
     due_date: Optional[str] = None
     request_date: Optional[str] = None
+    forward: Optional[bool] = True      # section 79.4: CTP quote also runs the availability pass
 
 
 def _promise_date(label, value):
@@ -3774,7 +3808,8 @@ def api_scenario_ctp(sid: str, body: PromiseIn):
     sc, ip = ST.sc(sid), ST.planner(sid)
     node, part, site, qty, d, req = _promise_args(body)
     _promise_node(sc, node)
-    out = ctp(sc, part, site, qty, d, today=TODAY, base_planner=ip, request_date=req)
+    out = ctp(sc, part, site, qty, d, today=TODAY, base_planner=ip, request_date=req,
+              forward=body.forward is not False)
     out["sid"] = sid
     return out
 
@@ -4473,10 +4508,10 @@ def api_tables(request: Request, sid: str = "s0"):
 
 @app.get("/api/table/{name}")
 def api_table(name: str, sid: str = "s0", offset: int = 0, limit: int = 50,
-              q: str = "", sort: str = "", desc: bool = False):
+              q: str = "", sort: str = "", desc: bool = False, owner: str = ""):
     need_loaded()
     from data.registry import ENUMS
-    from engine.calc_tables import materialize
+    from engine.calc_tables import OWNER, PeggingTooLarge, materialize
 
     meta = _table_meta(name)
     if meta is None:
@@ -4492,16 +4527,19 @@ def api_table(name: str, sid: str = "s0", offset: int = 0, limit: int = 50,
         rows, total = dvt.page_rows(cols, all_rows, q, sort, desc, offset, limit)
         meta = {**meta, "key": dvt.default_key(d, cols)}
     elif meta["layer"] == "calculated":
-        rows, total, cols = materialize(sc, ST.planner(sid), name,
-                                        limit=limit, offset=offset, q=q,
-                                        sort=sort or None, desc=desc)
+        try:
+            rows, total, cols = materialize(sc, ST.planner(sid), name,
+                                            limit=limit, offset=offset, q=q,
+                                            sort=sort or None, desc=desc, owner=owner)
+        except PeggingTooLarge as e:
+            raise HTTPException(400, msg("pegging.too_large", nodes=e.args[0] if e.args else "?"))
     else:
         if not sc.has_table(name):
             raise HTTPException(409, msg("data.table_missing", table=name))
         cols = sc.store.tables[name].colnames
         rows, total = _table_rows_input(sc, name, cols, q, sort, desc, offset, limit)
 
-    return {
+    out = {
         "name": name, "layer": meta["layer"], "zh": meta["zh"],
         "desc": meta["desc"], "editable": meta["editable"],
         "persisted": meta["persisted"], "key": meta["key"],
@@ -4509,6 +4547,76 @@ def api_table(name: str, sid: str = "s0", offset: int = 0, limit: int = 50,
         "offset": offset, "limit": limit,
         "enums": {c: ENUMS[(name, c)] for c in cols if (name, c) in ENUMS},
     }
+    if name in OWNER:
+        # §78.3: owner-filtered -- say what the owner is, and that none was given
+        out["owner"] = {"ref": OWNER[name], "value": owner}
+        if not owner.strip():
+            out["note"] = msg("pegging.owner_required", table=name, owner=OWNER[name])
+    return out
+
+
+# --------------------------------------------------------------------------
+# §78: availability (Maestro's CTP after netting) and owner-filtered pegging
+# --------------------------------------------------------------------------
+
+def _availability(sid):
+    from engine import available
+
+    sc, ip = ST.sc(sid), ST.planner(sid)
+    return available.compute(sc, ip.result(), ip.today), sc
+
+
+@app.get("/api/scenario/{sid}/available")
+def api_available(sid: str, demands: str = "", q: str = "", late_only: bool = False, limit: int = 200):
+    """§78.2: per independent demand, the available date the bottom-up pass
+    gives, the on-time quantity and the gating part. ``demands`` limits it to
+    those ids; ``q`` filters on demand / part / site / gating part."""
+    need_loaded()
+    av, _sc = _availability(sid)
+    ids = [d.strip() for d in demands.split(",") if d.strip()]
+    rows = av.summary_rows(ids or None)
+    if q.strip():
+        needle = q.strip().lower()
+        rows = [r for r in rows if any(needle in str(r.get(k) or "").lower()
+                                       for k in ("demand", "part", "site", "gating_part", "node"))]
+    if late_only:
+        rows = [r for r in rows if r["available_date"] is None or r["late_days"]]
+    rows.sort(key=lambda r: (-(r["late_days"] if r["late_days"] is not None else 10 ** 6), r["due"], r["demand"]))
+    total = len(rows)
+    limit = max(1, min(int(limit), 2000))
+    late = sum(1 for r in av.tops.values() if r["available_date"] is None or r["late_days"])
+    return {"rows": rows[:limit], "total": total, "demands": len(av.tops), "late_demands": late, "ms": av.ms}
+
+
+@app.get("/api/scenario/{sid}/available/demand")
+def api_available_demand(sid: str, id: str):
+    """§78.3 owner = IndependentDemand: the demand's availability, every supply
+    it consumed at every level (WhereConsumedForDemand) and its late supplies."""
+    need_loaded()
+    from engine import available
+
+    av, _sc = _availability(sid)
+    if id not in av.tops:
+        raise HTTPException(404, msg("data.row_not_found", table="IndependentDemand", key_col="id", key=id))
+    rows = available.consumed_for_demand(av, [id])
+    return {"demand": av.tops[id], "consumed": rows, "late": [r for r in rows if r["late"]]}
+
+
+@app.get("/api/scenario/{sid}/available/supply")
+def api_available_supply(sid: str, node: str, supply: str = ""):
+    """§78.3 owner = Part@Site: which top demands each supply of ``node`` (or
+    only ``supply``) ends up serving, with the node's supplies and allotments."""
+    need_loaded()
+    from engine import available
+
+    av, _sc = _availability(sid)
+    sups = []
+    for (n, ref), s in sorted(av.supplies.items()):
+        if n != node or (supply and ref != supply):
+            continue
+        sups.append({"ref": ref, "kind": s.kind, "qty": s.qty,
+                     "segments": [{"date": g.avail, "qty": g.qty} for g in s.segs]})
+    return {"node": node, "supplies": sups, "rows": available.where_consumed(av, node, supply or None)}
 
 
 class CellIn(BaseModel):
@@ -4561,6 +4669,7 @@ def api_table_cell(name: str, body: CellIn, request: Request):
 
     before = sc.get(name, idx, body.col)
     stats = ip.apply_change(name, idx, body.col, value)
+    propagated = _propagate_down(sc, ip.last_recomputed)
     _log_change(body.sid, u["username"], name, body.key, body.col, before,
                 sc.get(name, idx, body.col), stats.get("recomputed", 0))
     _audit(u["username"], "control" if meta["layer"] == "control" else "change",
@@ -4572,6 +4681,7 @@ def api_table_cell(name: str, body: CellIn, request: Request):
         "total_nodes": stats.get("total_nodes", 0),
         "ms": stats.get("ms", 0.0),
         "summary": summary(body.sid),
+        "propagated": propagated,
     }
 
 

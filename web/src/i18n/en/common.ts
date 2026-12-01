@@ -1,7 +1,7 @@
 /* English strings for the shell, shared components, auth and login. */
 const common = {
   app: { brand: "DeltaSim", product: "Supply Planning", title: "DeltaSim Supply Planning" },
-  nav: { home: "Home", scenarios: "Scenarios", workbooks: "Workbooks", bop: "BOM × BOP", dashboards: "Dashboards", demand: "Demand", balance: "Balance", hbalance: "Hierarchy balance", derived: "Derived tables", admin: "Admin" },
+  nav: { home: "Home", scenarios: "Scenarios", workbooks: "Workbooks", bop: "BOM × BOP", dashboards: "Dashboards", demand: "Demand", cdjd: "CD to JD", balance: "Balance", hbalance: "Hierarchy balance", promise: "Availability & pegging", derived: "Derived tables", admin: "Admin" },
   header: {
     searchPlaceholder: "Search parts, scenarios, workbooks…",
     scenario: "Scenario",

@@ -517,9 +517,13 @@ _k("SupplyStatus.ProcessingRule", None, "netting", "order", "enum",
    "Ignore ＝ 此狀態的在途單不算供給（淨算與 Balance 皆不算）")
 _k("SupplyStatus.RescheduleRule", "SupplyStatus.RescheduleRule", "netting", "order", "enum",
    ("FromOrder", "Reschedulable", "RecommendOnly", "RecommendIfType", "NonReschedulable", "Received",
-    "Scheduled"), "Scheduled", "SupplyStatus", "reschedule_rule", "shape", P, 1,
-   "Whether receipts in this status may be moved by the plan",
-   "此狀態的在途單是否可被計畫改期")
+    "Scheduled"), "Scheduled", "SupplyStatus", "reschedule_rule", "shape", I, 1,
+   "Reschedulable / RecommendOnly: a receipt in this status is netted where the plan needs it "
+   "(its recommended date) and is no supply where nothing needs it; Reschedulable makes it "
+   "available on the recommended date, RecommendOnly only on its own due date "
+   "(RescheduleRecommendation lists both). Any other rule: counted on its due date",
+   "Reschedulable／RecommendOnly ＝ 此狀態的在途單在計畫需要的那天（建議日）才用，沒有需要就不算供給；"
+   "Reschedulable 在建議日就可用，RecommendOnly 仍到自己的到期日才可用（RescheduleRecommendation 列出兩者）；其他 ＝ 照到期日算")
 _k("SupplyStatus.ExpediteLimit", "SupplyStatus.ExpediteLimit", "netting", "order", "enum",
    ("Past", "DueDate", "PTFDate", "RunDate"), "RunDate", "SupplyStatus", "expedite_limit", "shape",
    P, 1, "Earliest date a receipt in this status may be pulled in to",
@@ -920,9 +924,11 @@ _k("Part.IncrementalRule", "IncrementalRule.ProcessingRule", "promising", "part"
    "Off", "Part", "IncrementalRule", "promise", I, 3,
    "On: a CTP quote may be met in batches -- the response lists one segment (date, qty) per "
    "piece (what stock covers at the due date, what each planned order covers when it can be "
-   "built); Off: one promise date for the whole quantity",
-   "On ＝ CTP 試算可分批可得——回傳多段 (date, qty)（庫存可供的部分在到期日、各計畫單可供的部分在可得日）；"
-   "Off ＝ 整張單一個承諾日")
+   "built) -- and the availability pass splits this part's planned orders by the dates their "
+   "components arrive; Off: one promise date for the whole quantity, an order is available when "
+   "its last component is",
+   "On ＝ CTP 試算可分批可得——回傳多段 (date, qty)（庫存可供的部分在到期日、各計畫單可供的部分在可得日），"
+   "往上算時此料件的計畫單也依子件到料日拆段；Off ＝ 整張單一個承諾日，計畫單等最後一個子件到齊才可用")
 _k("SupplyStatus.AvailableDateLimit", "SupplyStatus.AvailableDateLimit", "promising", "order", "enum",
    ("CalcStart", "Now", "Due"), "CalcStart",
    "SupplyStatus", "available_date_limit", "promise", I, 3,
@@ -949,15 +955,36 @@ _k("PartType.SupplyAllocationRule", "PartType.SupplyAllocationRule", "promising"
    "供給依可用量或依 MRP 計畫分配給需求")
 _k("PartType.OnTimeAllocationRule", "PartType.OnTimeAllocationRule", "promising", "part", "enum",
    ("Normal", "ImproveWithTolerance"), "Normal", "PartType", "on_time_allocation_rule", "promise",
-   P, 3, "Allow slightly late supply to count as on time within a tolerance",
-   "容許範圍內的略遲供給是否視為準時")
+   I, 3, "ImproveWithTolerance: after allotting, supply later than its demand's tolerance date "
+   "(the GlobalSetting.ForecastCalendar interval of the due date plus "
+   "Part.UnsatisfiedDemandTolerance intervals) is freed and handed out again -- to each "
+   "unsatisfied demand the latest free supply still inside its tolerance, then the earliest free "
+   "supply -- so more demands are on time; Normal: the allotment stands",
+   "ImproveWithTolerance ＝ 分配完後，比需求容許日（到期日所在 ForecastCalendar 區間再加 Part.UnsatisfiedDemandTolerance 個區間）"
+   "還晚的供給收回重分：先給每張未滿足需求容許日內最晚的空供給，再給最早的空供給，讓更多需求準時；Normal ＝ 分配不動")
 _k("SupplyStatus.IncrementalSplit", "SupplyStatus.IncrementalSplit", "promising", "order", "enum",
    ("FromPart", "Off"), "Off", "SupplyStatus", "incremental_split", "promise", P, 3,
    "Split receipts when promising incrementally", "逐筆承諾時是否拆分在途單")
 _k("Part.UnsatisfiedDemandTolerance", "Part.UnsatisfiedDemandTolerance", "promising", "part", "number",
-   None, 0.0, "Part", "UnsatisfiedDemandTolerance", "promise", P, 3,
-   "Shortfall below which a demand still counts as satisfied when promising; not read yet",
-   "承諾時小於此量的缺口仍視為滿足；引擎尚未讀")
+   None, 0.0, "Part", "UnsatisfiedDemandTolerance", "promise", I, 3,
+   "Forecast-calendar intervals after the due date's interval that supply may arrive in and "
+   "still count as on time when PartType.OnTimeAllocationRule = ImproveWithTolerance",
+   "PartType.OnTimeAllocationRule ＝ ImproveWithTolerance 時，到期日所在區間之後再幾個 ForecastCalendar 區間內到的供給仍算準時")
+_k("GlobalSetting.ForecastCalendar", "PlanningCalendars.ForecastCalendar", "promising", "global", "enum",
+   ("Everyday", "Week", "Month"), "Week", "GlobalSetting", "forecast_calendar", "promise", I, 3,
+   "Interval Part.UnsatisfiedDemandTolerance counts in: a demand's tolerance date is the end of "
+   "the interval holding its due date, that many intervals later (Everyday = days)",
+   "Part.UnsatisfiedDemandTolerance 的計算區間：需求容許日 ＝ 到期日所在區間的最後一天再往後幾個區間（Everyday ＝ 以天計）")
+
+# ---- sourcing (78.1): which Transfer rows an order hands its quantity to
+_k("GlobalSetting.TransferSourceRule", "PartSource.Priority (the primary source supplies the order)",
+   "sourcing", "global", "enum", ("All", "Primary"), "All", "GlobalSetting", "transfer_source_rule",
+   "explode", I, 3,
+   "All: a planned order hands its full quantity to every Transfer row of the node (pre-78 behaviour); "
+   "Primary: only to the source that supplies the order (lowest Priority, effective on its due date "
+   "with SourceEffectivity = Y) -- one supplying site, as Maestro sources it",
+   "All ＝ 計畫單把全量推給節點上每一列 Transfer 來源（78 之前的行為）；Primary ＝ 只推給供應這張單的來源"
+   "（Priority 最小者，SourceEffectivity ＝ Y 時取到期日有效者）——一張單一個供應站點，與 Maestro 相同")
 
 # ---- pegging (64.4)
 _k("GlobalSetting.PeggingDepth", "RR_Analytics_WhereConsumedForSupply_MaxLevel", "pegging", "global",

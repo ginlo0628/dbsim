@@ -19,11 +19,15 @@ export function AppNav() {
     { to: "/bop", label: t("nav.bop") },
     { to: "/dashboards", label: t("nav.dashboards") },
     ...(wide || role === "am" ? [{ to: "/demand", label: t("nav.demand") }] : []),
+    // CD to JD on user tables (pages/cdjd): the AM workspace after the Temporal demo, same roles as Demand
+    ...(wide || role === "am" ? [{ to: "/cdjd", label: t("nav.cdjd") }] : []),
     ...(wide || role === "buod" || role === "ppd"
       ? [
           { to: "/balance", label: t("nav.balance") },
           // section 69.14: the same balance numbers down the CASDP → JDP → SNP tree, same roles
           { to: "/hbalance", label: t("nav.hbalance") },
+          // section 78: availability (bottom-up after netting) and owner-filtered pegging
+          { to: "/promise", label: t("nav.promise") },
         ]
       : []),
     // section 67.6: planners build derived tables too; admins reach the same

@@ -2607,3 +2607,113 @@ Op = {"op":"insert","row":{...}} | {"op":"update","_id"|"key":{...},"set":{...},
 樂觀鎖衝突、主鍵重複與互換、整批乘 1.1＋復原＋不能復原兩次、被改過不能復原、刪除復原回原 _id、edit_roles、lookup、xlsx 匯入（顯示名稱標題、_delete、忽略欄）、
 匯出再匯入、CSV UTF-8／cp950、SQL 守門五種、唯讀帳號讀不到本庫也寫不了、列上限、ref_ 戳記不變不重抄、API：DDL 只限 admin、存檔驗 SQL、
 pivot 可寫回與樂觀鎖、join 放大／維度不等於主鍵 → 唯讀、圖表工作表、inline 只限作者、HTTP 匯入匯出、真實 ref_Part 列數。
+
+## 78. 往上算（Maestro 的 CTP）、owner 篩選的全階釘對、Transfer 來源規則（2026-11-09）
+起因：老闆的「四大能力」投影片（Backward／Forward 兩輪接力、全階 pegging、Concurrent Planning、案例 HBM 卡關）。對照後發現三個缺口：
+(1) 只有往回推（淨算），沒有「從最底層的料一層層往上算出可用日」的第二輪；(2) 全階 pegging（§64.4）一次串整個網路，0723 上吃到 9–10 GB 仍算不完；
+(3) 一個節點有多列 Transfer 來源時，計畫單把全量推給每一列（需求被乘倍）。本節照廠商文件（RR_DataModel 第 18 章 Capable-to-Promise calculations；
+RR_Author p.482–484 owner reference）補齊，三者皆不改計畫本身的預設結果。
+
+### 78.1 Transfer 來源規則（`GlobalSetting.TransferSourceRule`，explode pass）
+- All（預設＝78 之前的行為）：計畫單把全量推給節點上每一列 Transfer。Primary：只推給供應這張單的來源——節點的主來源（Priority 最小，同值取第一列；
+  SourceEffectivity ＝ Y 時取到期日有效者）；主來源不是 Transfer（例如 Make）就不推。§74 帶名來源的單照舊只推給該來源。
+- 0723 的 DC→3 個 AS 廠、AS 廠→4 個 BP 廠全是同 Priority 的 Transfer，All 下需求最多被乘 12 倍；建議在 0723 設 Primary（目前只在案例情境裡開）。
+
+### 78.2 往上算（`engine/available.py`，淨算之後、不改計畫）
+- 順序：每個節點在它取用的所有子件之後（由實際的相依需求事件建圖，含替代 `SUB:` 與分配 unmet）。
+- 供給段：在手（今天可用；扣掉報廢）、在途／聯產品收料（其日期）、計畫單。計畫單自己的日子＝max(receipt_date, need_date＋late_days)——圍籬、
+  今天的開工夾擠、產能推遲都已在這兩欄。有子件的計畫單依子件到料拆段：前 x 顆要等每個子件都交了 x 顆份（各子件累計曲線取最小），再加前置時間，
+  且不早於自己的日子；子件補不到的份為 None（沒有供給）。
+- 分配（第 18 章 Allocation of supply to demand）：供給依可用日由晚到早；需求兩串——依交期、依優先序，皆由晚／低到早／高。最晚的供給給最晚交期的需求，
+  若對它會遲交：還有多餘供給就先算成多餘，否則給優先序最低、最晚的需求。需求多於供給時先從優先序串頂端（最低優先、最晚）切掉，那部分沒有可用日。
+  `PartType.ATPCTPRule` ＝ Latest 先把最晚的供給切成多餘；Earliest（預設）讓晚到的供給先落到多餘。優先序＝`OrderPriority.PlanningPriority`（越小越重要；
+  非 IndependentDemand 為 100），相依需求帶它所屬頂層需求的優先序。
+- 需求的可用日＝分到的供給中最晚者；準時量＝交期前到的量；一張計畫單內先湊齊料的那幾顆先完成（不另開關，等同廠商的 incremental availability）。
+- 卡關料（GatingPart）：每個供給段記住是誰的日子決定了它——自己的日子（fence／capacity／lead_time／receipt／onhand／plan）或綁住它的子件的卡關料；
+  遲交的頂層需求取最晚那段的卡關料；原因是 capacity 時另給 GatingConstraint（推遲單的 constraint）。
+- 計算表（不存檔、隨計畫重算；結果快取在 PlanResult 上，以節點結果物件的身分為鍵）：`CTPDemand`（每筆獨立需求的可用日、準時量、遲交量與天數、卡關料）、
+  `CTPPlannedOrder`（每張計畫單的可用日與準時量）、`SupplyDemand`（每節點單階分配）。
+
+### 78.3 owner 篩選的全階釘對
+- `WhereConsumedForDemand`（owner＝IndependentDemand）：由指定需求往下，每一層用到哪些供給、需要日、可用日、是否晚到；
+  `LateSupply`（同 owner）：其中可用日晚於需要日者（第 18 章 Late supply calculations）；`WhereConsumed`（owner＝Part@Site）：該節點每批供給最後服務哪些頂層需求、各多少。
+- 釘對沿 78.2 的分配走：一張計畫單的第 k 顆對到各子件分配的第 k 顆（依可用日排序的位置），身分對應、不按比例攤。
+- 沒有 owner 就什麼都不算（API 回 note 說明 owner 要給什麼）；`/api/table/{name}?owner=` 為逗號分隔的需求 id 或節點。
+- 整網表 `WhereUsedDemand`／`WhereUsedSupply`（§64.4）在節點數 > `FULL_PEG_NODE_LIMIT`（5,000）時拒算，回 400 `pegging.too_large` 指向上面三張表。
+
+### 78.4 API 與畫面
+- `GET /api/scenario/{sid}/available?demands=&q=&late_only=&limit=` → `{rows: CTPDemand＋segments, total, demands, late_demands, ms}`；
+  `GET /api/scenario/{sid}/available/demand?id=` → `{demand, consumed, late}`；`GET /api/scenario/{sid}/available/supply?node=&supply=` → `{node, supplies, rows}`。
+- 前端 `/app/promise`「可用日與釘對」（nav 與 Balance 同角色）：需求清單（可用日、準時量、遲交天數、卡關料與原因、分批可交）→ 點一列看逐層用料、遲到的供給 →
+  點「這批影響誰」看由料往上的 WhereConsumed。
+
+### 78.5 與廠商的差異（未做）
+SplitLateSupply 與「重新分配晚到供給以提高準時量」、CTP 內的公平分配、在往上算裡重新排產能（產能仍是淨算時的推遲 §63.1，往上算只承接推遲後的日期）、
+DataDate、VMI、分配覆寫（allotment overrides）。
+
+### 78.6 驗收（tests/test_available.py）
+廠商文件第 18 章的 AAA/BBB/CCC 例（AAA 11-22 可用、卡關 CCC、CCC 與 AAA 兩筆 LateSupply、多餘的 50 個 CCC 不服務任何需求）；投影片案例
+（A 375 準時＋25 個 2/8、B 600 個 2/8、卡關 HBM（圍籬）、各層可用日 12/05→12/15→12/20 與 1/24→2/3→2/8、釘對 3,000＋200／4,800、由料往上 25＋600、
+計畫不動；S1 圍籬 12/1 → 12/30、S2 12/20 → 1/18）；owner 表沒有 owner 為空；Transfer 規則 All／Primary。test_knobs 探針網路加第二列 Transfer（PS-MOV3）。
+
+## 79. 往上算對齊 Maestro：改期的在途單、往上算裡的產能、IncrementalRule、公平分與準時重分配；母情境改動帶到子情境（2026-11-09）
+起因：78.5 列的差異與「四大能力」案例裡找到的兩個問題。照廠商文件 RR_DataModel 第 14 章（netting 的 Supply：Reschedulable／RecommendOnly）、
+第 18 章（Incremental availability、Allocating limited supplies、Improve on-time quantity by reallocating late supply）、第 29 章（Constraint Analysis）補齊。
+預設值下計畫（淨算結果）不變；往上算的預設改了一處：`Part.IncrementalRule` 預設 Off，計畫單不再自動拆段（78.2 是一律拆），要拆的料件設 On（0723 有 15,573 顆是 On）。
+
+### 79.1 改期的在途單（`SupplyStatus.RescheduleRule`，shape＋net pass）
+- Reschedulable／RecommendOnly：在途單不在到期日加進庫存；淨算掃到缺口時（計畫單之前）依到期日順序整張拿來用，用在那天（RecommendedDate）；
+  沒有缺口用到的在途單不算供給。往上算的可用日：Reschedulable ＝ 建議日，RecommendOnly ＝ 自己的到期日（ATP 同）。其他規則照到期日。
+- 池（Pool）、效期批、屬性規劃（PartType.AttributeRule ＝ Net）的料件照舊用到期日。
+- 計算表 `RescheduleRecommendation`（ref、node、rule、qty、due_date、recommended_date、resched_date；沒被用到的兩個日期為空）。
+
+### 79.2 往上算裡的產能（ConstraintType.ProcessingRule ＝ Constrained）
+- 有受限產能的來源，計畫單依 `PlanningPriority`（所屬頂層需求）→ 計算開工日 → ref 排隊，從 max(湊齊料日, 計算開工日) 那桶起吃產能（週／月桶，
+  `ConstraintType.Bucket`；桶容量＝`ConstraintAvailable` 每日 Rate 加總，所有節點共用一本帳）；每顆在拿到產能的桶開始日＋前置時間可用，且不早於到期日。
+  計算開工日＝release_date；淨算推遲過的單（deferred_from）改用 max(今天, 需要日−前置)，到期日改回需要日——推遲由往上算重新排，不再疊加。
+- 最多往後掃 120 桶，掃不到的份沒有可用日。卡關原因 capacity、GatingConstraint ＝ 決定那份的產能。計算表 `CTPCapacity`（constraint、bucket、available、used、remaining）；
+  `CTPPlannedOrder` 加 `gating_constraint`。
+- 淨算的產能 pass（§63.1）照舊整張推遲；往上算的產能是另一本帳，只影響可用日。
+- 差異：同一條產能被幾個節點共用時，節點依往上算的順序（子件先）吃產能，優先序只在同一節點的單之間排；廠商是全部吃這條產能的供給一起依優先序排。
+
+### 79.3 拆段、公平分、準時重分配
+- `Part.IncrementalRule` ＝ On：計畫單依子件到料拆段（78.2 的做法）；Off：整張等最後一個子件，一段。
+- 公平分（`PartType.SupplyShareRule` ＝ Use 的料件）：同一優先序、同一 `GlobalSetting.AllocationBucket` 區間、`OrderPriority.AllocationType` 為 FairShare／EqualShare 的需求，
+  把分到的供給由早到晚重新攤：FairShare 依需求量比例、EqualShare 平均，各自總量不變。
+- `PartType.OnTimeAllocationRule` ＝ ImproveWithTolerance：分配後把晚於需求容許日的供給收回（容許日＝到期日所在 `GlobalSetting.ForecastCalendar` 區間〔Everyday／Week（預設）／Month〕
+  的最後一天，再加 `Part.UnsatisfiedDemandTolerance` 個區間），未滿足的需求依標準順序（CommitLevel High 依優先序、否則依交期）先拿容許日內最晚的空供給，再拿最早的空供給。
+- 淨算留下的 unmet（分配 pass 的短缺、Partial 需求型別）在往上算仍是需求，晚到或多餘的供給仍會分給它（78.2 是直接當沒有可用日）。
+
+### 79.4 CTP 試算走往上算
+`promise.ctp(..., forward=True)` 在試算分支上跑往上算，回 `ctp: {available_date, on_time_qty, late_qty, late_days, gating_part, gating_node, gating_reason,
+gating_constraint, segments, ms}`；`POST /api/scenario/{sid}/ctp` 預設開（body `forward: false` 可關），`/api/ctp` 與 MLS 不跑。
+
+### 79.5 母情境改動帶到子情境
+母情境改一格（`/change`、`/changes`、`/api/table/{name}/cell`）或整列新增（`/rows`）後，底下每個情境（子、孫）重算同一批節點（`_propagate_down`，失敗則整網重算），
+回應多 `propagated: [{sid, recomputed, ms}]`；§46 重播同樣帶下去。之前子情境讀得到新值但計畫不動，要等別的改動弄髒那些節點。
+
+### 79.6 情境比對的天文數字（不是程式問題）
+0723 TM32 的 BOM 在 B2／DummyMFG 一帶有近乎互為子件的兩列（晶圓 ×7128 AS、AS ×0.000287 晶圓），計畫量乘到 1e21–1e40（s0 有 580 個節點 > 1e9）。
+要從資料端修（或在 import 時擋），引擎照資料算。
+
+### 79.7 驗收
+tests/test_available.py：改期（Scheduled 要開單／Reschedulable 拉到 11-20 準時、多的那張不算供給／RecommendOnly 仍 12-01 可用）；IncrementalRule Off 整張 2/8；
+投影片 S3（CoW 每週 250：A 250＠12-20、125＠12-22、25＠12-30，B 225＠12-30、250＠1-05、125＠1-12，B 卡 CoW 產能 CW）；公平分／平均分各半；unmet 收到 11-25 的晚到供給；
+CTP 試算的 ctp 區塊；API：母情境改 Part 與 PartType 後子、孫情境等於整網重算。test_knobs：探針網路加 OTA（ImproveWithTolerance）、計畫觀察值加往上算結果。
+
+## 80. CD to JD 工作區（自建表，照 Temporal demo；2026-12-01）
+
+和 §56 無關（§56 是照 Kinaxis 的做法，寫 DemandAllocation／ForecastDetail）。這裡只用 §77 的自建表與既有 API，不讀寫引擎表，後端沒有新增端點。
+
+- 表（`dbsim_app`）：`cdjd_batch`（Batch；Customer、Version、UnmappedAction Wait|Skip|Reject）、`cdjd_cd`（Batch＋Line；CPN、Month、Qty）、
+  `cdjd_cpn_map`（CPN→JDP）、`cdjd_pbom`（JDP＋SNP；Pct、TM6）、`cdjd_tm6`（GDPW、AS_Test、SortM）、
+  `cdjd_jd_version`（Batch＋JDVersion；Status Draft|Submitted|Rejected、SubmittedBy、Note）、
+  `cdjd_edit`（Batch＋JDVersion＋Line＋SNP；Die、Month、Note）、`cdjd_jd`（同 key；送出時凍結的列＋FrozenAt）。
+- 換算（`web/src/pages/cdjd/logic.ts`，瀏覽器端）：CPN→JDP；顆數依 Planning BOM 比例拆 SNP（最大餘數法，同餘數時 SNP 名稱小的先）；
+  片數＝顆數 ÷（GDPW×AS_Test×SortM）無條件進位；某版本套用「JDVersion ≤ 該版本」中最新的那一列修改（整列取代）。
+- 階段不存：沒有 CD→Waiting for CD；有對不到的列且 Wait→Mapping decision、Reject→Rejected；最新版本 Draft→AM review（已有送出版本則 AM revising）；
+  Submitted→Submitted。JD Current＝對照已過關的批次裡最高的 Submitted 版本。之後套 workflow 引擎時，引擎只要經 `/api/ut/*` 寫這幾欄。
+- 送出（Submit）：先把該版本的列 upsert 進 `cdjd_jd`，再把版本設成 Submitted；兩次寫入不是同一個交易，第二步失敗時重按即可（upsert）。
+- 畫面 `/app/cdjd`（總覽：KPI、五段各有幾批、JD Current 片數×月、最近送出、批次清單）與 `/app/cdjd/:batch`（五段 path、對照決定、
+  配量可直接改、計算過程、版本歷史與兩版比較）。導覽「CD to JD」對 admin／planner／am 顯示。頁面文字目前只有英文。
+- 另有通用 workbook「CD to JD Conversion」（主檔維護用）；在 workbook 裡直接把版本改成 Submitted 不會凍結，要跑 `cdjd/dbsim_freeze.py`。

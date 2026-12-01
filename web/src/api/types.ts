@@ -2510,3 +2510,71 @@ export interface SqlWriteOut {
   dry_run: boolean;
   batches: UtBatchOut[];
 }
+
+// ---- §78 availability (Maestro's CTP after netting) and owner-filtered pegging
+
+export interface AvailSegment {
+  date: string | null;
+  qty: number;
+}
+
+export interface AvailDemand {
+  demand: string;
+  node: string;
+  part: string;
+  site: string;
+  due: string;
+  qty: number;
+  priority: number;
+  available_date: string | null;
+  on_time_qty: number;
+  late_qty: number;
+  late_days: number | null;
+  gating_part: string | null;
+  gating_node: string | null;
+  gating_reason: string | null;
+  gating_constraint: string | null;
+  segments: AvailSegment[];
+}
+
+export interface AvailableOut {
+  rows: AvailDemand[];
+  total: number;
+  demands: number;
+  late_demands: number;
+  ms: number;
+}
+
+export interface ConsumedRow {
+  demand: string;
+  level: number;
+  node: string;
+  supply: string;
+  kind: string;
+  qty: number;
+  need_date: string | null;
+  available_date: string | null;
+  late: boolean;
+}
+
+export interface AvailableDemandOut {
+  demand: AvailDemand;
+  consumed: ConsumedRow[];
+  late: ConsumedRow[];
+}
+
+export interface WhereConsumedRow {
+  supply: string;
+  node: string;
+  demand: string;
+  qty: number;
+  level: number;
+  need_date: string | null;
+  available_date: string | null;
+}
+
+export interface AvailableSupplyOut {
+  node: string;
+  supplies: { ref: string; kind: string; qty: number; segments: AvailSegment[] }[];
+  rows: WhereConsumedRow[];
+}

@@ -324,7 +324,15 @@ def run(ctx):
     def pool_of(ev):
         return (ev.get("pool") or dpool) if pooled else ""
 
-    days = _days(ctx.events, pool_of)
+    # section 79.1 (guide 14, "Supply"): a Reschedulable / RecommendOnly receipt
+    # does not raise the balance on its due date; it is used -- whole, in due
+    # date order -- only where a shortfall appears, before any order is
+    # planned, and a receipt no shortfall needs is not supply at all
+    flex = [ev for ev in ctx.events if ev.get("kind") == "receipt" and ev.get("resched")]
+    events = ([ev for ev in ctx.events if not (ev.get("kind") == "receipt" and ev.get("resched"))]
+              if flex else ctx.events)
+    flex.sort(key=lambda ev: (str(ev["date"]), str(ev.get("ref") or "")))
+    days = _days(events, pool_of)
     # the pools of the node: the default one first (it holds the safety stock
     # and lends to the others), then the rest in a fixed order
     pools = [dpool]
@@ -493,6 +501,19 @@ def run(ctx):
                     gap = gap - take
                     if gap <= EPS:
                         continue
+            while gap > EPS and flex:
+                f = flex.pop(0)
+                rule = f["resched"]
+                use = dict(f, date=day, due_date=f["date"],
+                           avail_date=day if rule == "Reschedulable" else f["date"])
+                out.append(use)
+                receive(f["qty"], p)
+                ctx.resched.append({"ref": f.get("ref"), "node": node, "rule": rule, "qty": f["qty"],
+                                    "due_date": str(f["date"])[:10], "recommended_date": day,
+                                    "resched_date": day if rule == "Reschedulable" else str(f["date"])[:10]})
+                gap = gap - f["qty"]
+            if gap <= EPS:
+                continue
             peg = day_peg[p]
             pev = peg_ev[p]
             if ctx.gen_rule == "NoOrders":
@@ -571,6 +592,10 @@ def run(ctx):
                     gap_row(day, round(need - covered, 6), tgt, peg, "kanban", p)
                     last_ev = None
 
+    for f in flex:
+        # never needed: no recommended date, not supply (guide 14)
+        ctx.resched.append({"ref": f.get("ref"), "node": node, "rule": f["resched"], "qty": f["qty"],
+                            "due_date": str(f["date"])[:10], "recommended_date": None, "resched_date": None})
     _apply_deferrals(ctx, planned, out, ev_by_ref, waive)
     ctx.out = out
     ctx.planned = planned

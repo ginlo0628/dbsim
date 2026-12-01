@@ -1,0 +1,18 @@
+/* /promise (CONTRACTS.md §78) */
+.ds-pr__tools { display: flex; align-items: center; gap: 16px; }
+.ds-pr__tool { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ds-text-weak, #5c5c5c); }
+.ds-pr__foot { font-size: 12px; color: var(--ds-text-weak, #5c5c5c); }
+.ds-pr__late { color: #ba0517; font-weight: 600; }
+.ds-pr__ok { color: #2e844a; }
+.ds-pr__mono { font-family: "Cascadia Mono", Consolas, ui-monospace, monospace; font-size: 12px; }
+.ds-pr__segs { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.ds-pr__seg { padding: 0 6px; border-radius: 4px; background: #eef4ff; color: #0b5cab; font-size: 12px; white-space: nowrap; }
+.ds-pr__seg--late { background: #fdecea; color: #ba0517; }
+.ds-pr__row--sel > td { background: #e8f1fc !important; }
+.ds-pr__row--late > td { background: #fff6f5; }
+.ds-pr__lvl { display: inline-block; min-width: 22px; text-align: center; border-radius: 10px; background: #f3f3f3; font-size: 12px; }
+.ds-pr__grid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 12px; margin-top: 12px; }
+.ds-pr__side { display: grid; gap: 12px; align-content: start; }
+.ds-pr__summary { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; padding: 10px 14px; border-bottom: 1px solid #e5e5e5; font-size: 13px; }
+.ds-pr__clickable .ant-table-row { cursor: pointer; }
+@media (max-width: 1100px) { .ds-pr__grid { grid-template-columns: minmax(0, 1fr); } }

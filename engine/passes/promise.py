@@ -101,6 +101,9 @@ def atp_supplies(sc, res, node, today, pctx=None):
         ref = e.get("ref")
         idx = sc.idx_of("ScheduledReceipt", ref) if (ref and sc.has_table("ScheduledReceipt")) else None
         d = _avail_date(sc, idx, today, pctx) if idx is not None else str(e["date"])[:10]
+        if e.get("avail_date"):
+            # section 79.1: a rescheduled receipt is available on its resched date
+            d = max(d, str(e["avail_date"])[:10])
         supplies.append([d, round(e["qty"], 6), ref or f"receipt:{node}:{e['date']}", 0.0])
     supplies.sort(key=lambda s: (s[0], s[2]))
     demands = [e for e in nr.events if e["kind"] == "demand" and e["qty"] > EPS]
@@ -215,7 +218,12 @@ def _segments(ip, node, did, qty, due_date, late, incremental):
     return [{"date": d, "qty": q} for d, q in sorted(segs.items())]
 
 
-def ctp(sc, part, site, qty, due_date, today=TODAY, keep=False, base_planner=None, request_date=None):
+def ctp(sc, part, site, qty, due_date, today=TODAY, keep=False, base_planner=None, request_date=None,
+        forward=False):
+    """Quote ``qty`` of part @ site due ``due_date`` on a branch. ``forward``
+    (section 79.4) also runs the bottom-up availability pass on the branch's
+    plan and returns its answer for the quote as ``ctp`` -- Maestro's CTP
+    available date, on-time quantity, pieces and gating part / constraint."""
     t0 = perf_counter()
     node = f"{part}@{site}"
     br = sc.branch(f"ctp-{part}-{site}")
@@ -275,6 +283,17 @@ def ctp(sc, part, site, qty, due_date, today=TODAY, keep=False, base_planner=Non
         incremental = resolve("Part.IncrementalRule", part_row=Row(br, "Part", pidx),
                               ctx=PolicyContext(br, ix)) == "On"
     segments = _segments(ip, node, did, float(qty), due_date, late, incremental)
+    forward_out = None
+    if forward:
+        from engine import available
+
+        av = available.compute(br, ip.res, today, roots={node})
+        t = av.tops.get(did)
+        if t is not None:
+            forward_out = {k: t.get(k) for k in ("available_date", "on_time_qty", "late_qty", "late_days",
+                                                 "gating_part", "gating_node", "gating_reason",
+                                                 "gating_constraint", "segments")}
+            forward_out["ms"] = av.ms
 
     sid = None
     if keep:
@@ -296,4 +315,5 @@ def ctp(sc, part, site, qty, due_date, today=TODAY, keep=False, base_planner=Non
         "nodes_recomputed": stats.get("recomputed", 0),
         "ms": round((perf_counter() - t0) * 1000, 3),
         "scenario": sid,
+        **({"ctp": forward_out} if forward else {}),
     }

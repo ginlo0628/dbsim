@@ -615,3 +615,24 @@ INPUT_TABLES |= {"AttributeMap"}
 CONTROL_COLS["AttributeMapType"] = ["id", "value", "supply_selection", "forecast_consumption", "description"]
 CALC_COLS["AttributeAllotment"] = ["node", "demand_ref", "attr", "supply_ref", "supply_kind", "date", "qty"]
 CALC_COLS["MLSActivity"] = ["demand_ref", "level", "node", "action", "param", "late_days", "chosen"]
+
+
+# =============================================================================
+# section 78: the bottom-up availability pass (Maestro's CTP after netting) and
+# the owner-filtered pegging tables join the pins above
+# =============================================================================
+CALC_COLS["CTPDemand"] = ["demand", "node", "part", "site", "due", "qty", "priority", "available_date",
+                          "on_time_qty", "late_qty", "late_days", "gating_part", "gating_node",
+                          "gating_reason", "gating_constraint"]
+CALC_COLS["CTPPlannedOrder"] = ["ref", "node", "part", "site", "qty", "receipt_date", "available_date",
+                                "on_time_qty", "late_days", "gating_node", "gating_reason", "gating_constraint"]
+CALC_COLS["SupplyDemand"] = ["node", "supply_ref", "demand_ref", "qty", "available_date", "need_date"]
+CALC_COLS["WhereConsumedForDemand"] = ["demand", "level", "node", "supply_ref", "kind", "qty", "need_date",
+                                       "available_date", "late"]
+CALC_COLS["LateSupply"] = ["demand", "level", "node", "supply_ref", "kind", "qty", "need_date",
+                           "available_date"]
+CALC_COLS["WhereConsumed"] = ["supply_ref", "node", "demand", "qty", "level", "need_date", "available_date"]
+# section 79
+CALC_COLS["RescheduleRecommendation"] = ["ref", "node", "part", "site", "rule", "qty", "due_date",
+                                         "recommended_date", "resched_date"]
+CALC_COLS["CTPCapacity"] = ["constraint", "bucket", "available", "used", "remaining"]

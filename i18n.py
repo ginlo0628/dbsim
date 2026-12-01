@@ -140,6 +140,12 @@ MSG = {
     "promise.qty_positive": {"en": "qty must be a positive number", "zh": "qty 必須是正數"},
     "promise.date_required": {"en": "date (or due_date) is required, in YYYY-MM-DD format",
                               "zh": "必須給 date（或 due_date），格式為 YYYY-MM-DD"},
+    "pegging.too_large": {"en": "Whole-network full-level pegging is not computed on a network of {nodes} nodes; "
+                                "use WhereConsumedForDemand / WhereConsumed with an owner (a demand or a part)",
+                          "zh": "{nodes} 個節點的網路不做整網全階釘對；請改用 WhereConsumedForDemand／"
+                                "WhereConsumed 並指定 owner（需求或料號）"},
+    "pegging.owner_required": {"en": "{table} is computed only for an owner: pass owner=<{owner}>",
+                               "zh": "{table} 只對指定的 owner 計算：請帶 owner=<{owner}>"},
     "bom.direction": {"en": "direction must be down or up", "zh": "direction 只能是 down 或 up"},
     "bop.kind": {"en": "kind must be one of {kinds}", "zh": "kind 只能是 {kinds} 其中之一"},
     "bom.as_of": {"en": "as_of must be a date in YYYY-MM-DD format", "zh": "as_of 必須是 YYYY-MM-DD"},

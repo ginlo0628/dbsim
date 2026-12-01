@@ -32,7 +32,39 @@ COLUMNS = {
     # section 74 / 75
     "AttributeAllotment": ["node", "demand_ref", "attr", "supply_ref", "supply_kind", "date", "qty"],
     "MLSActivity": ["demand_ref", "level", "node", "action", "param", "late_days", "chosen"],
+    # section 78: the bottom-up availability pass (Maestro's CTP after netting)
+    "CTPDemand": ["demand", "node", "part", "site", "due", "qty", "priority", "available_date",
+                  "on_time_qty", "late_qty", "late_days", "gating_part", "gating_node", "gating_reason",
+                  "gating_constraint"],
+    "CTPPlannedOrder": ["ref", "node", "part", "site", "qty", "receipt_date", "available_date",
+                        "on_time_qty", "late_days", "gating_node", "gating_reason", "gating_constraint"],
+    "SupplyDemand": ["node", "supply_ref", "demand_ref", "qty", "available_date", "need_date"],
+    # owner-filtered (section 78.3): nothing is computed without an owner
+    "WhereConsumedForDemand": ["demand", "level", "node", "supply_ref", "kind", "qty", "need_date",
+                               "available_date", "late"],
+    "LateSupply": ["demand", "level", "node", "supply_ref", "kind", "qty", "need_date", "available_date"],
+    "WhereConsumed": ["supply_ref", "node", "demand", "qty", "level", "need_date", "available_date"],
+    # section 79: rescheduled receipts and the constraint capacity the availability pass used
+    "RescheduleRecommendation": ["ref", "node", "part", "site", "rule", "qty", "due_date", "recommended_date",
+                                 "resched_date"],
+    "CTPCapacity": ["constraint", "bucket", "available", "used", "remaining"],
 }
+
+# section 78.3: the owner reference of each owner-filtered table (what the
+# ``owner`` argument names) -- the guide: "filters go through the owner
+# reference so only those records need to be processed"
+OWNER = {"WhereConsumedForDemand": "IndependentDemand", "LateSupply": "IndependentDemand",
+         "WhereConsumed": "Part@Site"}
+
+# section 78.3: chaining every node's pegging up to every top demand at once
+# (WhereUsedDemand / WhereUsedSupply, section 64.4) multiplies with the sharing
+# of a real network (0723: 9-10 GB, never finished). Above this many nodes the
+# whole-network tables refuse and point at the owner-filtered ones.
+FULL_PEG_NODE_LIMIT = 5000
+
+
+class PeggingTooLarge(ValueError):
+    """The whole-network pegging table was asked for on a network too large."""
 
 # NodePlan over every node at large scale is ~100k rows of pure formatting
 # work; bucketing is only built for as many nodes as a page could show.
@@ -153,10 +185,16 @@ def _pegging_depth(sc):
         return 0
 
 
+def _guard_full_pegging(res):
+    if len(res.nodes) > FULL_PEG_NODE_LIMIT:
+        raise PeggingTooLarge(len(res.nodes))
+
+
 def _where_used_demand(sc, res):
     depth = _pegging_depth(sc)
     if depth <= 0:
         return
+    _guard_full_pegging(res)
     for top, node, sref, qty, level in sorted(res.where_used(depth)):
         yield [top, node, sref, qty, level]
 
@@ -165,6 +203,7 @@ def _where_used_supply(sc, res):
     depth = _pegging_depth(sc)
     if depth <= 0:
         return
+    _guard_full_pegging(res)
     rows = sorted((sref, node, top, qty) for top, node, sref, qty, _lvl in res.where_used(depth))
     for sref, node, top, qty in rows:
         yield [sref, node, top, qty]
@@ -208,11 +247,111 @@ def _casd_rows(sc, ix):
         yield [r.get(c) for c in cols]
 
 
-def materialize(sc, ip, name, limit=50, offset=0, q="", sort=None, desc=False):
+def _owners(owner):
+    return [o.strip() for o in str(owner or "").split(",") if o.strip()]
+
+
+def _ctp_demand(sc, res, today):
+    from engine import available
+
+    av = available.compute(sc, res, today)
+    cols = COLUMNS["CTPDemand"]
+    for ref in sorted(av.tops):
+        t = av.tops[ref]
+        yield [t.get(c) for c in cols]
+
+
+def _ctp_planned_order(sc, res, today):
+    from engine import available
+
+    av = available.compute(sc, res, today)
+    for (node, ref), s in sorted(av.supplies.items()):
+        if s.kind != "planned":
+            continue
+        due = str(s.row["receipt_date"])[:10]
+        dates = [g.avail for g in s.segs]
+        avail = None if (not dates or any(d is None for d in dates)) else max(dates)
+        on_time = round(sum(g.qty for g in s.segs if g.avail is not None and g.avail <= due), 6)
+        late = None if avail is None else max(0, (available._d(avail) - available._d(due)).days)
+        last = max(s.segs, key=lambda g: available._key(g.avail)) if s.segs else None
+        gate = last.gate if (last is not None and (avail is None or avail > due)) else None
+        part, _, site = node.partition("@")
+        yield [ref, node, part, site, s.qty, due, avail, on_time, late,
+               gate[0] if gate else None, gate[1] if gate else None,
+               gate[2] if (gate and len(gate) > 2) else None]
+
+
+def _reschedule(res):
+    """Section 79.1: every Reschedulable / RecommendOnly receipt -- where the
+    netting used it (recommended date) or that nothing needs (both None)."""
+    for node in sorted(res.nodes):
+        part, _, site = node.partition("@")
+        for r in getattr(res.nodes[node], "resched", None) or ():
+            yield [r["ref"], node, part, site, r["rule"], r["qty"], r["due_date"], r["recommended_date"],
+                   r["resched_date"]]
+
+
+def _ctp_capacity(sc, res, today):
+    """Section 79.2: per Constrained constraint and bucket, the capacity the
+    availability pass handed out."""
+    from engine import available
+    from engine.mrp import get_index
+    from engine.passes.global_capacity import available as cap_of
+
+    av = available.compute(sc, res, today)
+    ix = get_index(sc)
+    rules = getattr(av, "capacity_rules", {}) or {}
+    for key in sorted(av.capacity):
+        kind = rules.get(key, "week")
+        for b in sorted(av.capacity[key]):
+            cap = cap_of(ix.cavail.get(key), b, kind)
+            used = av.capacity[key][b]
+            yield [key, b.isoformat(), cap, used, round(cap - used, 6)]
+
+
+def _supply_demand(sc, res, today):
+    from engine import available
+
+    av = available.compute(sc, res, today)
+    for (node, sref), lst in sorted(av.by_supply.items()):
+        for a in lst:
+            yield [node, sref, a.dref, a.qty, a.avail, a.need]
+
+
+def _consumed(sc, res, today, owner, late_only=False):
+    from engine import available
+
+    refs = _owners(owner)
+    if not refs:
+        return
+    av = available.compute(sc, res, today)
+    fn = available.late_supply if late_only else available.consumed_for_demand
+    for r in fn(av, refs):
+        row = [r["demand"], r["level"], r["node"], r["supply"], r["kind"], r["qty"], r["need_date"],
+               r["available_date"]]
+        yield row if late_only else row + [r["late"]]
+
+
+def _where_consumed(sc, res, today, owner):
+    from engine import available
+
+    nodes = _owners(owner)
+    if not nodes:
+        return
+    av = available.compute(sc, res, today)
+    for node in nodes:
+        for r in available.where_consumed(av, node):
+            yield [r["supply"], r["node"], r["demand"], r["qty"], r["level"], r["need_date"], r["available_date"]]
+
+
+def materialize(sc, ip, name, limit=50, offset=0, q="", sort=None, desc=False, owner=""):
     """Return (rows, total, columns) for one calculated table.
 
     Filtering and sorting happen here rather than in the browser because the
-    full table can be far larger than any page the UI would render.
+    full table can be far larger than any page the UI would render. Section
+    78.3: the owner-filtered tables (``OWNER``) compute only for ``owner`` --
+    a comma-separated list of IndependentDemand ids or Part@Site nodes -- and
+    are empty without one.
     """
     from engine.mrp import get_index
 
@@ -220,7 +359,24 @@ def materialize(sc, ip, name, limit=50, offset=0, q="", sort=None, desc=False):
     if cols is None:
         raise KeyError(name)
     res = ip.result()
-    if name == "PlannedOrder":
+    today = getattr(ip, "today", None) or res.today
+    if name == "CTPDemand":
+        rows = list(_ctp_demand(sc, res, today))
+    elif name == "CTPPlannedOrder":
+        rows = list(_ctp_planned_order(sc, res, today))
+    elif name == "SupplyDemand":
+        rows = list(_supply_demand(sc, res, today))
+    elif name == "WhereConsumedForDemand":
+        rows = list(_consumed(sc, res, today, owner))
+    elif name == "LateSupply":
+        rows = list(_consumed(sc, res, today, owner, late_only=True))
+    elif name == "WhereConsumed":
+        rows = list(_where_consumed(sc, res, today, owner))
+    elif name == "RescheduleRecommendation":
+        rows = list(_reschedule(res))
+    elif name == "CTPCapacity":
+        rows = list(_ctp_capacity(sc, res, today))
+    elif name == "PlannedOrder":
         rows = list(_planned_orders(res, get_index(sc)))
     elif name == "NodePlan":
         rows = list(_node_plan(res))

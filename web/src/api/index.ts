@@ -9,6 +9,9 @@ import type {
   AdminScenariosOut,
   AtpIn,
   AtpOut,
+  AvailableDemandOut,
+  AvailableOut,
+  AvailableSupplyOut,
   AuditEvent,
   AuditOut,
   AuditQuery,
@@ -246,6 +249,15 @@ export const api = {
     p: { root?: string; kind?: "casdp" | "jdp" | "snp"; months?: number; from?: string; q?: string },
     signal?: AbortSignal,
   ) => get<HbalanceOut>(`/api/scenario/${enc(sid)}/hbalance${qs(p)}`, signal),
+  /** §78.2 per independent demand: available date from the bottom-up pass, on-time quantity, gating part */
+  available: (sid: string, p: { demands?: string; q?: string; late_only?: boolean; limit?: number }, signal?: AbortSignal) =>
+    get<AvailableOut>(`/api/scenario/${enc(sid)}/available${qs(p)}`, signal),
+  /** §78.3 owner = IndependentDemand: every supply the demand consumed at every level, and its late supplies */
+  availableDemand: (sid: string, id: string, signal?: AbortSignal) =>
+    get<AvailableDemandOut>(`/api/scenario/${enc(sid)}/available/demand${qs({ id })}`, signal),
+  /** §78.3 owner = Part@Site: the top demands each supply of the node ends up serving */
+  availableSupply: (sid: string, p: { node: string; supply?: string }, signal?: AbortSignal) =>
+    get<AvailableSupplyOut>(`/api/scenario/${enc(sid)}/available/supply${qs(p)}`, signal),
   /** §64.1 available-to-promise for one node, quantity and date; never changes the scenario */
   atp: (sid: string, body: AtpIn, signal?: AbortSignal) => post<AtpOut>(`/api/scenario/${enc(sid)}/atp`, body, signal),
   /**

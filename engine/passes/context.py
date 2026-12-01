@@ -213,6 +213,7 @@ class NodeContext:
     safety_pre: list = field(default_factory=list)      # [(from_iso, target)] before the first event day (section 63.2)
     scrap: float = 0.0            # section 63.4: total quantity scrapped on expiry
     attr_alloc: list = field(default_factory=list)      # section 74: AttributeAllotment rows
+    resched: list = field(default_factory=list)         # section 79.1: reschedule recommendations
 
     # ---- filled by explode ----
     explode: dict = field(default_factory=dict)  # child node -> [demand events]

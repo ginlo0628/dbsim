@@ -176,6 +176,8 @@ def run(ctx):
     tr_rows = ix.transfers.get(node) if ctx.may_explode else None
     if tr_rows and planned:
         part = ctx.part("Name")
+        # section 78.1: Primary hands an order only to the source supplying it
+        primary_only = resolve("GlobalSetting.TransferSourceRule", ctx=ctx) == "Primary"
         for t in tr_rows:
             tid = str(sc.get("PartSource", t, "id"))
             tp = sc.get("PartSource", t, "TransferPartName") or part
@@ -190,6 +192,10 @@ def run(ctx):
                 # section 74: an order from a named source feeds only that source
                 if p.get("source") and p["source"] != tid:
                     continue
+                if primary_only and not p.get("source"):
+                    sidx = ctx.source_on(p["receipt_date"])[0] if ctx.source_eff else ctx.sidx
+                    if sidx != t:
+                        continue
                 if bucket is None:
                     bucket = explode.setdefault(src, [])
                 bucket.append(_dep(p, p["release_date"], p["qty"]))

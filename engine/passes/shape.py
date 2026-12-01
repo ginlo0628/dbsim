@@ -252,6 +252,13 @@ def run(ctx):
                 ev["pool"] = p
         if ctx.attr_rules is not None:
             ev["srow"] = i            # section 74: the lot's supply attributes are read off the row
+        # section 79.1: a Reschedulable / RecommendOnly receipt is netted where
+        # it is needed (net pass), not on its due date; pools, expiry lots and
+        # an attribute-netted part keep every receipt on its due date
+        if not ctx.pool_rule and not ctx.expiry and not (ctx.attr_rules is not None and ctx.attr_rule):
+            rr = resolve("SupplyStatus.RescheduleRule", sr_row=Row(sc, "ScheduledReceipt", i), ctx=ctx)
+            if rr in ("Reschedulable", "RecommendOnly"):
+                ev["resched"] = rr
         events.append(ev)
     for e in ctx.dep_demand:
         events.append(e)

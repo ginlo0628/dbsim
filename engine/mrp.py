@@ -703,6 +703,8 @@ class NodeResult:
     unmet: float = 0.0
     # §74: which supply the attribute path gave to which demand
     attr_alloc: list = field(default_factory=list)
+    # §79.1: reschedule recommendations of Reschedulable / RecommendOnly receipts
+    resched: list = field(default_factory=list)
 
     def exceptions(self):
         """{exception: count} over the node's planned rows ("" rows excluded).
@@ -1028,6 +1030,7 @@ def compute_node(sc, node, dep_demand, today=TODAY, ix=None):
     res.raw_demand = ctx.raw_demand
     res.unmet = ctx.unmet
     res.attr_alloc = ctx.attr_alloc
+    res.resched = ctx.resched
     return res
 
 

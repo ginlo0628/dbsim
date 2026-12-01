@@ -27,6 +27,8 @@ const BalancePage = lazy(() => import("./pages/balance/BalancePage"));
 const DerivedPage = lazy(() => import("./pages/DerivedPage"));
 const BopPage = lazy(() => import("./pages/bop/BopPage"));
 const HbalancePage = lazy(() => import("./pages/hbalance/HbalancePage"));
+const PromisePage = lazy(() => import("./pages/promise/PromisePage"));
+const CdjdPage = lazy(() => import("./pages/cdjd/CdjdPage"));
 
 export default function App() {
   // re-renders on changeLanguage so AntD's own texts (pagination, pickers) follow
@@ -59,6 +61,9 @@ export default function App() {
                   <Route path="derived" element={<DerivedPage />} />
                   <Route path="bop" element={<BopPage />} />
                   <Route path="hbalance" element={<HbalancePage />} />
+                  <Route path="promise" element={<PromisePage />} />
+                  <Route path="cdjd" element={<CdjdPage />} />
+                  <Route path="cdjd/:batch" element={<CdjdPage />} />
                   <Route
                     path="admin/*"
                     element={
