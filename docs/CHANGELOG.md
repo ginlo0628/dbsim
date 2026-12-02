@@ -201,7 +201,7 @@
 ### v80 CD to JD 工作區（2026-12-01，CONTRACTS §80）
 
 - `/cdjd`：客戶需求換算成 JD（對照、依比例拆、換算片數、審核、分版送出），只用 §77 的自建表 `cdjd_*`，後端沒有新增端點。
-- 換算邏輯在瀏覽器端 `web/src/pages/cdjd/logic.ts`；測試 `tests/test_cdjd.py`。
+- 換算邏輯在瀏覽器端 `web/src/pages/cdjd/logic.ts`，沒有自動測試（`tests/test_cdjd.py` 測的是 §56.4 的 `engine/cdjd.py`，不是這一頁）。
 
 ### v81 前端 Ant Design 風格（2026-12-01，CONTRACTS §81）
 
@@ -239,3 +239,12 @@
 - 新模組 `dbcatalog.py`：固定表的用途寫在 `FIXED`；依資料產生的表（快照、`stage_`、`hist_`、自建表、`ref_`）給命名規則與樣板，用途取自 registry 或自建表自己的說明。
 - `GET /api/admin/dbschema`（admin）。DDL 來自 `SHOW CREATE TABLE`，表名換回程式用的大小寫；密碼只給佔位字。
 - 新增一張固定表而沒有寫用途，測試會不過。
+
+### v86.1 給 AI 讀的專案全貌與歷史緣由（2026-12-02）
+
+- 新文件 `docs/AI_CONTEXT.md`：現在是什麼、怎麼運作、七個階段各自為什麼做與留下的痕跡、20 條刻意的決策與理由、
+  同一件事有兩套的地方、每份文件是哪個年代寫的、舊名字對照、依任務該讀什麼（含 `CONTRACTS.md` 節號地圖）、
+  使用者決定過的與開發時的假設、驗證到哪裡、確認 AI 讀懂的五個問題。不寫公司名稱、真實資料與密碼。
+- `README.md`、`AGENTS.md`、`CLAUDE.md`、`.github/copilot-instructions.md`、`docs/ONBOARDING.md`、`HANDOFF.md` 指向它。
+- `AGENTS.md` 過時的數字改掉：`app.py` 約 8,900 行、147 個端點；開關 208 條；快照表約 50 張。
+- 只有文件，程式沒有動。

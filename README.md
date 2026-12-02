@@ -13,7 +13,8 @@ start with `docs/GUIDE.md`.
 
 | 讀什麼 | 在哪裡 |
 |---|---|
-| **給 AI 助理／coding agent 的專案說明（先讀這個）** | [`AGENTS.md`](AGENTS.md)（`CLAUDE.md`、`.github/copilot-instructions.md` 都指向它） |
+| **給 AI 讀的專案全貌與歷史緣由（AI 先讀這個）** | [`docs/AI_CONTEXT.md`](docs/AI_CONTEXT.md)：現在是什麼、七個階段的來龍去脈、刻意的決策、舊名字對照 |
+| 給 AI 助理／coding agent 的規則與做法（動手前讀） | [`AGENTS.md`](AGENTS.md)（`CLAUDE.md`、`.github/copilot-instructions.md` 都指向它） |
 | 從零安裝到上線的完整指南 | [`docs/GUIDE.md`](docs/GUIDE.md) |
 | C4 架構圖、資料表關聯圖、流程圖 | [`docs/ARCHITECTURE-C4.md`](docs/ARCHITECTURE-C4.md) |
 | 所有演算法的說明、流程圖與實算範例 | [`docs/ALGORITHMS.html`](docs/ALGORITHMS.html)（數字由 `tools/algo_examples.py` 產生） |

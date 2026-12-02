@@ -1,5 +1,6 @@
 # AGENTS.md — 給 AI 助理（Claude Code／Copilot／Cursor／公司內部 agent）的專案說明
 
+> **第一次接觸這個專案的 AI：先讀 `docs/AI_CONTEXT.md`**（專案全貌、歷史緣由、哪些名字和文件是舊的），再回來讀這份。
 > 這一份是給「要在這個 repo 裡寫 code 的 AI」看的。人類請先讀 `docs/ONBOARDING.md`（新手導讀），再看 `README.md`。
 > 讀完這份（約 5 分鐘）就能開工；要查細節時照第 9 節的「讀取順序」去翻，不要整個 repo 掃一遍。
 > 每一條都是事實，不是建議；與下面文件衝突時以 `CONTRACTS.md` 為準。
@@ -41,7 +42,7 @@ Python 用 repo 內 `.venv`（3.12）。環境變數：`DELTASIM_TODAY`（規劃
 ## 4. 檔案地圖（只列會改到的）
 
 ```
-app.py              FastAPI，約 6,400 行、106 個端點。區段：State／scenario meta／events 鉤子／load_dataset／
+app.py              FastAPI，約 8,900 行、147 個端點。區段：State／scenario meta／events 鉤子／load_dataset／
                     _replay／tables & cell edit／scenario ops／demand conversion／balance／workbooks／
                     control／derived／admin queries／static。搜尋 "# ----" 分段註解。
 auth.py             登入、角色（admin / planner / am / buod / ppd）、token；users 文件在 DB
@@ -65,7 +66,7 @@ engine/policy.py    resolve()：五層開關解析
 engine/demand.py    預測消耗、CASD；engine/conversion.py 需求轉換；engine/bop.py BOP 拆細
 engine/calc_tables.py 計算表物化；engine/charts.py 圖表
 data/schema.py      輸入表欄位（vendor spec 名稱）；data/registry.py 三層表註冊、控制表 schema、seed_control
-data/knobs.py       ★ 開關註冊表（179 條 KnobSpec）；data/knobs_catalog.json 目錄
+data/knobs.py       ★ 開關註冊表（208 條 KnobSpec：已實作 155、planned 53）；data/knobs_catalog.json 目錄
 data/casd_place.py  §83 CASD 擺放設定（文件 casd_placement.json，每個資料集一份；引擎不讀）
 data/synth.py       合成資料 small / medium / large；data/import_*.py 真實資料匯入；data/scenario_seeds.py what-if 種子
 web/src/            App.tsx（路由）、shell/（導覽）、app/（auth / scenario / theme）、api/（client、index、types）、
@@ -77,6 +78,7 @@ docs/               GUIDE（安裝到上線）、ARCHITECTURE-C4（C4／ER／流
 CONTRACTS.md        ★ 規格（到 §86）：§1 schema、§46 事件重播、§57 balance、§61–§64 四波演算法、§69 BOP、§72 DB 版、
                     §77 自建表與 SQL、§80 CD to JD、§82 資料來源追溯、§83–§85 SCM Planning BOM 與 CASD 擺放、§86 資料庫表的用途與 DDL
 HANDOFF.md          現況、硬規則、待辦清單（§0.1）
+docs/AI_CONTEXT.md  給 AI 讀的專案全貌與歷史緣由；每一版做完要跟著更新（它的第 14 節）
 ```
 
 ## 5. 資料模型（記住這幾個就夠）
@@ -86,7 +88,7 @@ HANDOFF.md          現況、硬規則、待辦清單（§0.1）
 - **情境** `s0` 是基準；分支 `sN` 的 overlay `{(表, 欄): {列號: 值}}` 沿父鏈讀。列號 ≥ 1,000,000 是情境新增列。
 - **世代** `loads` 一列 = 一次載入；`events` 是重播真相；`scenarios` 中繼資料；`plan_run` 歷史。
 - **自建表（§77）**：另一個 database `dbsim_app`（測試 `dbsim_test_app`），與引擎無關；SQL 工作表用唯讀帳號 `dbsim_ro` 讀它，DbSim 資料以 `ref_<表>` 複本進來。
-- **MariaDB 表**：`loads / scenarios / events / audit / settings`、48 張基準快照表（同 Store 表名，`idx` 主鍵、`_types` 型別字母）、`store_tables / store_meta`、`scenario_delta`、`plan_run / plan_node / plan_order / plan_event`、`files`。ER 圖：`docs/ARCHITECTURE-C4.md` §4。
+- **MariaDB 表**：`loads / scenarios / events / audit / settings`、約 50 張基準快照表（張數依資料集；同 Store 表名，`idx` 主鍵、`_types` 型別字母）、`store_tables / store_meta`、`scenario_delta`、`plan_run / plan_node / plan_order / plan_event`、`files`。ER 圖：`docs/ARCHITECTURE-C4.md` §4。
 
 ## 6. 常見任務的做法（照這個順序改，少走冤枉路）
 
@@ -128,7 +130,7 @@ HANDOFF.md          現況、硬規則、待辦清單（§0.1）
 
 ## 9. 讀取順序（照這個讀，不要全掃）
 
-1. 這份 `AGENTS.md`（人類接手：先讀 `docs/ONBOARDING.md`）。
+1. `docs/AI_CONTEXT.md`（全貌與歷史緣由），然後這份 `AGENTS.md`（人類接手：先讀 `docs/ONBOARDING.md`）。
 2. `docs/ARCHITECTURE-C4.md`（10 分鐘：三張 C4 圖、ER、五張流程）。
 3. 要改引擎 → `docs/ALGORITHMS.html` 對應節 → `engine/passes/<pass>.py` 的模組 docstring（每個 pass 開頭都有完整規則）→ `CONTRACTS.md` 對應 §。
 4. 要改 API／畫面 → `CONTRACTS.md` 對應 §（搜尋端點路徑）→ `app.py` 該端點 → `web/src/pages/...`。
