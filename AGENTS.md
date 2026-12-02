@@ -79,6 +79,7 @@ CONTRACTS.md        ★ 規格（到 §86）：§1 schema、§46 事件重播、
                     §77 自建表與 SQL、§80 CD to JD、§82 資料來源追溯、§83–§85 SCM Planning BOM 與 CASD 擺放、§86 資料庫表的用途與 DDL
 HANDOFF.md          現況、硬規則、待辦清單（§0.1）
 docs/AI_CONTEXT.md  給 AI 讀的專案全貌與歷史緣由；每一版做完要跟著更新（它的第 14 節）
+docs/SUPPLY_CHAIN_PRIMER.md  給 AI 讀的供應鏈規劃導讀（業務名詞與流程；不講這個專案）
 ```
 
 ## 5. 資料模型（記住這幾個就夠）

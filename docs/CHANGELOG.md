@@ -248,3 +248,12 @@
 - `README.md`、`AGENTS.md`、`CLAUDE.md`、`.github/copilot-instructions.md`、`docs/ONBOARDING.md`、`HANDOFF.md` 指向它。
 - `AGENTS.md` 過時的數字改掉：`app.py` 約 8,900 行、147 個端點；開關 208 條；快照表約 50 張。
 - 只有文件，程式沒有動。
+
+### v86.2 給 AI 讀的供應鏈規劃導讀（2026-12-02）
+
+- 新文件 `docs/SUPPLY_CHAIN_PRIMER.md`：把 2026-11 的新人導讀投影片（三堂、十章、69 頁）改寫成文字。圖改成表格和文字；
+  每一節標明來源（口述、整理、通用、示範）；另外收了買車比喻對照、算法彙整、已是共識／還在討論／等確認、名詞表、
+  確認 AI 讀懂的題目與答案。數字都是示範；不寫公司名稱、真實資料與系統架構。
+- `docs/AI_CONTEXT.md` 第 9 節加「業務導讀和這個專案的對照」：導讀的章對到哪幾節規格、規格裡沒有的東西、
+  同一個字在兩邊意思不同的地方（MPS、Netting、Demand to Supply／Support）。
+- `README.md`、`AGENTS.md`、`docs/ONBOARDING.md` 指向它。只有文件，程式沒有動。

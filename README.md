@@ -14,6 +14,7 @@ start with `docs/GUIDE.md`.
 | 讀什麼 | 在哪裡 |
 |---|---|
 | **給 AI 讀的專案全貌與歷史緣由（AI 先讀這個）** | [`docs/AI_CONTEXT.md`](docs/AI_CONTEXT.md)：現在是什麼、七個階段的來龍去脈、刻意的決策、舊名字對照 |
+| 給 AI 讀的供應鏈規劃導讀（這套系統背後的業務） | [`docs/SUPPLY_CHAIN_PRIMER.md`](docs/SUPPLY_CHAIN_PRIMER.md)：三段、十章、名詞表、算法，並標明哪些已是共識、哪些還在討論 |
 | 給 AI 助理／coding agent 的規則與做法（動手前讀） | [`AGENTS.md`](AGENTS.md)（`CLAUDE.md`、`.github/copilot-instructions.md` 都指向它） |
 | 從零安裝到上線的完整指南 | [`docs/GUIDE.md`](docs/GUIDE.md) |
 | C4 架構圖、資料表關聯圖、流程圖 | [`docs/ARCHITECTURE-C4.md`](docs/ARCHITECTURE-C4.md) |
