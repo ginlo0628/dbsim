@@ -75,7 +75,7 @@
 
   | 段 | 什麼時候 | 看到的產品 | 時間格 | 誰 |
   |---|---|---|---|---|
-  | 需求 → 供給（Demand to Supply） | 6～9 個月前 | TM6、CASD A＋B | 月 | BUOD |
+  | 需求 → 供給（Demand to Support） | 6～9 個月前 | TM6、CASD A＋B | 月 | BUOD |
   | 接單（Order to Confirm） | 客戶下單後 | TM32 | 週 | 訂單管理、ATP |
   | 生產（Order to Delivery） | 投片到出貨 | TM32、Lot | 天 | 工廠、Output Planning |
 
@@ -116,14 +116,14 @@
 
 ### 三段
 
-| | 需求 → 供給（Demand to Supply） | 接單（Order to Confirm） | 生產（Order to Delivery） |
+| | 需求 → 供給（Demand to Support） | 接單（Order to Confirm） | 生產（Order to Delivery） |
 |---|---|---|---|
 | 時間 | 6～9 個月前，以月看 | 訂單交期，拆到週 | 投片到出貨，看到天 |
 | 產品 | TM6、CASD A＋B | TM32（確定的型號） | TM32、Lot |
 | 誰 | BUOD | 訂單管理、ATP | 工廠、Output Planning |
 | 做什麼 | CD 轉 JD；BOM 展開、顆換片；攤到月、CT、良率；CASD、Balance Check | 信用、額度檢查；ATP 排程；MATP 原物料預約；訂 CASD 座位、回交期 | MRM 把物料需求投給工廠；MPS 生產計畫；Lot 與 Netting；IBI（還沒講） |
 
-三段的英文名稱是補充用的，方便對照其他文件。第一段的英文，投影片寫 Demand to Supply；別的地方也會看到 Demand to Support（例如 DbSim 的選單），指的是同一段。哪一個是正式寫法等確認。
+三段的英文名稱方便對照其他文件。第一段的正式名稱是 Demand to Support（2026-12-02 確認）。投影片上寫的 Demand to Supply 是聽寫時記錯的，看到時當成同一段。
 
 ### 主線：一台 C300 從預測到交貨
 
@@ -527,7 +527,7 @@ TM6 該用哪一組，還在討論。下面三種是列出來的選項，不是�
 | 音響（外購） | 1,011 台 | 4/28 下單 | 總組裝要 1,011；6/23 − 8 週 |
 | 輪子（外購） | 4,044 個 | 6/2 下單 | 1,011 × 4；6/23 − 3 週 |
 
-第一段 Demand to Supply 的計畫，以及 Balance Check 的需求，都是這樣展出來的。
+第一段 Demand to Support 的計畫，以及 Balance Check 的需求，都是這樣展出來的。
 
 ### 8.4 CASD：這些需求，產能放得下嗎
 
@@ -581,7 +581,7 @@ Balance Check ＝ 需求減掉供給，看缺多少、多多少。
 
 所以規劃不是算一次就好。User 要一直討論、調整、調配。團隊做的系統，要讓他們調得動、看得到影響。
 
-### 8.8 小結：Demand to Supply
+### 8.8 小結：Demand to Support
 
 來源：口述。
 
@@ -943,7 +943,6 @@ MPS 之後的世界叫 IBI。投影片還沒講，這份也沒有內容。
 - 需求 user 流程裡「常卡在」的地方。
 - 出事時，誰能決定什麼。
 - 往下展的進位方式。
-- 第一段的英文名稱是 Demand to Supply 還是 Demand to Support。
 - 每個人負責的 topic（投影片上是空白的表）。
 
 ---
@@ -974,7 +973,7 @@ MPS 之後的世界叫 IBI。投影片還沒講，這份也沒有內容。
 | Incoming | 來料、Incoming plan | 已經向外面下單、還在路上的料 |
 | Forecast 消耗 | Forecast consumption、預測被訂單吃掉 | 訂單進來時用掉預測預留的座位；沒用到的到期放回 |
 | 準交率 | — | 答應客戶的交期，有多少真的做到 |
-| Demand to Supply | 需求 → 供給；也有人寫 Demand to Support | 第一段：中長期規劃 |
+| Demand to Support | 需求 → 供給；投影片舊寫 Demand to Supply | 第一段：中長期規劃 |
 
 ### BOP 與網路
 
@@ -1019,7 +1018,7 @@ MPS 之後的世界叫 IBI。投影片還沒講，這份也沒有內容。
 |---|---|
 | 需求 user | 做 CD 轉 JD、判斷要不要接、接多少的人 |
 | planner | 做規劃的人；Balance Check 的畫面是給他看的 |
-| BUOD | 中長期規劃（Demand to Supply）的 owner 組織 |
+| BUOD | 中長期規劃（Demand to Support）的 owner 組織 |
 | PPD | 接在需求 user 後面，用 TM32 往下規劃。細節等補 |
 | Output Planning | 現在負責每週告訴工廠要下多少量的角色 |
 | 採購 | 管外購料、lead time、加急 |

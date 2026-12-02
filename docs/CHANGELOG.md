@@ -255,5 +255,6 @@
   每一節標明來源（口述、整理、通用、示範）；另外收了買車比喻對照、算法彙整、已是共識／還在討論／等確認、名詞表、
   確認 AI 讀懂的題目與答案。數字都是示範；不寫公司名稱、真實資料與系統架構。
 - `docs/AI_CONTEXT.md` 第 9 節加「業務導讀和這個專案的對照」：導讀的章對到哪幾節規格、規格裡沒有的東西、
-  同一個字在兩邊意思不同的地方（MPS、Netting、Demand to Supply／Support）。
+  同一個字在兩邊意思不同的地方（MPS、Netting）。
+- 第一段的正式名稱確認是 Demand to Support（投影片上的 Demand to Supply 是聽寫時記錯的），導讀已照改。
 - `README.md`、`AGENTS.md`、`docs/ONBOARDING.md` 指向它。只有文件，程式沒有動。
