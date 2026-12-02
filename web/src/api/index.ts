@@ -8,6 +8,7 @@ import type {
   AdminChangesOut,
   AdminEngine,
   AdminPersistence,
+  DbSchemaOut,
   AdminScenariosOut,
   AtpIn,
   AtpOut,
@@ -375,6 +376,8 @@ export const api = {
   adminScenarios: (p: { status?: ScenarioLifecycle | "all"; load?: LoadScope } = {}, signal?: AbortSignal) =>
     get<AdminScenariosOut>(`/api/admin/scenarios${qs(p)}`, signal),
   adminPersistence: (signal?: AbortSignal) => get<AdminPersistence>("/api/admin/persistence", signal),
+  /** §86: every MariaDB table of the two databases with its purpose and DDL (admin) */
+  adminDbSchema: (signal?: AbortSignal) => get<DbSchemaOut>("/api/admin/dbschema", signal),
   /** §46: `restore` omitted → the backend restores when the preset is unchanged */
   load: (preset: string, restore?: boolean | null) =>
     post<LoadOut>("/api/load", restore === undefined || restore === null ? { preset } : { preset, restore }),

@@ -11,6 +11,7 @@ import AlgorithmsTab from "./tabs/AlgorithmsTab";
 import AuditTab from "./tabs/AuditTab";
 import ChangesTab from "./tabs/ChangesTab";
 import ControlTab from "./tabs/ControlTab";
+import DbSchemaTab from "./tabs/DbSchemaTab";
 import DatasetTab from "./tabs/DatasetTab";
 import DerivedTab from "./tabs/DerivedTab";
 import DiagTab from "./tabs/DiagTab";
@@ -39,6 +40,8 @@ const TABS = [
   { key: "derived", el: <DerivedTab /> },
   // section 77: user tables, their write batches and the ref_ copies SQL sheets read
   { key: "usertables", el: <UserTablesTab /> },
+  // section 86: every MariaDB table in use, what it is for and its DDL to copy
+  { key: "dbschema", el: <DbSchemaTab /> },
   { key: "audit", el: <AuditTab /> },
   { key: "changes", el: <ChangesTab /> },
   { key: "perf", el: <PerfTab /> },

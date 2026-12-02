@@ -1442,6 +1442,63 @@ export interface ControlStatus {
 }
 
 /** §47 GET /api/admin/persistence (also embedded in /api/admin/engine). */
+/** section 86: every MariaDB table in use, what it is for and its DDL */
+export interface DbSchemaDatabase {
+  name: string;
+  role: "main" | "app";
+  exists: boolean;
+  charset: string | null;
+  collation: string | null;
+  error: string | null;
+  tables?: number;
+}
+
+export interface DbSchemaGroup {
+  key: string;
+  role: "main" | "app" | null;
+  db: string | null;
+  /** the module (and function) that creates the tables of this family */
+  module: string;
+  /** true: the columns follow the data, so there is a naming rule and a template instead of one DDL */
+  generated: boolean;
+  name_rule: string | null;
+  label: LabelText;
+  desc: LabelText;
+  created: LabelText;
+  template: string | null;
+  tables: number;
+}
+
+export interface DbSchemaTable {
+  db: string;
+  role: "main" | "app";
+  /** as the program spells it (a Windows server stores table names in lower case) */
+  name: string;
+  group: string;
+  fixed: boolean;
+  /** false: a fixed table the database does not have yet; the DDL then comes from the code */
+  exists: boolean;
+  purpose: LabelText;
+  note: LabelText | null;
+  /** InnoDB's estimate, not an exact count */
+  rows: number | null;
+  bytes: number | null;
+  columns: number | null;
+  created_at: string | null;
+  ddl: string;
+  source: "database" | "code";
+}
+
+export interface DbSchemaOut {
+  server: { version: string | null; lower_case_table_names: number | null };
+  databases: DbSchemaDatabase[];
+  groups: DbSchemaGroup[];
+  tables: DbSchemaTable[];
+  /** the statements that create the databases and accounts; passwords are placeholders */
+  setup_sql: LabelText;
+  counts: { tables: number; fixed: number; generated: number; missing: number; other: number };
+}
+
 export interface AdminPersistence {
   path: string;
   size_bytes: number;

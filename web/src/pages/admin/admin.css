@@ -178,3 +178,10 @@
 .ds-lin-trace__step i { font-style: normal; font-size: 11px; color: var(--ds-muted); }
 .ds-lin-trace__step.is-root { border: 2px solid var(--ds-primary); }
 .ds-lin-trace__via { font-size: 12px; color: var(--ds-text2); white-space: nowrap; }
+
+/* section 86: the database-tables tab */
+.ds-ddl { margin: 0; padding: 10px 12px; max-height: 440px; overflow: auto; font: 12px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--ds-text); background: var(--ds-canvas); border: 1px solid var(--ds-rule); border-radius: var(--ds-radius-control); white-space: pre; tab-size: 2; }
+.ds-ddl-box { padding: 4px 8px 8px; }
+.ds-dbs-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; }
+.ds-dbs-text { white-space: normal; line-height: 1.5; overflow-wrap: anywhere; }
+.ds-dbs-note { margin-top: 2px; font-size: 12px; line-height: 1.5; color: var(--ds-muted); white-space: normal; }

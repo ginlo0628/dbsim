@@ -2935,3 +2935,82 @@ PlacementOut { dataset, by, by_options: [by…], item_tier, items: int, default:
   清單的 `casd`、流程圖的 `qty` 與支線順序、`parts` 檢視不變。
 - `tests/test_casd_place.py::test_a_test_cannot_open_the_configured_database`。
 - sample0723 同一個 AS 項目的項目檢視：15 條泳道、53 個方塊（全是項目）、14 條合流邊；樹 59 列。
+
+## §86 Admin 的「資料庫表」分頁：每張 MariaDB 表的用途與 DDL（2026-12-02）
+
+### 86.1 目的
+接手的人要知道這套系統在 MariaDB 裡用了哪些表、每張是做什麼的、哪支程式在什麼時候建的，並且能直接複製 DDL，在別的環境建出一樣的表。
+程式第一次用到時都會自己建表，所以這一頁是「看得到、搬得走」，不是日常要操作的步驟。只讀，不寫任何東西；
+除了登記表名的那幾張（`store_tables`、`settings`、`_tables`、`_refs`）以外不讀任何表的資料列。
+
+### 86.2 API
+| 方法 | 路徑 | 權限 | 說明 |
+|---|---|---|---|
+| GET | `/api/admin/dbschema` | admin | 兩個資料庫的所有表；不需要先載入資料集 |
+
+```
+DbSchemaOut { server: {version, lower_case_table_names},
+  databases: [{name, role: "main"|"app", exists, charset, collation, error, tables}],
+  groups: [{key, role, db, module, generated, name_rule, label, desc, created, template, tables}],
+  tables: [{db, role, name, group, fixed, exists, purpose, note, rows, bytes, columns, created_at,
+            ddl, source: "database"|"code"}],
+  setup_sql: {en, zh},
+  counts: {tables, fixed, generated, missing, other} }
+```
+- `label`／`desc`／`created`／`purpose`／`note`／`setup_sql` 都是 `{en, zh}`。
+- `tables` 的順序：主庫在前；每個資料庫內固定的種類在前，照 `dbcatalog.FIXED` 的宣告順序（被參照的表排在參照它的表前面），
+  再來是依資料產生的種類，照表名。
+- `ddl`：`SHOW CREATE TABLE` 的結果，拿掉 `AUTO_INCREMENT=n`、結尾加分號，表名換回程式用的大小寫。
+  Windows 的 MariaDB（`lower_case_table_names=1`）把表名一律存成小寫；原名在 `store_tables.tbl`（快照表）、
+  `_tables.name`（自建表）、`_refs.name`（複本）。資料庫還沒有的固定表（`exists=false`）改給程式裡的常數
+  （`source="code"`，連同模組之後會跑的 `ALTER`）。
+- `rows` 是 InnoDB 的估計值（`information_schema.tables.table_rows`），不是精確列數；`bytes` 是資料加索引。
+- `setup_sql`：`tools/init_db.py` 以 root 執行的那些語句（兩個資料庫、應用程式帳號、唯讀帳號與授權）。
+  密碼一律是佔位字 `<DBSIM_DB_PASSWORD>`、`<DBSIM_DB_RO_PASSWORD>`；回應裡不會有真的密碼。
+- 資料庫打不開時 `databases[i].exists=false`、`error` 是原因，那個資料庫只列程式定義的固定表。
+
+### 86.3 種類（`dbcatalog.GROUPS`）
+| key | 資料庫 | 表 | 建表的程式 | 固定 |
+|---|---|---|---|---|
+| `gen` | 主庫 | `loads`、`scenarios`、`events`、`audit`、`settings` | `persist.py` | 是 |
+| `docs` | 主庫 | `files` | `dbfs.py` | 是 |
+| `store` | 主庫 | `store_tables`、`store_meta`、`scenario_delta` | `dbstore.py` | 是 |
+| `plan` | 主庫 | `plan_run`、`plan_node`、`plan_order`、`plan_event` | `dbplan.py` | 是 |
+| `master` | 主庫 | `master_version`、`master_change`、`master_retention` | `master.py` | 是 |
+| `snapshot` | 主庫 | `<Table>`：目前世代每張 Store 表一張 | `dbstore.save_store` | 否 |
+| `stage` | 主庫 | `stage_<Table>` | `master.ensure_stage` | 否 |
+| `hist` | 主庫 | `hist_<Table>` | `master.dump_history` | 否 |
+| `ut_meta` | 自建表庫 | `_tables`、`_batches`、`_changes`、`_refs` | `usertables.py` | 是 |
+| `usertable` | 自建表庫 | 使用者建的表 | `usertables.create_table` | 否 |
+| `ref` | 自建表庫 | `ref_<Table>` | `usertables.ensure_refs` | 否 |
+| `other` | — | 資料庫裡有、但沒有任何模組會建的表（有才出現） | — | — |
+
+- 固定的表：DDL 是模組裡的常數，用途文字寫在 `dbcatalog.FIXED`。在某個模組新增一張固定表時，要在 `FIXED` 補上它的種類與用途，
+  否則 `test_every_fixed_table_says_what_it_is_for` 不過。
+- 依資料產生的種類：欄位跟著資料或使用者的定義走，所以給的是命名規則（`name_rule`）和那一類的樣板（`template`），
+  實際欄位以每張表的 `ddl` 為準。用途的來源：快照表取 registry 的名稱、說明與層別；`stage_`／`hist_` 帶來源表的名稱；
+  自建表取它自己的顯示名稱與說明（`note` 是 business key）；`ref_` 帶來源表的名稱。
+- 快照表列在 `store_tables` 裡、但不屬於目前世代（`settings.last_load_id`）時，`note` 說明它是哪個世代留下來的。
+- `files` 的用途特別註明：裡面有密碼雜湊與登入簽章的金鑰，匯出這張表要當機密處理。
+
+### 86.4 畫面
+Admin →「資料庫表／Database tables」（`/admin/dbschema`，`web/src/pages/admin/tabs/DbSchemaTab.tsx`）：
+- 五個數字：資料庫、資料表、固定的表、依資料產生的表、MariaDB 版本。
+- 「建資料庫與帳號」：`setup_sql` 與複製鈕。
+- 「表的種類」：每一類的說明、資料庫、張數、建表的程式、什麼時候建；依資料產生的種類可以展開看樣板；點種類名稱，下面的清單就只看那一類。
+- 「資料表」：搜尋（比對表名、用途、DDL 內文，所以可以用欄位名找表）、資料庫與種類的篩選；每一列有用途、列數（約）、大小、欄位數與「複製 DDL」，
+  展開看 DDL 和它的來源。「複製清單內的 DDL（n 張）」把目前篩選到的表組成一份腳本：每個資料庫先 `USE`、前後 `SET FOREIGN_KEY_CHECKS`，
+  每張表前面一行 `-- 表名: 用途`。
+- 複製用 `navigator.clipboard`；瀏覽器不允許時退回選取後複製，再不行就提示手動選取。
+
+### 86.5 驗收
+`tests/test_dbschema.py`（5 個）：
+- 模組裡每一張固定表都在 `FIXED`、有中英文用途，種類與資料庫對得上；`scenarios` 的 DDL 含模組後來加的 `base_ver`。
+- 回應列出兩個資料庫的每一張實體表各一次；快照表用 Store 的原名並帶 registry 的說明；自建表帶自己的名稱、說明與 business key；
+  回應裡沒有密碼，建庫語句用佔位字。
+- 複製出來的 DDL 換個表名實際拿去建表，欄位與原表完全一樣（有外鍵的三張除外，外鍵名稱在同一個資料庫不能重複）。
+- `stage_` 表、不認得的表（歸到 `other`）、被刪掉的固定表（改給程式裡的 DDL）。
+- 沒登入 401、planner 403。
+
+sample0723 上線檢查：109 張（主庫 66＝固定 16＋快照 50；自建表庫 43＝登記 4＋自建表 12＋複本 27），沒有不認得的表；
+API 約 0.2 秒、回應約 120 KB。畫面中英文各檢查一次：109 列沒有文字溢出，展開、篩選、三種複製都正常。

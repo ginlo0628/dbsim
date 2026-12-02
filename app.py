@@ -8823,6 +8823,16 @@ def admin_persistence():
     return _persistence_info()
 
 
+@app.get("/api/admin/dbschema")
+def admin_dbschema():
+    """Section 86: every MariaDB table in use, what it is for and its DDL as
+    the database has it. Admin only; needs no loaded data set and writes
+    nothing."""
+    import dbcatalog
+
+    return dbcatalog.catalog()
+
+
 @app.get("/api/users")
 def list_users():
     return {"users": [auth.public(u) for u in auth.load_users()]}

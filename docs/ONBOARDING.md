@@ -2,7 +2,7 @@
 
 > 寫給要接手這個專案的人。照順序讀完約 30 分鐘，讀完就知道系統是什麼、怎麼跑起來、要改東西時從哪裡下手、哪些事不能做。
 > 這份只講「路怎麼走」，細節都在別的文件裡，每一段最後會告訴你去哪裡查。
-> 最後更新：2026-12-01（v84）。內容和程式不一致時，以 `CONTRACTS.md` 和程式為準，並請順手改這份。
+> 最後更新：2026-12-02（v86）。內容和程式不一致時，以 `CONTRACTS.md` 和程式為準，並請順手改這份。
 
 ## 目錄
 
@@ -54,18 +54,18 @@ flowchart LR
 
 ## 2. 現在的狀態
 
-| 項目 | 現況（2026-12-01） |
+| 項目 | 現況（2026-12-02） |
 |---|---|
 | 程式庫 | <https://github.com/ginlo0628/dbsim>（私有，要請擁有者加你為協作者） |
 | 主線 | `main`。`ui-antd` 分支已併入 `main`，保留不刪 |
-| 版本 | v85（`CONTRACTS.md` 寫到 §85） |
+| 版本 | v86（`CONTRACTS.md` 寫到 §86） |
 | 線上網址 | <https://dbsim.haruannu-lab.com/app>（舊網址 `deltasim.haruannu-lab.com` 也指到同一台） |
 | 線上資料 | 一份真實資料集（15,790 個節點），**不在 git 裡**，也不可以放進 git |
-| 測試 | 1,072 個，全部通過；在開發機一次跑完約 10 分半 |
+| 測試 | 1,077 個；在開發機一次跑完約 10 分半。v84 整套跑過、全部通過；v85、v86 只跑了和改動有關的測試，整套還沒重跑（見 §13 的清單） |
 | 介面 | 預設是 Ant Design 風格（左側選單）；網址加 `?ui=ledger` 可切回舊的風格 |
 | 語言 | 右上角切換中文／英文。CD to JD 頁目前只有英文 |
 
-最近五版做了什麼（細節在 `CONTRACTS.md` 對應的節，摘要在 `docs/CHANGELOG.md`）：
+最近幾版做了什麼（細節在 `CONTRACTS.md` 對應的節，摘要在 `docs/CHANGELOG.md`）：
 
 | 版本 | 內容 | 規格 |
 |---|---|---|
@@ -75,6 +75,7 @@ flowchart LR
 | v83 | 畫面只留一層 SCM Planning BOM；CASD 擺在哪一段由每個規劃群組決定 | §83 |
 | v84 | Planning BOM Explorer 看得出每一顆在哪一段吃 CASD | §84 |
 | v85 | 從 SCM Planning BOM 進來時只看項目、不分 site | §85 |
+| v86 | Admin 多一個「資料庫表」分頁：每張 MariaDB 表的用途與 DDL，可以直接複製 | §86 |
 
 ## 3. 第一天：在自己的機器跑起來
 
@@ -122,7 +123,7 @@ cd web; npm ci; npm run build; cd ..     # 產生 web/dist；沒有它 /app 會�
 | Demand to Support → CD to JD | 客戶需求換算成 JD：對照、依比例拆、換算片數、審核、分版送出 | §80 | `pages/cdjd` |
 | Demand to Support → Balance Check | 逐月供需；在 CASD 點輸入 CASD 並發布 | §57、§60、§83 | `pages/balance`、`pages/workbooks/BalanceSheet.tsx` |
 | Demand to Support → Hierarchy Balance Check | 同一份數字沿 SCM Planning BOM 逐層展開 | §69.14、§83 | `pages/hbalance` |
-| Admin | 資料集、使用者、控制表（開關）、資料更新、稽核、記憶體 | §39、§47、§61、§73 | `pages/admin` |
+| Admin | 資料集、使用者、控制表（開關）、資料更新、稽核、記憶體、資料庫表（每張表的用途與 DDL） | §39、§47、§61、§73、§86 | `pages/admin` |
 
 兩頁目前不在選單上，但網址還能進：`/app/demand`（舊的需求轉換）和 `/app/promise`（可交日與釘對）。
 
@@ -138,6 +139,7 @@ core/             Store（欄式資料）、Scenario（情境 overlay）、依�
 engine/           規劃引擎：mrp.py（主流程）、incremental.py（增量重算）、passes/（各個計算步驟）
 data/             表的定義（schema.py、registry.py）、開關登記（knobs.py）、匯入器、合成資料、CASD 擺放設定（casd_place.py）
 persist.py dbstore.py dbplan.py dbfs.py dbconn.py   資料庫這一層
+dbcatalog.py      資料庫裡每一張表的用途與 DDL（Admin 的「資料庫表」分頁；加固定表要在這裡寫用途）
 usertables.py     自建表（另一個資料庫 dbsim_app）
 auth.py i18n.py   登入與角色、後端訊息（中英）
 web/src/          前端：pages/（每頁一個資料夾）、api/（呼叫與型別）、i18n/{zh,en}/（字典）、shell/（選單與外框）
@@ -253,13 +255,14 @@ CONTRACTS.md      規格。API 的形狀、每個功能的規則都在這裡
 
 | 想知道 | 讀這份 |
 |---|---|
-| 某個功能的規則、API 的形狀 | `CONTRACTS.md`（搜尋路徑或功能名；到 §85） |
+| 某個功能的規則、API 的形狀 | `CONTRACTS.md`（搜尋路徑或功能名；到 §86） |
 | 從安裝到上線的每一步 | `docs/GUIDE.md` |
 | 架構圖、資料表關聯圖、流程 | `docs/ARCHITECTURE-C4.md` |
 | 引擎每個步驟怎麼算（有範例） | `docs/ALGORITHMS.html` |
 | 檔案地圖、常見任務的做法、給 AI 助理的規則 | `AGENTS.md` |
 | 歷史脈絡與待辦 | `HANDOFF.md` |
 | 每一版改了什麼 | `docs/CHANGELOG.md` |
+| 資料庫有哪些表、每張的用途、建表的 DDL | 畫面上的 **Admin → 資料庫表**（規格在 `CONTRACTS.md` §86） |
 | 直接查資料庫的 SQL 範例 | `docs/SQL.md` |
 | 用 AI 工具口述建表、建工作簿 | `mcp/README.md` |
 | 舊介面風格的設計規範 | `docs/UI-STYLE.md` |
@@ -299,5 +302,5 @@ CONTRACTS.md      規格。API 的形狀、每個功能的規則都在這裡
 - [ ] 讀完 `AGENTS.md` 和 `docs/ARCHITECTURE-C4.md`。
 - [ ] 做完第 7 節的三個練習。
 - [ ] 換掉自己環境的預設密碼。
-- [ ] 跑一次整套測試，確認是 1,072 個通過。
+- [ ] 跑一次整套測試，確認是 1,077 個通過（v85 之後還沒有整套跑完過）。
 - [ ] 第一次要重啟線上服務時，找原開發者在旁邊看一次。
